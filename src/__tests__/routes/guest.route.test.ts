@@ -81,30 +81,19 @@ describe('Guest routes', () => {
                 expect(cookieNames(response)).toEqual([])
             })
 
-            it('creates a guest when enforced and the header is sent', async () => {
-                authConfig.requireGuestHeader = true
+            it.each([
+                ['enforced and the header is sent', true, 'XMLHttpRequest'],
+                ['not enforced and the header is missing', false, undefined],
+                ['not enforced and the header is sent', false, 'XMLHttpRequest']
+            ])('creates a guest when %s', async (_label, enforced, header) => {
+                authConfig.requireGuestHeader = enforced
+                const request = supertest(App).post(guestEndpoint)
 
-                const response = await supertest(App)
-                    .post(guestEndpoint)
-                    .set('X-Requested-With', 'XMLHttpRequest')
-
-                expect(response.status).toBe(HttpStatusCodes.CREATED)
-            })
-
-            it('creates a guest when not enforced and the header is missing', async () => {
-                authConfig.requireGuestHeader = false
-
-                const response = await supertest(App).post(guestEndpoint)
-
-                expect(response.status).toBe(HttpStatusCodes.CREATED)
-            })
-
-            it('creates a guest when not enforced and the header is sent', async () => {
-                authConfig.requireGuestHeader = false
-
-                const response = await supertest(App)
-                    .post(guestEndpoint)
-                    .set('X-Requested-With', 'XMLHttpRequest')
+                const response = await (
+                    header
+                        ? request.set('X-Requested-With', header)
+                        : request
+                )
 
                 expect(response.status).toBe(HttpStatusCodes.CREATED)
             })

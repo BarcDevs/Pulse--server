@@ -1,4 +1,6 @@
 import { authConfig } from '../../../config'
+import { GUEST_REQUEST_HEADER } from '../../constants/auth/authRules'
+import { HttpStatusCodes } from '../../constants/httpStatusCodes'
 import { requireGuestHeader } from '../../middlewares/requireGuestHeader'
 import logger from '../../utils/logger'
 import {
@@ -39,7 +41,7 @@ describe('requireGuestHeader', () => {
             const next = createMockNext()
 
             expect(() => requireGuestHeader(makeReq(), {} as any, next))
-                .toThrow(expect.objectContaining({ statusCode: 403 }))
+                .toThrow(expect.objectContaining({ statusCode: HttpStatusCodes.FORBIDDEN }))
             expect(next).not.toHaveBeenCalled()
         })
 
@@ -47,10 +49,10 @@ describe('requireGuestHeader', () => {
             const next = createMockNext()
 
             expect(() => requireGuestHeader(
-                makeReq({ 'x-requested-with': '' }),
+                makeReq({ [GUEST_REQUEST_HEADER]: '' }),
                 {} as any,
                 next
-            )).toThrow(expect.objectContaining({ statusCode: 403 }))
+            )).toThrow(expect.objectContaining({ statusCode: HttpStatusCodes.FORBIDDEN }))
             expect(next).not.toHaveBeenCalled()
         })
 
@@ -58,7 +60,7 @@ describe('requireGuestHeader', () => {
             const next = createMockNext()
 
             requireGuestHeader(
-                makeReq({ 'x-requested-with': 'XMLHttpRequest' }),
+                makeReq({ [GUEST_REQUEST_HEADER]: 'XMLHttpRequest' }),
                 {} as any,
                 next
             )
@@ -96,7 +98,7 @@ describe('requireGuestHeader', () => {
             const next = createMockNext()
 
             requireGuestHeader(
-                makeReq({ 'x-requested-with': 'fetch' }),
+                makeReq({ [GUEST_REQUEST_HEADER]: 'fetch' }),
                 {} as any,
                 next
             )
