@@ -100,6 +100,7 @@ type SupportReaderConfig = {
 
 type ChatConfig = {
     url: string
+    apiVersion: string
     internalApiKey: string
     timeoutMs: number
 }

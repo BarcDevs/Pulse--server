@@ -33,6 +33,7 @@ describe('chat routes', () => {
 
     beforeEach(() => {
         chatConfig.url = 'http://chat:8080'
+        chatConfig.apiVersion = 'v1'
         chatConfig.internalApiKey = 'test-key'
         fetchMock.mockReset()
         global.fetch = fetchMock
@@ -81,7 +82,9 @@ describe('chat routes', () => {
                 messageId: 'm-1',
                 status: 'accepted'
             })
-            expect(url).toBe('http://chat:8080/api/v1/chat/messages')
+            expect(url).toBe(
+                `http://chat:8080/api/${chatConfig.apiVersion}/chat/messages`
+            )
             expect(init.headers).toMatchObject({
                 'X-Internal-API-Key': 'test-key',
                 'X-User-ID': mockUser.id
@@ -147,6 +150,31 @@ describe('chat routes', () => {
                 JSON.parse(lastCall().init.body as string)
                     .context.checkin_summary
             ).toBeNull()
+        })
+
+        it('forwards a valid Idempotency-Key and rejects a bad one', async () => {
+            fetchMock.mockResolvedValue(jsonResponse(202, {
+                conversation_id: conversationId,
+                message_id: 'm-1',
+                status: 'accepted'
+            }))
+
+            const ok = await send(body).set('Idempotency-Key', 'key_123-abc')
+
+            expect(ok.status).toBe(HttpStatusCodes.ACCEPTED)
+            expect(lastCall().init.headers).toMatchObject({
+                'Idempotency-Key': 'key_123-abc'
+            })
+
+            fetchMock.mockClear()
+            const tooLong = await send(body)
+                .set('Idempotency-Key', 'x'.repeat(65))
+            const badChars = await send(body)
+                .set('Idempotency-Key', 'no spaces allowed')
+
+            expect(tooLong.status).toBe(HttpStatusCodes.BAD_REQUEST)
+            expect(badChars.status).toBe(HttpStatusCodes.BAD_REQUEST)
+            expect(fetchMock).not.toHaveBeenCalled()
         })
 
         it('rejects an empty message without calling the service', async () => {

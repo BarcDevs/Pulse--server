@@ -3,6 +3,7 @@ import express, { type Express } from 'express'
 
 import {
     appConfig,
+    chatConfig,
     env,
     serverConfig
 } from '../config'
@@ -54,6 +55,9 @@ if (env !== 'test') {
 
         verifyEmailTransport()
         stopCheckInAiWorker = startBackgroundWorkers()
+
+        if (chatConfig.url && !chatConfig.apiVersion)
+            logger.warn('CHAT_SERVICE_URL is set but CHAT_SERVICE_API_VERSION is not: chat stays off')
 
         if (isChatEnabled() && isChatEventsEnabled())
             stopChatSocket = attachChatSocket(server)

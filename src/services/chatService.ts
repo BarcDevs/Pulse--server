@@ -141,6 +141,14 @@ export const getMessages = async (
         })
     )
 
+export const deleteAllChatData = async (userId: string): Promise<void> => {
+    await callChat<null>({
+        method: 'DELETE',
+        path: '/conversations',
+        context: { userId, requestId: crypto.randomUUID() }
+    })
+}
+
 export const deleteConversation = async (
     context: ChatCallContext,
     conversationId: string

@@ -11,6 +11,7 @@ import {
     chatPageQuerySchema,
     conversationParamsSchema
 } from '../schemas/chat/chatQuerySchema'
+import { idempotencyKeySchema } from '../schemas/chat/idempotencyKeySchema'
 import type { SendMessageType } from '../schemas/chat/sendMessageSchema'
 import { sendMessageSchema } from '../schemas/chat/sendMessageSchema'
 import * as chatService from '../services/chatService'
@@ -25,6 +26,16 @@ const buildContext = (req: Request): ChatCallContext => ({
     traceparent: req.header('traceparent')
 })
 
+// A retry with the same key replays the first answer instead of sending the
+// message twice
+const buildSendContext = (req: Request): ChatCallContext => ({
+    ...buildContext(req),
+    idempotencyKey: validateAndExtract<string | undefined>(
+        idempotencyKeySchema,
+        req.header('Idempotency-Key')
+    )
+})
+
 export const sendChatMessage = async (
     req: Request,
     res: Response
@@ -35,7 +46,7 @@ export const sendChatMessage = async (
     )
 
     const accepted = await chatService.sendMessage(
-        buildContext(req),
+        buildSendContext(req),
         data
     )
 
