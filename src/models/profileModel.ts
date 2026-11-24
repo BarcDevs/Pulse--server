@@ -27,6 +27,7 @@ type ProfileData = Partial<
         | 'profileVisibility'
         | 'anonymousParticipation'
         | 'shareNotesWithAI'
+        | 'aiNotesPromptDismissed'
         | 'dateOfBirth'
         | 'recoveryType'
         | 'careProvider'

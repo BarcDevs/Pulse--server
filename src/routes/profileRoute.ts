@@ -65,7 +65,10 @@ const router = Router()
  *                 enum: [onlyMe, friends, public]
  *               shareNotesWithAI:
  *                 type: boolean
- *                 description: When false, check-in notes are left out of AI insight prompts
+ *                 description: Default false. Check-in notes reach AI (insights, chat) only when true
+ *               aiNotesPromptDismissed:
+ *                 type: boolean
+ *                 description: true after the user chose "no, don't remind me again"; the client shows the sharing prompt while shareNotesWithAI and this are both false
  *     responses:
  *       200:
  *         description: Profile updated
