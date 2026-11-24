@@ -8,6 +8,9 @@ import {
 } from '../config'
 
 import { startBackgroundWorkers } from './lib/backgroundWorkers'
+import { isChatEnabled } from './lib/chat/chatClient'
+import { isChatEventsEnabled } from './lib/chat/chatEventSubscriber'
+import { attachChatSocket } from './lib/chat/chatSocketServer'
 import exposeProductionApp from './middlewares/exposeProductionApp'
 import { declareRoutes } from './routes/declare_routes'
 import { verifyEmailTransport } from './utils/emailSender'
@@ -37,6 +40,7 @@ exposeProductionApp(app)
 // Only start server when not in test environment
 if (env !== 'test') {
     let stopCheckInAiWorker = async () => {}
+    let stopChatSocket = async () => {}
 
     const server = app.listen(port, host, () => {
         const serverUrl = url
@@ -50,12 +54,18 @@ if (env !== 'test') {
 
         verifyEmailTransport()
         stopCheckInAiWorker = startBackgroundWorkers()
+
+        if (isChatEnabled() && isChatEventsEnabled())
+            stopChatSocket = attachChatSocket(server)
     })
 
     const shutdown = (signal: string) => {
         logger.info(`${signal} received, shutting down gracefully`)
 
-        const workerStopped = stopCheckInAiWorker()
+        const workerStopped = Promise.all([
+            stopCheckInAiWorker(),
+            stopChatSocket()
+        ])
 
         server.close(() => {
             workerStopped

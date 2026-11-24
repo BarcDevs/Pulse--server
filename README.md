@@ -497,6 +497,20 @@ Login keeps the older rule (8+ characters, a letter and a digit) so existing acc
 | `POST` | `/api/{version}/launch-funnel/open` | None (no CSRF) | 30/hour | Record a Launch Mailer `lm` token as opened and set the `launch_token` cookie; signup (email or Google) then records it as registered; `POST /auth/guest` records it as a guest |
 | `GET` | `/api/{version}/launch-funnel` | Bearer `LAUNCH_FUNNEL_SECRET` | - | `{ opened, guests, registered }` distinct tokens for preflight; 401 without the secret |
 
+### Chat *(protected, registered users only)*
+
+Front door to the Python chat service (contract: `pulse--chat/docs/chat-contract.md`). The browser never reaches Python: Node authenticates, then calls it with `X-Internal-API-Key`, `X-User-ID`, `X-Request-ID` and `traceparent`. Chat history lives in the chat service's own database; Node does not store it. Off unless `CHAT_SERVICE_URL` is set (routes answer 503).
+
+| Method | Endpoint | Auth | Rate Limit | Description |
+|---|---|---|---|---|
+| `POST` | `/api/{version}/chat/messages` | Cookie + CSRF | 10/min/user | Body `{ conversationId?, content (max 2000), locale: he\|en }`. Answers 202 `{ conversationId, messageId, status }`; the reply arrives as events on the WebSocket |
+| `GET` | `/api/{version}/chat/conversations` | Cookie | - | The user's conversations, newest first (`?cursor=`, `?limit=` max 50) |
+| `GET` | `/api/{version}/chat/conversations/:conversationId/messages` | Cookie | - | Messages of one conversation; also the way to recover after a missed WebSocket event |
+| `DELETE` | `/api/{version}/chat/conversations/:conversationId` | Cookie + CSRF | - | Hard-delete a conversation and its messages |
+| `WS` | `/api/{version}/chat/ws` | Cookie (`accessToken`), allowed `Origin` | max 5 sockets/user | Server to browser only. Events `message.delta`, `message.complete`, `message.failed`, `message.blocked`, JSON as in the contract. Needs `REDIS_HOST` (Python publishes to Redis channel `chat:user:{userId}`) |
+
+Upstream errors: 404, 422 and 429 pass through; a 401 or 400 from the chat service is our config bug and answers 502; an unreachable service answers 503.
+
 ### Recovery Goals *(protected)*
 
 Structured goal tracking with milestones and progress calculation. Complete reference in [`docs/API.md`](docs/API.md).
@@ -649,6 +663,8 @@ DATABASE_URL
 JWT_SECRET
 ANTHROPIC_API_KEY / GOOGLE_AI_API_KEY / GOOGLE_FREE_AI_API_KEY / OPENAI_API_KEY
 ```
+
+Optional chat: `CHAT_SERVICE_URL` (for example `http://chat:8080`) and `CHAT_INTERNAL_API_KEY` (same value as the chat service). Chat events also need `REDIS_HOST`.
 
 `DATABASE_URL` needs `?uselibpqcompat=true&sslmode=require` appended — RDS enforces
 SSL by default, and omitting it fails with a misleading Prisma "denied access" error.

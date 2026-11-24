@@ -11,6 +11,7 @@ import { errorFactory } from '../../errors/factory/ErrorFactory'
 import { errorHandler } from '../../middlewares/errorHandler'
 import { swaggerSpec } from '../../utils/swagger'
 import authRoute from '../authRoute'
+import chatRoute from '../chatRoute'
 import checkInRoute from '../checkInRoute'
 import devRoute from '../devRoute'
 import forumRoute from '../forumRoute'
@@ -65,6 +66,7 @@ export const declareRoutes = (app: Express) => {
 
 
     app.use(baseRoute('auth'), authRoute)
+    app.use(baseRoute('chat'), chatRoute)
     app.use(baseRoute('check-in'), checkInRoute)
     app.use(baseRoute('forum'), forumRoute)
     app.use(baseRoute('insight'), insightRoute)

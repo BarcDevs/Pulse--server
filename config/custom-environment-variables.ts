@@ -28,6 +28,10 @@ export default {
             __format: 'number'
         }
     },
+    chat: {
+        url: 'CHAT_SERVICE_URL',
+        internalApiKey: 'CHAT_INTERNAL_API_KEY'
+    },
     redis: {
         host: 'REDIS_HOST',
         port: {

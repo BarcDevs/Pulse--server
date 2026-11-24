@@ -1,0 +1,163 @@
+import { Router } from 'express'
+
+import {
+    deleteChatConversation,
+    getChatConversations,
+    getChatMessages,
+    sendChatMessage
+} from '../controllers/chatController'
+import {
+    csrfMiddleware,
+    extractCsrfToken
+} from '../middlewares/csrf'
+import { isAuthenticated } from '../middlewares/isAuthenticated'
+import { chatMessageRateLimiter } from '../middlewares/rateLimiting'
+
+const router = Router()
+
+/**
+ * @swagger
+ * /chat/messages:
+ *   post:
+ *     summary: Send a message to the chat assistant
+ *     description: >
+ *       Returns 202 at once; the reply arrives as events on the user's
+ *       chat WebSocket. Registered users only (guests get 403).
+ *     tags: [Chat]
+ *     security:
+ *       - cookieAuth: []
+ *         csrfToken: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [content, locale]
+ *             properties:
+ *               conversationId:
+ *                 type: string
+ *                 format: uuid
+ *                 nullable: true
+ *               content:
+ *                 type: string
+ *                 maxLength: 2000
+ *               locale:
+ *                 type: string
+ *                 enum: [he, en]
+ *     responses:
+ *       202:
+ *         description: Message accepted
+ *       400:
+ *         description: Validation error
+ *       429:
+ *         description: Too many messages
+ *       502:
+ *         description: Chat service misconfigured or answered wrongly
+ *       503:
+ *         description: Chat is off or down
+ */
+router.route('/messages').post(
+    isAuthenticated,
+    extractCsrfToken,
+    csrfMiddleware,
+    chatMessageRateLimiter,
+    sendChatMessage
+)
+
+/**
+ * @swagger
+ * /chat/conversations:
+ *   get:
+ *     summary: List the user's conversations, newest first
+ *     tags: [Chat]
+ *     security:
+ *       - cookieAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: cursor
+ *         schema:
+ *           type: string
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 50
+ *     responses:
+ *       200:
+ *         description: A page of conversations and the next cursor
+ */
+router.route('/conversations').get(
+    isAuthenticated,
+    getChatConversations
+)
+
+/**
+ * @swagger
+ * /chat/conversations/{conversationId}/messages:
+ *   get:
+ *     summary: List the messages of one conversation
+ *     description: >
+ *       Also the way to recover state after a missed WebSocket event.
+ *     tags: [Chat]
+ *     security:
+ *       - cookieAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: conversationId
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *       - in: query
+ *         name: cursor
+ *         schema:
+ *           type: string
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 50
+ *     responses:
+ *       200:
+ *         description: A page of messages and the next cursor
+ *       404:
+ *         description: Conversation not found
+ */
+router.route('/conversations/:conversationId/messages').get(
+    isAuthenticated,
+    getChatMessages
+)
+
+/**
+ * @swagger
+ * /chat/conversations/{conversationId}:
+ *   delete:
+ *     summary: Delete a conversation and its messages
+ *     tags: [Chat]
+ *     security:
+ *       - cookieAuth: []
+ *         csrfToken: []
+ *     parameters:
+ *       - in: path
+ *         name: conversationId
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       200:
+ *         description: Conversation deleted
+ *       404:
+ *         description: Conversation not found
+ */
+router.route('/conversations/:conversationId').delete(
+    isAuthenticated,
+    extractCsrfToken,
+    csrfMiddleware,
+    deleteChatConversation
+)
+
+export default router

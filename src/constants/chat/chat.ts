@@ -1,0 +1,32 @@
+export const CHAT_API_PREFIX = '/api/v1/chat'
+
+export const CHAT_HEADERS = {
+    API_KEY: 'X-Internal-API-Key',
+    USER_ID: 'X-User-ID',
+    REQUEST_ID: 'X-Request-ID',
+    TRACEPARENT: 'traceparent'
+} as const
+
+// Pre-check only; the Python service owns the real cap and answers 422.
+export const CHAT_MESSAGE_MAX_LENGTH = 2000
+
+export const CHAT_LOCALES = ['he', 'en'] as const
+
+export const CHAT_PAGE_LIMIT_MAX = 50
+
+export const CHAT_EVENT_CHANNEL_PREFIX = 'chat:user:'
+
+// Upstream statuses that pass through to the browser. Anything else
+// (401, 400, 5xx) is a config or contract bug on our side: 502, or 503 when
+// the service is down.
+export const CHAT_PASSTHROUGH_STATUSES = [404, 422, 429] as const
+
+export const CHAT_WS_PATH = '/api/v1/chat/ws'
+
+export const CHAT_WS_MAX_PAYLOAD_BYTES = 1024
+
+export const CHAT_WS_MAX_SOCKETS_PER_USER = 5
+
+export const CHAT_WS_HEARTBEAT_MS = 30000
+
+export const CHAT_EVENT_TYPE_PREFIX = 'message.'

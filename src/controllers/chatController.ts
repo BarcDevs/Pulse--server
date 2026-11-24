@@ -1,0 +1,116 @@
+import type { Request, Response } from 'express'
+
+import { HttpStatusCodes } from '../constants/httpStatusCodes'
+import type { ChatCallContext } from '../lib/chat/chatClient'
+import { successResponse } from '../responses/success'
+import type {
+    ChatPageQueryType,
+    ConversationParamsType
+} from '../schemas/chat/chatQuerySchema'
+import {
+    chatPageQuerySchema,
+    conversationParamsSchema
+} from '../schemas/chat/chatQuerySchema'
+import type { SendMessageType } from '../schemas/chat/sendMessageSchema'
+import { sendMessageSchema } from '../schemas/chat/sendMessageSchema'
+import * as chatService from '../services/chatService'
+import {
+    extractUserId,
+    validateAndExtract
+} from '../utils/controllerHelpers'
+
+const buildContext = (req: Request): ChatCallContext => ({
+    userId: extractUserId(req),
+    requestId: req.requestId ?? crypto.randomUUID(),
+    traceparent: req.header('traceparent')
+})
+
+export const sendChatMessage = async (
+    req: Request,
+    res: Response
+) => {
+    const data = validateAndExtract<SendMessageType>(
+        sendMessageSchema,
+        req.body
+    )
+
+    const accepted = await chatService.sendMessage(
+        buildContext(req),
+        data
+    )
+
+    return successResponse(
+        res,
+        accepted,
+        'Message accepted',
+        HttpStatusCodes.ACCEPTED
+    )
+}
+
+export const getChatConversations = async (
+    req: Request,
+    res: Response
+) => {
+    const query = validateAndExtract<ChatPageQueryType>(
+        chatPageQuerySchema,
+        req.query
+    )
+
+    const page = await chatService.getConversations(
+        buildContext(req),
+        query
+    )
+
+    return successResponse(
+        res,
+        page,
+        'Conversations found'
+    )
+}
+
+export const getChatMessages = async (
+    req: Request,
+    res: Response
+) => {
+    const { conversationId } = validateAndExtract<ConversationParamsType>(
+        conversationParamsSchema,
+        req.params
+    )
+    const query = validateAndExtract<ChatPageQueryType>(
+        chatPageQuerySchema,
+        req.query
+    )
+
+    const page = await chatService.getMessages(
+        buildContext(req),
+        conversationId,
+        query
+    )
+
+    return successResponse(
+        res,
+        page,
+        'Messages found'
+    )
+}
+
+export const deleteChatConversation = async (
+    req: Request,
+    res: Response
+) => {
+    const { conversationId } = validateAndExtract<ConversationParamsType>(
+        conversationParamsSchema,
+        req.params
+    )
+
+    await chatService.deleteConversation(
+        buildContext(req),
+        conversationId
+    )
+
+    return successResponse(
+        res,
+        null,
+        'Conversation deleted'
+    )
+}
