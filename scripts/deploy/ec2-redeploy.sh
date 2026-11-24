@@ -56,16 +56,21 @@ pending_migration_names() {
 # Passes: CREATE TABLE/INDEX/TYPE, DROP INDEX, ADD COLUMN (nullable or with DEFAULT),
 # ADD CONSTRAINT, DROP NOT NULL, SET DEFAULT.
 # `--` comments are stripped first, so a comment never trips or hides the gate.
+# No `echo | grep -q` pipes: grep -q quits at its first match, echo then dies of SIGPIPE (141) and
+# under pipefail the pipeline reads as "no match", so a destructive statement could pass. The SQL
+# goes in through here-strings and the multi-stage pipelines are captured into variables first.
 is_destructive_sql() {
-    local sql
+    local sql drops adds
     sql=$(sed 's/--.*$//' | tr '\n\r' '  ')
-    if echo "$sql" | grep -qiE 'RENAME +(COLUMN|TABLE|VALUE|TO)|ALTER +COLUMN[^;]*(SET +DATA +)?TYPE|ALTER +COLUMN[^;]*SET +NOT +NULL|TRUNCATE|DELETE +FROM|UPDATE +("?[A-Za-z0-9_.]+"?) +SET'; then
+    if grep -qiE 'RENAME +(COLUMN|TABLE|VALUE|TO)|ALTER +COLUMN[^;]*(SET +DATA +)?TYPE|ALTER +COLUMN[^;]*SET +NOT +NULL|TRUNCATE|DELETE +FROM|UPDATE +("?[A-Za-z0-9_.]+"?) +SET' <<< "$sql"; then
         return 0
     fi
-    if echo "$sql" | grep -oiE '(^|[^A-Za-z0-9_"])DROP +[^ ;]+( +[^ ;]+)?' | sed -E 's/^[^Dd]*//' | grep -qivE '^DROP +(INDEX|NOT +NULL|DEFAULT|IDENTITY)'; then
+    drops=$(grep -oiE '(^|[^A-Za-z0-9_"])DROP +[^ ;]+( +[^ ;]+)?' <<< "$sql" | sed -E 's/^[^Dd]*//' || true)
+    if [ -n "$drops" ] && grep -qivE '^DROP +(INDEX|NOT +NULL|DEFAULT|IDENTITY)' <<< "$drops"; then
         return 0
     fi
-    echo "$sql" | grep -oiE 'ADD +COLUMN[^;]*' | grep -iE 'NOT +NULL' | grep -qiv 'DEFAULT'
+    adds=$(grep -oiE 'ADD +COLUMN[^;]*' <<< "$sql" | grep -iE 'NOT +NULL' || true)
+    [ -n "$adds" ] && grep -qiv 'DEFAULT' <<< "$adds"
 }
 
 # Name of the pre-migration RDS snapshot: "pre-migrate-<tag>-<timestamp>".
