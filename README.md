@@ -511,6 +511,8 @@ Front door to the Python chat service (contract: `pulse--chat/docs/chat-contract
 | `DELETE` | `/api/{version}/chat/conversations/:conversationId` | Cookie + CSRF | - | Hard-delete a conversation and its messages |
 | `WS` | `/api/{version}/chat/ws` | Cookie (`accessToken`), allowed `Origin` | max 5 sockets/user | Server to browser only. Events `message.delta`, `message.complete`, `message.failed`, `message.blocked`, JSON as in the contract. Needs `REDIS_HOST` (Python publishes to Redis channel `chat:user:{userId}`) |
 
+Context sent with each message: the profile `location` (raw text; the chat service resolves the country and hotlines) and a plain-data summary of the last 7 days of check-ins (count, average mood and pain, latest check-in, most common activities). Check-in notes are included only when the profile has `shareNotesWithAI` on. If the summary cannot be built the message is still sent without it.
+
 Upstream errors: 404, 422 and 429 pass through; a 401 or 400 from the chat service is our config bug and answers 502; an unreachable service answers 503.
 
 ### Recovery Goals *(protected)*

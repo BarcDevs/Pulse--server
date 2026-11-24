@@ -97,6 +97,58 @@ describe('chat routes', () => {
             })
         })
 
+        it('sends a check-in summary, without notes when notes are not shared', async () => {
+            prismaMock.profile.findUnique.mockImplementation(((args: {
+                select?: { shareNotesWithAI?: boolean, location?: boolean }
+            }) => Promise.resolve(
+                args.select?.shareNotesWithAI
+                    ? { shareNotesWithAI: false }
+                    : { id: 'profile-id', location: 'Haifa, Israel' }
+            )) as never)
+            prismaMock.dailyCheckIn.findMany.mockResolvedValue([{
+                id: 'c1',
+                profileId: 'profile-id',
+                checkInDate: new Date('2026-11-24T00:00:00.000Z'),
+                moodScore: 7,
+                painLevel: 3,
+                activities: ['walking'],
+                notes: 'private words',
+                createdAt: new Date(),
+                updatedAt: null,
+                insights: []
+            }] as never)
+            fetchMock.mockResolvedValue(jsonResponse(202, {
+                conversation_id: conversationId,
+                message_id: 'm-1',
+                status: 'accepted'
+            }))
+
+            await send(body)
+
+            const sent = JSON.parse(lastCall().init.body as string)
+
+            expect(sent.context.checkin_summary)
+                .toContain('Check-ins in the last 7 days: 1.')
+            expect(sent.context.checkin_summary).not.toContain('private words')
+        })
+
+        it('still sends the message when the summary cannot be built', async () => {
+            prismaMock.dailyCheckIn.findMany.mockRejectedValue(new Error('db'))
+            fetchMock.mockResolvedValue(jsonResponse(202, {
+                conversation_id: conversationId,
+                message_id: 'm-1',
+                status: 'accepted'
+            }))
+
+            const response = await send(body)
+
+            expect(response.status).toBe(HttpStatusCodes.ACCEPTED)
+            expect(
+                JSON.parse(lastCall().init.body as string)
+                    .context.checkin_summary
+            ).toBeNull()
+        })
+
         it('rejects an empty message without calling the service', async () => {
             const response = await send({ content: '  ', locale: 'en' })
 
