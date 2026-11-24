@@ -1,5 +1,6 @@
 import type { ChatCallContext } from '../lib/chat/chatClient'
 import { callChat } from '../lib/chat/chatClient'
+import { findProfileLocation } from '../models/profileModel'
 import type { ChatPageQueryType } from '../schemas/chat/chatQuerySchema'
 import type { SendMessageType } from '../schemas/chat/sendMessageSchema'
 import type {
@@ -55,7 +56,13 @@ export const sendMessage = async (
             content: data.content,
             // TODO: the check-in summary is built here once its source is
             // decided; until then the assistant runs without it.
-            context: { checkin_summary: null, locale: data.locale }
+            context: {
+                checkin_summary: null,
+                locale: data.locale,
+                // Free text as the user wrote it; the chat service decides
+                // the country and which hotlines apply (Bar, 2026-11-24)
+                location: await findProfileLocation(context.userId)
+            }
         }
     }) as UpstreamAccepted
 
