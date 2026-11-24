@@ -268,6 +268,10 @@ PostgreSQL (via Prisma ORM)
 Google AI API (for insight generation)
 ```
 
+### Chat (AI assistant)
+
+A separate Python service (`pulse--chat`) owns chat logic, LLM calls and chat history (its own database). The Node server stays the only public door: it authenticates the user, forwards REST calls to the chat service over the private network (M2M key + user id), and pushes reply events to the browser over a WebSocket (`/api/{version}/chat/ws`) fed by Redis Pub/Sub channel `chat:user:{userId}`. Registered users only. Details: README "Chat" and `pulse--chat/docs/chat-contract.md`.
+
 ### Frontend Architecture
 - **Framework**: Next.js 16 with App Router (file-based routing with layout groups)
 - **State**: React Context (auth state) + TanStack Query (server state caching)

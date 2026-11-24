@@ -40,6 +40,13 @@ export default {
         commandTimeoutMs: 300,
         keyPrefix: 'pulse:'
     },
+    // Python chat service (private network only). An empty url means chat is
+    // off and the chat routes answer 503. The key is the shared M2M secret.
+    chat: {
+        url: '',
+        internalApiKey: '',
+        timeoutMs: 5000
+    },
     // RabbitMQ job queue. An empty host means no broker: jobs run on the Postgres
     // polling worker. Messages carry job ids only, never health content.
     rabbitmq: {

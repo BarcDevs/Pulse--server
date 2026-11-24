@@ -133,6 +133,18 @@ export const checkInMutationRateLimiter = rateLimit({
     handler: createTooManyRequestsHandler(checkInMutationRateLimitMessage)
 })
 
+const chatMessageRateLimitMessage =
+    'Too many chat messages, please slow down and try again in a minute'
+
+// Keyed by user: each message is an LLM call. Runs after isAuthenticated
+export const chatMessageRateLimiter = rateLimit({
+    store: createRateLimitStore('chatMessageRateLimiter'),
+    windowMs: minuteInMs,
+    limit: isDev ? 100 : 10,
+    keyGenerator: (req) => req.userId ?? ipKeyGenerator(req.ip ?? ''),
+    handler: createTooManyRequestsHandler(chatMessageRateLimitMessage)
+})
+
 export const sharePostRateLimiter = rateLimit({
     store: createRateLimitStore('sharePostRateLimiter'),
     windowMs: hourInMs,

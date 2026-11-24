@@ -1,0 +1,117 @@
+import type { ChatCallContext } from '../lib/chat/chatClient'
+import { callChat } from '../lib/chat/chatClient'
+import type { ChatPageQueryType } from '../schemas/chat/chatQuerySchema'
+import type { SendMessageType } from '../schemas/chat/sendMessageSchema'
+import type {
+    ChatAcceptedType,
+    ChatConversationType,
+    ChatMessageType,
+    ChatPageType
+} from '../types/data/ChatType'
+
+type UpstreamPage<T> = {
+    items: T[]
+    next_cursor: string | null
+}
+
+type UpstreamAccepted = {
+    conversation_id: string
+    message_id: string
+    status: 'accepted'
+}
+
+type UpstreamConversation = {
+    id: string
+    title: string
+    updated_at: string
+}
+
+type UpstreamMessage = {
+    id: string
+    role: ChatMessageType['role']
+    content: string
+    status: ChatMessageType['status']
+    created_at: string
+}
+
+const toPage = <From, To>(
+    page: UpstreamPage<From> | null,
+    mapItem: (item: From) => To
+): ChatPageType<To> => ({
+    items: (page?.items ?? []).map(mapItem),
+    nextCursor: page?.next_cursor ?? null
+})
+
+export const sendMessage = async (
+    context: ChatCallContext,
+    data: SendMessageType
+): Promise<ChatAcceptedType> => {
+    const accepted = await callChat<UpstreamAccepted>({
+        method: 'POST',
+        path: '/messages',
+        context,
+        body: {
+            conversation_id: data.conversationId ?? null,
+            content: data.content,
+            // TODO: the check-in summary is built here once its source is
+            // decided; until then the assistant runs without it.
+            context: { checkin_summary: null, locale: data.locale }
+        }
+    }) as UpstreamAccepted
+
+    return {
+        conversationId: accepted.conversation_id,
+        messageId: accepted.message_id,
+        status: accepted.status
+    }
+}
+
+export const getConversations = async (
+    context: ChatCallContext,
+    query: ChatPageQueryType
+): Promise<ChatPageType<ChatConversationType>> =>
+    toPage(
+        await callChat<UpstreamPage<UpstreamConversation>>({
+            method: 'GET',
+            path: '/conversations',
+            context,
+            query
+        }),
+        (item) => ({
+            id: item.id,
+            title: item.title,
+            updatedAt: item.updated_at
+        })
+    )
+
+export const getMessages = async (
+    context: ChatCallContext,
+    conversationId: string,
+    query: ChatPageQueryType
+): Promise<ChatPageType<ChatMessageType>> =>
+    toPage(
+        await callChat<UpstreamPage<UpstreamMessage>>({
+            method: 'GET',
+            path: `/conversations/${conversationId}/messages`,
+            context,
+            query
+        }),
+        (item) => ({
+            id: item.id,
+            role: item.role,
+            content: item.content,
+            status: item.status,
+            createdAt: item.created_at
+        })
+    )
+
+export const deleteConversation = async (
+    context: ChatCallContext,
+    conversationId: string
+): Promise<void> => {
+    await callChat<null>({
+        method: 'DELETE',
+        path: `/conversations/${conversationId}`,
+        context
+    })
+}

@@ -1,0 +1,185 @@
+import supertest from 'supertest'
+
+import { chatConfig, serverConfig } from '../../../config'
+import App from '../../app'
+import { HttpStatusCodes } from '../../constants/httpStatusCodes'
+import { prismaMock } from '../setup/jestSetup'
+import {
+    createAuthenticatedRequest,
+    createMockUser,
+    withBearerAuth,
+    withCsrfAuth
+} from '../setup/testSetup'
+
+const base = `/api/${serverConfig.apiVersion}/chat`
+const conversationId = '3f2b8c1e-9a4d-4e6b-8f10-2c7d5a9e1b34'
+
+const jsonResponse = (status: number, body?: unknown) =>
+    new Response(
+        body === undefined ? null : JSON.stringify(body),
+        { status }
+    )
+
+const fetchMock = jest.fn()
+
+const lastCall = () => {
+    const [url, init] = fetchMock.mock.calls[0]
+
+    return { url: String(url), init: init as RequestInit }
+}
+
+describe('chat routes', () => {
+    const mockUser = createMockUser()
+
+    beforeEach(() => {
+        chatConfig.url = 'http://chat:8080'
+        chatConfig.internalApiKey = 'test-key'
+        fetchMock.mockReset()
+        global.fetch = fetchMock
+        prismaMock.user.findUnique.mockResolvedValue(mockUser as never)
+    })
+
+    const send = (body: object) => {
+        const {
+            token,
+            csrfSecret,
+            csrfToken
+        } = createAuthenticatedRequest(mockUser)
+
+        return withCsrfAuth(
+            supertest(App).post(`${base}/messages`),
+            token,
+            csrfSecret,
+            csrfToken
+        ).send(body)
+    }
+
+    const getAs = (path: string) => {
+        const { token } = createAuthenticatedRequest(mockUser)
+
+        return withBearerAuth(supertest(App).get(path), token)
+    }
+
+    describe('POST /messages', () => {
+        const body = { content: 'hello', locale: 'en' }
+
+        it('forwards to the chat service and answers 202 in camelCase', async () => {
+            fetchMock.mockResolvedValue(jsonResponse(202, {
+                conversation_id: conversationId,
+                message_id: 'm-1',
+                status: 'accepted'
+            }))
+
+            const response = await send(body)
+            const { url, init } = lastCall()
+
+            expect(response.status).toBe(HttpStatusCodes.ACCEPTED)
+            expect(response.body.data).toEqual({
+                conversationId,
+                messageId: 'm-1',
+                status: 'accepted'
+            })
+            expect(url).toBe('http://chat:8080/api/v1/chat/messages')
+            expect(init.headers).toMatchObject({
+                'X-Internal-API-Key': 'test-key',
+                'X-User-ID': mockUser.id
+            })
+            expect(JSON.parse(init.body as string)).toEqual({
+                conversation_id: null,
+                content: 'hello',
+                context: { checkin_summary: null, locale: 'en' }
+            })
+        })
+
+        it('rejects an empty message without calling the service', async () => {
+            const response = await send({ content: '  ', locale: 'en' })
+
+            expect(response.status).toBe(HttpStatusCodes.BAD_REQUEST)
+            expect(fetchMock).not.toHaveBeenCalled()
+        })
+
+        it('answers 401 without a session', async () => {
+            const response = await supertest(App)
+                .post(`${base}/messages`)
+                .send(body)
+
+            expect(response.status).toBe(HttpStatusCodes.UNAUTHORIZED)
+        })
+
+        it('turns an upstream 401 into 502, never into a user error', async () => {
+            fetchMock.mockResolvedValue(jsonResponse(401))
+
+            const response = await send(body)
+
+            expect(response.status).toBe(HttpStatusCodes.BAD_GATEWAY)
+        })
+
+        it('turns an unreachable service into 503', async () => {
+            fetchMock.mockRejectedValue(new Error('ECONNREFUSED'))
+
+            const response = await send(body)
+
+            expect(response.status)
+                .toBe(HttpStatusCodes.SERVICE_UNAVAILABLE)
+        })
+
+        it('answers 503 when chat is off', async () => {
+            chatConfig.url = ''
+
+            const response = await send(body)
+
+            expect(response.status)
+                .toBe(HttpStatusCodes.SERVICE_UNAVAILABLE)
+            expect(fetchMock).not.toHaveBeenCalled()
+        })
+    })
+
+    describe('GET /conversations', () => {
+        it('maps the page to camelCase', async () => {
+            fetchMock.mockResolvedValue(jsonResponse(200, {
+                items: [{
+                    id: conversationId,
+                    title: 'Hi',
+                    updated_at: '2026-11-24T10:00:00Z'
+                }],
+                next_cursor: 'c2'
+            }))
+
+            const response = await getAs(`${base}/conversations?limit=5`)
+
+            expect(response.status).toBe(HttpStatusCodes.OK)
+            expect(response.body.data).toEqual({
+                items: [{
+                    id: conversationId,
+                    title: 'Hi',
+                    updatedAt: '2026-11-24T10:00:00Z'
+                }],
+                nextCursor: 'c2'
+            })
+            expect(lastCall().url).toContain('limit=5')
+        })
+    })
+
+    describe('GET /conversations/:id/messages', () => {
+        it('passes an upstream 404 through', async () => {
+            fetchMock.mockResolvedValue(jsonResponse(404, {
+                error: { code: 'not_found', message: 'x', request_id: 'r' }
+            }))
+
+            const response = await getAs(
+                `${base}/conversations/${conversationId}/messages`
+            )
+
+            expect(response.status).toBe(HttpStatusCodes.NOT_FOUND)
+        })
+
+        it('rejects a malformed conversation id', async () => {
+            const response = await getAs(
+                `${base}/conversations/not-a-uuid/messages`
+            )
+
+            expect(response.status).toBe(HttpStatusCodes.BAD_REQUEST)
+            expect(fetchMock).not.toHaveBeenCalled()
+        })
+    })
+})
