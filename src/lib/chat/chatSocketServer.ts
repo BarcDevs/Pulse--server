@@ -3,11 +3,12 @@ import type { Duplex } from 'stream'
 import type { WebSocket } from 'ws'
 import { WebSocketServer } from 'ws'
 
+import { serverConfig } from '../../../config'
 import { ACCESS_TOKEN_COOKIE_NAME } from '../../constants/auth/cookieNames'
 import {
     CHAT_WS_HEARTBEAT_MS,
     CHAT_WS_MAX_PAYLOAD_BYTES,
-    CHAT_WS_PATH
+    CHAT_WS_SUBPATH
 } from '../../constants/chat/chat'
 import { HttpStatusCodes } from '../../constants/httpStatusCodes'
 import { getSession } from '../../services/authService'
@@ -24,6 +25,9 @@ import {
     dispatchChatEvent,
     removeSocket
 } from './chatSocketRegistry'
+
+const chatSocketPath = (): string =>
+    `/api/${serverConfig.apiVersion}${CHAT_WS_SUBPATH}`
 
 type AliveSocket = WebSocket & { isAlive?: boolean }
 
@@ -92,7 +96,7 @@ export const attachChatSocket = (server: Server): (() => Promise<void>) => {
     server.on('upgrade', (request, socket, head) => {
         const { pathname } = new URL(request.url ?? '', 'http://localhost')
 
-        if (pathname !== CHAT_WS_PATH) {
+        if (pathname !== chatSocketPath()) {
             rejectUpgrade(socket, HttpStatusCodes.NOT_FOUND)
             return
         }

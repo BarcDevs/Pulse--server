@@ -30,6 +30,7 @@ export default {
     },
     chat: {
         url: 'CHAT_SERVICE_URL',
+        apiVersion: 'CHAT_SERVICE_API_VERSION',
         internalApiKey: 'CHAT_INTERNAL_API_KEY'
     },
     redis: {

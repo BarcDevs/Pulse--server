@@ -1,9 +1,8 @@
 import { chatConfig } from '../../../config'
 import {
-    CHAT_API_PREFIX,
     CHAT_HEADERS,
-    CHAT_PASSTHROUGH_STATUSES
-} from '../../constants/chat/chat'
+    CHAT_PASSTHROUGH_STATUSES,
+    CHAT_ROUTE_SEGMENT } from '../../constants/chat/chat'
 import { HttpStatusCodes } from '../../constants/httpStatusCodes'
 import { errorFactory } from '../../errors/factory/ErrorFactory'
 import logger from '../../utils/logger'
@@ -12,6 +11,7 @@ export type ChatCallContext = {
     userId: string
     requestId: string
     traceparent?: string
+    idempotencyKey?: string
 }
 
 type ChatCallOptions = {
@@ -22,13 +22,17 @@ type ChatCallOptions = {
     body?: unknown
 }
 
-export const isChatEnabled = (): boolean => chatConfig.url !== ''
+export const isChatEnabled = (): boolean =>
+    chatConfig.url !== '' && chatConfig.apiVersion !== ''
 
 const buildUrl = (
     path: string,
     query: ChatCallOptions['query']
 ): string => {
-    const url = new URL(`${CHAT_API_PREFIX}${path}`, chatConfig.url)
+    const url = new URL(
+        `/api/${chatConfig.apiVersion}${CHAT_ROUTE_SEGMENT}${path}`,
+        chatConfig.url
+    )
 
     Object.entries(query ?? {}).forEach(([key, value]) => {
         if (value !== undefined) url.searchParams.set(key, String(value))
@@ -46,6 +50,9 @@ const buildHeaders = (
     [CHAT_HEADERS.REQUEST_ID]: context.requestId,
     ...(context.traceparent
         ? { [CHAT_HEADERS.TRACEPARENT]: context.traceparent }
+        : {}),
+    ...(context.idempotencyKey
+        ? { [CHAT_HEADERS.IDEMPOTENCY_KEY]: context.idempotencyKey }
         : {}),
     ...(hasBody ? { 'Content-Type': 'application/json' } : {})
 })

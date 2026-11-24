@@ -12,8 +12,7 @@ export default {
         host: '127.0.0.1',
         protocol: 'http',
         url: '{protocol}://{host}:{port}',
-        origin: 'http://localhost:5173',
-        apiVersion: 'v1'
+        origin: 'http://localhost:5173'
     },
     auth: {
         jwtSecret: '',
@@ -40,10 +39,14 @@ export default {
         commandTimeoutMs: 300,
         keyPrefix: 'pulse:'
     },
-    // Python chat service (private network only). An empty url means chat is
-    // off and the chat routes answer 503. The key is the shared M2M secret.
+    // Python chat service (private network only). Chat is off, and the chat
+    // routes answer 503, unless both url and apiVersion are set. The key is the
+    // shared M2M secret. apiVersion is the chat service's own API version
+    // (CHAT_SERVICE_API_VERSION, same value as CHAT_API_VERSION there); its
+    // routes are /api/<version>/chat/...
     chat: {
         url: '',
+        apiVersion: '',
         internalApiKey: '',
         timeoutMs: 5000
     },
