@@ -1,5 +1,12 @@
 import type { ChatCallContext } from '../lib/chat/chatClient'
 import { callChat } from '../lib/chat/chatClient'
+import { buildCheckinSummary } from '../lib/chat/checkinSummaryBuilder'
+import { calculateDateWindows } from '../lib/progressInsights/dateWindowCalculator'
+import { getUserShareNotesWithAI } from '../models/authModel'
+import {
+    getCheckInsForDateRange,
+    getProfileIdForUser
+} from '../models/checkInModel'
 import { findProfileLocation } from '../models/profileModel'
 import type { ChatPageQueryType } from '../schemas/chat/chatQuerySchema'
 import type { SendMessageType } from '../schemas/chat/sendMessageSchema'
@@ -9,6 +16,7 @@ import type {
     ChatMessageType,
     ChatPageType
 } from '../types/data/ChatType'
+import logger from '../utils/logger'
 
 type UpstreamPage<T> = {
     items: T[]
@@ -43,6 +51,29 @@ const toPage = <From, To>(
     nextCursor: page?.next_cursor ?? null
 })
 
+// Optional context: when it cannot be built, the chat still works without it
+const getCheckinSummary = async (userId: string): Promise<string | null> => {
+    try {
+        const { currentStart, currentEnd } = calculateDateWindows()
+        const [profileId, shareNotesWithAI] = await Promise.all([
+            getProfileIdForUser(userId),
+            getUserShareNotesWithAI(userId)
+        ])
+
+        const checkIns = await getCheckInsForDateRange(
+            profileId,
+            currentStart,
+            currentEnd
+        )
+
+        return buildCheckinSummary(checkIns, shareNotesWithAI)
+    } catch (error) {
+        logger.warn(`Chat check-in summary skipped: ${(error as Error).message}`)
+
+        return null
+    }
+}
+
 export const sendMessage = async (
     context: ChatCallContext,
     data: SendMessageType
@@ -54,10 +85,8 @@ export const sendMessage = async (
         body: {
             conversation_id: data.conversationId ?? null,
             content: data.content,
-            // TODO: the check-in summary is built here once its source is
-            // decided; until then the assistant runs without it.
             context: {
-                checkin_summary: null,
+                checkin_summary: await getCheckinSummary(context.userId),
                 locale: data.locale,
                 // Free text as the user wrote it; the chat service decides
                 // the country and which hotlines apply (Bar, 2026-11-24)
