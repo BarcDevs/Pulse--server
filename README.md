@@ -227,7 +227,8 @@ graph TD
 | bio | String | Optional, max 500 chars |
 | location | String | Optional, broad/regional only |
 | timezone | String | IANA timezone, defaults to `Asia/Jerusalem` |
-| shareNotesWithAI | Boolean | Default `true`. When `false`, check-in notes are left out of AI insight prompts |
+| shareNotesWithAI | Boolean | Default `false`. Check-in notes reach AI (insights, chat) only when `true` |
+| aiNotesPromptDismissed | Boolean | Default `false`. `true` after "no, don't remind me again"; the client asks while both flags are `false` |
 | healthInterests | Relation | Many-to-many via ProfileHealthInterest |
 | activityPreferences | Relation | Many-to-many via ProfileActivityPreference |
 | createdAt | DateTime | Auto-created with User |
@@ -364,7 +365,7 @@ graph TD
 
 ## API Endpoints
 
-All endpoints are prefixed with `/api/{version}` (configurable via `SERVER_API_VERSION` env var, defaults to `v1`). Full interactive documentation is available at `/api-docs` in development.
+All endpoints are prefixed with `/api/{version}` (`{version}` comes from the required `SERVER_API_VERSION` env var; there is no default, and the server will not start without it. Production uses `v2`). Full interactive documentation is available at `/api-docs` in development.
 
 ### Error Responses
 
@@ -666,7 +667,7 @@ JWT_SECRET
 ANTHROPIC_API_KEY / GOOGLE_AI_API_KEY / GOOGLE_FREE_AI_API_KEY / OPENAI_API_KEY
 ```
 
-Optional chat: `CHAT_SERVICE_URL` (for example `http://chat:8080`) and `CHAT_INTERNAL_API_KEY` (same value as the chat service). Chat events also need `REDIS_HOST`.
+Required: `SERVER_API_VERSION` (no default). Optional chat: `CHAT_SERVICE_URL` (for example `http://chat:8080`), `CHAT_SERVICE_API_VERSION` (the chat service's own API version, same value as its `CHAT_API_VERSION`; both URL and version must be set for chat to be on) and `CHAT_INTERNAL_API_KEY` (same value as the chat service). Chat events also need `REDIS_HOST`.
 
 `DATABASE_URL` needs `?uselibpqcompat=true&sslmode=require` appended — RDS enforces
 SSL by default, and omitting it fails with a misleading Prisma "denied access" error.

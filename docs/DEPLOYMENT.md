@@ -42,6 +42,7 @@ Full history of the ASG/fixed-IP migration (why, and how each step was done/veri
 | `pulse/app/LAUNCH_FUNNEL_SECRET` | Raw shared secret (min 16 chars) preflight sends as `Authorization: Bearer` to `GET /launch-funnel`; must equal preflight's `PULSE_FUNNEL_SECRET`. Optional for deploys: when unreadable the endpoint returns 401 to everyone. The EC2 role needs `secretsmanager:GetSecretValue` on it |
 | `pulse/app/REDIS_PASSWORD` | Raw password of the Redis container. Optional for the server: when the secret exists the deploy script passes `REDIS_HOST=redis` and `REDIS_PASSWORD` to it. Read at boot for the profiles `redis` and `broker`. Created 23 Nov |
 | `pulse/app/RABBITMQ_NODE_PASSWORD` | Raw password of the RabbitMQ application user (`pulse_node`). Read at boot for the profile `broker`, which also creates that user on the broker (a replaced box starts with an empty broker volume). Created 23 Nov |
+| `pulse/app/CHAT_INTERNAL_API_KEY` | Raw shared key between the server and the Python chat service (sent as `X-Internal-API-Key`). Optional for the server: when the secret exists the deploy script passes `CHAT_SERVICE_URL=http://chat:8080`, `CHAT_SERVICE_API_VERSION` and the key; without it the server starts with chat off. The chat service reads the same secret. Created by `scripts/deploy/create-chat-aws-resources.ps1` in the chat repo, which Bar runs once (`pulse/app/CHAT_DATABASE_URL` is chat-only) |
 | `pulse/app/SUPPORT_READER_SECRET` | Raw shared secret (min 16 chars) the Claude support-ticket reader sends as `Authorization: Bearer` to `GET /support/claude/tickets` and `GET /support/claude/tickets/:ticketId` (the only routes that accept it); passed as `SUPPORT_READER_SECRET`. Optional for deploys: when unreadable the endpoint returns 401 to everyone. **IAM:** add this secret's ARN to the `secretsmanager:GetSecretValue` resources of `pulse-ec2-role` before the first deploy that should serve it, or the redeploy script cannot read it. Create it with a fresh random value, for example `openssl rand -hex 32` |
 
 `GOOGLE_REDIRECT_URI` is not a secret — passed as a plain (non-Secrets-Manager) env
@@ -205,6 +206,16 @@ catches a capability-related boot failure before it replaces the live container.
 - `staging.pulserehab.app` — not yet configured.
 - AWS Activate / startup credits — domain and AWS account are both recent, worth
   applying once there's a concrete product description to submit.
+
+## Chat service on the app box
+
+The Python chat service (repo `Pulse--chat`) runs as its own container with its own deploy script (`scripts/deploy/ec2-redeploy.sh` in that repo): on `pulse_edge` for outbound traffic (model provider) and on `pulse_internal` with the alias `chat`, port 8080, never public. The server reaches it as `http://chat:8080`; the browser never does.
+
+- **Version:** the chat service has its own API version, independent of `SERVER_API_VERSION`. `ec2-redeploy.sh` sets `CHAT_API_VERSION="${CHAT_API_VERSION:-v1}"` at the top and passes it to the server as `CHAT_SERVICE_API_VERSION`; keep it equal to `API_VERSION` in the chat repo's script. Never derive one from the other. It is a script variable, not an AWS value.
+- **Secrets:** only `pulse/app/CHAT_INTERNAL_API_KEY` reaches the server (optional, see the secrets table). The chat database URL is chat-only.
+- **Database:** the chat keeps its history in its own database (not the main one), with a connection pool of 5 counted in the RDS connection budget.
+- **Boot:** `boot-stack.sh` starts the chat container after the client from the tag in `/pulse/last-good/chat` (written by the chat deploy script after a healthy deploy), through `/opt/pulse/chat-redeploy.sh` (`PULSE_CHAT_DEPLOY`). Like the client it is skipped when the tag or the script is missing. **The chat script must be baked into the machine image at `/opt/pulse/chat-redeploy.sh`; that AMI step is not done yet**, so until then a replaced box comes back without chat.
+- **Failure behaviour:** without the key, URL or version the chat routes answer 503 and the chat WebSocket is not opened; the rest of the server is unaffected.
 
 ## Redis and RabbitMQ on the app box (added 23 Nov)
 
