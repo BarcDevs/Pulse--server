@@ -311,6 +311,38 @@ describe('ec2-redeploy.sh deploy helpers', () => {
     })
 })
 
+describe('ec2-redeploy.sh chat arguments', () => {
+    it('passes no chat variables without the shared key', () => {
+        const result = runRedeploy('RUN_ARGS=(--cap-drop ALL); CHAT_INTERNAL_API_KEY=""; add_chat_run_args; printf "%s\\n" "${RUN_ARGS[@]}"')
+
+        expect(result.stdout.trim().split('\n')).toEqual(['--cap-drop', 'ALL'])
+    })
+
+    it('turns chat on with its own version, never the server one', () => {
+        const result = runRedeploy(
+            'RUN_ARGS=(); add_chat_run_args; printf "%s\\n" "${RUN_ARGS[@]}"',
+            undefined,
+            {
+                CHAT_INTERNAL_API_KEY: 'secret-key',
+                CHAT_API_VERSION: 'v3',
+                SERVER_API_VERSION: 'v9'
+            }
+        )
+
+        expect(result.stdout.trim().split('\n')).toEqual([
+            '-e', 'CHAT_SERVICE_URL=http://chat:8080',
+            '-e', 'CHAT_SERVICE_API_VERSION=v3',
+            '-e', 'CHAT_INTERNAL_API_KEY=secret-key'
+        ])
+    })
+
+    it('defaults the chat version to v1 independently of the server version', () => {
+        const result = runRedeploy('echo "$CHAT_API_VERSION $API_VERSION"', undefined, { SERVER_API_VERSION: 'v2' })
+
+        expect(result.stdout.trim()).toBe('v1 v2')
+    })
+})
+
 describe('boot-stack.sh', () => {
     it('starts no compose profile when the parameter is absent', () => {
         const result = runBoot('aws() { return 255; }', 'boot_profiles')
@@ -459,4 +491,26 @@ describe('pulse-network-rules.sh', () => {
 
         expect(result.status).toBe(2)
     })
+})
+
+describe('boot-stack.sh start_from_last_good', () => {
+    const stubs = (tag: string) => `aws() { echo ${tag}; }; script=$(mktemp); echo 'echo "deploy $1"' > "$script"`
+
+        it('runs the deploy script with the recorded tag', () => {
+            const result = runBoot(stubs('abc123'), 'start_from_last_good chat "$script"')
+
+            expect(result.stdout.trim()).toBe('deploy abc123')
+        })
+
+        it('skips the service when no tag is recorded', () => {
+            const result = runBoot(stubs('None'), 'start_from_last_good chat "$script"')
+
+            expect(result.stdout.trim()).toBe('No last good chat tag or no chat deploy script: not starting chat.')
+        })
+
+        it('skips the service when the deploy script is not on the box', () => {
+            const result = runBoot(stubs('abc123'), 'start_from_last_good chat /nonexistent/chat-redeploy.sh')
+
+            expect(result.stdout.trim()).toBe('No last good chat tag or no chat deploy script: not starting chat.')
+        })
 })
