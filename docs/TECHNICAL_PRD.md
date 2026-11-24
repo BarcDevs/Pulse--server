@@ -210,7 +210,7 @@ Two distinct AI insight surfaces:
 - Insights are explicitly labeled as AI-assisted and supportive, not medical advice
 - Generated from aggregate patterns, not individual data points
 - AI generation falls back to static templates if Gemini API fails
-- Per-check-in insight prompts include the user's recent check-in notes by default. A privacy setting (`shareNotesWithAI` on the profile, "use my notes for insights") turns this off; the notes are then left out of the prompt, while local pattern analysis still uses them
+- Per-check-in insight prompts and the chat assistant include the user's recent check-in notes only after the user agrees (`shareNotesWithAI` on the profile, default `false`; changed from opt-out on 24/11/2026). The client asks on the check-in and chat screens until the user says yes or "no, don't remind me again" (`aiNotesPromptDismissed`); a plain "no" asks again next time. Without consent the notes are left out of the prompt, while local pattern analysis still uses them
 - Clearly distinguished from clinical guidance
 
 ### 5. Check-In History
@@ -393,7 +393,7 @@ profileId, activityPreferenceId
 
 ```
 Base URL: http://localhost:3000
-API Prefix: /api/{version} (configurable via SERVER_API_VERSION env var, defaults to v2)
+API Prefix: /api/{version} (from the required SERVER_API_VERSION env var, no default; production uses v2)
 ```
 
 **Success Response**:
