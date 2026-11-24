@@ -14,6 +14,9 @@ ACCOUNT_ID="110015905368"
 ECR="$ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com"
 REPO="pulse-server-app"
 API_VERSION="${SERVER_API_VERSION:-v2}"
+# The chat service has its own API version, independent of the server's. Keep it equal to
+# API_VERSION in the chat repo's ec2-redeploy.sh; never derive one from the other.
+CHAT_API_VERSION="${CHAT_API_VERSION:-v1}"
 IMAGE_TAG="${1:?image tag required}"
 
 # /api/ready executes a real SELECT against the DB — /api/status alone is a
@@ -269,6 +272,18 @@ swap_server() {
     return 1
 }
 
+# Chat runs as its own container on pulse_internal with the alias `chat` (port 8080). Without the
+# shared key the server starts with chat off, so no chat variables are passed at all.
+add_chat_run_args() {
+    if [ -n "${CHAT_INTERNAL_API_KEY:-}" ]; then
+        RUN_ARGS+=(
+            -e CHAT_SERVICE_URL=http://chat:8080
+            -e CHAT_SERVICE_API_VERSION="$CHAT_API_VERSION"
+            -e CHAT_INTERNAL_API_KEY="$CHAT_INTERNAL_API_KEY"
+        )
+    fi
+}
+
 if [ -n "${REDEPLOY_SOURCE_ONLY:-}" ]; then
     return 0
 fi
@@ -320,6 +335,11 @@ fi
 SUPPORT_READER_SECRET=$(aws secretsmanager get-secret-value --region "$REGION" --secret-id pulse/app/SUPPORT_READER_SECRET --query SecretString --output text 2>/dev/null || true)
 if [ -z "$SUPPORT_READER_SECRET" ]; then
     echo "WARNING: pulse/app/SUPPORT_READER_SECRET not readable - GET /support/claude/tickets will reject every request." >&2
+fi
+# Optional: a missing secret leaves chat off instead of blocking the deploy
+CHAT_INTERNAL_API_KEY=$(aws secretsmanager get-secret-value --region "$REGION" --secret-id pulse/app/CHAT_INTERNAL_API_KEY --query SecretString --output text 2>/dev/null || true)
+if [ -z "$CHAT_INTERNAL_API_KEY" ]; then
+    echo "WARNING: pulse/app/CHAT_INTERNAL_API_KEY not readable - the server starts with chat off." >&2
 fi
 # Optional: without it the server starts with Redis off (in-process counters, no cache)
 REDIS_PASSWORD=$(aws secretsmanager get-secret-value --region "$REGION" --secret-id pulse/app/REDIS_PASSWORD --query SecretString --output text 2>/dev/null || true)
@@ -395,6 +415,8 @@ if [ -n "${PULSE_EXTRA_RUN_ARGS:-}" ]; then
     read -r -a EXTRA_RUN_ARGS <<< "$PULSE_EXTRA_RUN_ARGS"
     RUN_ARGS+=("${EXTRA_RUN_ARGS[@]}")
 fi
+
+add_chat_run_args
 
 # Redis runs as the compose service `redis` on pulse_internal, where the server container is joined
 if [ -n "$REDIS_PASSWORD" ]; then

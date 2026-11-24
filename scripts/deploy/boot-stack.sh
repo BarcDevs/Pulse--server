@@ -12,7 +12,8 @@ set -euo pipefail
 #   2. Starts the server, then the client, each through its own blue/green deploy
 #      script, with the last good tag recorded after its last passing deploy.
 #      The server falls back to "latest" when no tag is recorded (today's
-#      behaviour). The client is skipped until it has a recorded tag.
+#      behaviour). The client and the chat service are skipped until each has a
+#      recorded tag (chat: /pulse/last-good/chat, written by its own deploy script).
 #
 # Secrets are read here and exported only for the compose command.
 
@@ -20,6 +21,7 @@ REGION="eu-central-1"
 COMPOSE_DIR="${PULSE_COMPOSE_DIR:-/opt/pulse/compose}"
 SERVER_DEPLOY="${PULSE_SERVER_DEPLOY:-/opt/pulse/redeploy.sh}"
 CLIENT_DEPLOY="${PULSE_CLIENT_DEPLOY:-/opt/pulse/client-redeploy.sh}"
+CHAT_DEPLOY="${PULSE_CHAT_DEPLOY:-/opt/pulse/chat-redeploy.sh}"
 
 last_good_param_name() {
     printf '/pulse/last-good/%s' "$1"
@@ -115,6 +117,17 @@ start_infrastructure() {
     unset TUNNEL_TOKEN REDIS_PASSWORD RABBITMQ_NODE_PASSWORD
 }
 
+# Starts a service from its last good tag, or skips it when there is no tag or no deploy script.
+start_from_last_good() {
+    local name="$1" script="$2" tag
+    tag=$(read_last_good "$name")
+    if [ -n "$tag" ] && [ "$tag" != "None" ] && [ -f "$script" ]; then
+        bash "$script" "$tag"
+    else
+        echo "No last good $name tag or no $name deploy script: not starting $name."
+    fi
+}
+
 if [ -n "${BOOT_SOURCE_ONLY:-}" ]; then
     return 0
 fi
@@ -123,9 +136,5 @@ start_infrastructure "$(boot_profiles)"
 
 bash "$SERVER_DEPLOY" "$(server_boot_tag)"
 
-CLIENT_TAG=$(read_last_good client)
-if [ -n "$CLIENT_TAG" ] && [ "$CLIENT_TAG" != "None" ] && [ -f "$CLIENT_DEPLOY" ]; then
-    bash "$CLIENT_DEPLOY" "$CLIENT_TAG"
-else
-    echo "No last good client tag or no client deploy script: not starting the client."
-fi
+start_from_last_good client "$CLIENT_DEPLOY"
+start_from_last_good chat "$CHAT_DEPLOY"
