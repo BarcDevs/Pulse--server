@@ -37,6 +37,8 @@ describe('chat routes', () => {
         fetchMock.mockReset()
         global.fetch = fetchMock
         prismaMock.user.findUnique.mockResolvedValue(mockUser as never)
+        prismaMock.profile.findUnique
+            .mockResolvedValue({ location: 'Haifa, Israel' } as never)
     })
 
     const send = (body: object) => {
@@ -87,7 +89,11 @@ describe('chat routes', () => {
             expect(JSON.parse(init.body as string)).toEqual({
                 conversation_id: null,
                 content: 'hello',
-                context: { checkin_summary: null, locale: 'en' }
+                context: {
+                    checkin_summary: null,
+                    locale: 'en',
+                    location: 'Haifa, Israel'
+                }
             })
         })
 

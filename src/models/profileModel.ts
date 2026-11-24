@@ -57,6 +57,17 @@ export const findProfileContext = async (
         })
     )
 
+export const findProfileLocation = async (
+    userId: string
+): Promise<string | null> => {
+    const profile = await Prisma.profile.findUnique({
+        where: { userId },
+        select: { location: true }
+    })
+
+    return profile?.location ?? null
+}
+
 export const updateProfile = async (
     userId: string,
     data: ProfileData
