@@ -57,7 +57,7 @@ Supersedes the M2 bullet of the entry above ("owner to choose").
 
 ## 29/09/2026 — Remaining audit findings: owner decisions for the overnight run
 
-- **M3 (raw check-in notes sent to AI providers):** add an opt-out. Notes are still sent by default, but a privacy setting ("use my notes for insights") turns it off, and the privacy page says so. Chosen over dropping notes entirely (insights lose nuance) and over keeping the current behavior with only a policy mention.
+- **M3 (raw check-in notes sent to AI providers):** superseded 24/11/2026 by the opt-in decision at the end of this file; the original text is in `decisions/archive/security.md`.
 - **L9 (external images leak viewer IPs):** allowlist image hosts. Only images from our own origin and a short allowlist render; any other image URL shows as a link. Chosen over stripping all external images, and over deferring until uploads/S3 exist.
 - **M6 (client security headers):** enforce the basics now: HSTS, frame-ancestors/X-Frame-Options, nosniff, referrer-policy. The CSP ships as Report-Only and gets tightened after reviewing reports, so Google login, Sentry and fonts can't break silently in prod.
 - **Unattended overnight authority:** commit each item after tests and a security scan, and merge it locally into `development`. No push, PR or deploy; the owner reviews everything in the morning. This is a one-time waiver of "ask before committing" for this run only.
@@ -125,3 +125,13 @@ Supersedes the M2 bullet of the entry above ("owner to choose").
 **Risks:** names and addresses are not caught, and the first path segment can still hold personal data. A bare domain with no path or query (`example.com`) is not treated as a link. The first path segment is kept only when it is up to 30 lowercase letters and dashes (`goals`, `reset-password`); handles, mixed-case names, tokens and ids are dropped (owner, 28/10/2026, after the deep review). A real first name in lowercase (`/john`) still passes. Accepted as best effort (second deep review): a lowercase handle that reads like a page name (`/janedoe`) still passes, a dot-less host with credentials (`user:pw@localhost/x`) and full-width or ideographic-dot hosts are not caught, and subdomain labels are kept as written. A pattern the regexes miss reaches the reader in full here, not just in 120 characters.
 
 **How to apply:** any new field on the detail response goes through `src/lib/supportTicketReader.ts` and the allow-list. Keep the list excerpt on `[link]`; only the detail view shortens links.
+
+## 24/11/2026 — AI notes sharing becomes opt-in with a re-ask prompt
+
+**Decision:** Check-in notes reach AI (insights and chat) only after the user says yes: shareNotesWithAI now defaults to false (new profiles; existing rows keep their value). The client shows a prompt on the check-in and chat screens with three answers: yes, no (asked again next time) and no, don't remind me again (aiNotesPromptDismissed=true). There is no separate undecided value: not agreed and not dismissed means ask. After any answer the prompt says it can always be changed in settings, and the settings page lets the user change it. The prompt also says notes are not used to train the model.
+
+**Why over alternatives:** Bar wants explicit consent before notes go to an LLM provider, with a way to say no without being nagged. Google's free tier is never used in production, so the no-training statement rests on the paid providers' terms.
+
+**Rejected:** Keeping the M3 opt-out default (notes sent unless the user turns it off); a four-state enum with an undecided value (the state is just both flags false).
+
+**Source:** Bar, 2026-11-24, Node chat wiring session
