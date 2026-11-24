@@ -515,5 +515,5 @@ export const getUserShareNotesWithAI = async (
             shareNotesWithAI: true
         }
     })
-    return profile?.shareNotesWithAI ?? true
+    return profile?.shareNotesWithAI ?? false
 }

@@ -17,6 +17,7 @@ type UpdateProfileData = {
     communityAlerts?: boolean
     profileVisibility?: ProfileVisibility
     shareNotesWithAI?: boolean
+    aiNotesPromptDismissed?: boolean
     dateOfBirth?: string
     recoveryType?: string
     careProvider?: string
