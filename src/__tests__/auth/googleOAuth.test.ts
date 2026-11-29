@@ -7,6 +7,7 @@ import { ErrorCodes } from '../../constants/errorCodes'
 import { HttpStatusCodes } from '../../constants/httpStatusCodes'
 import { AuthError } from '../../errors/AuthError'
 import { trackLaunchRegistration } from '../../lib/launchFunnelTracking'
+import { trackReferral } from '../../lib/referralTracking'
 import { getSessionState } from '../../models/sessionModel'
 import * as googleOAuthService from '../../services/googleOAuthService'
 import {
@@ -15,6 +16,7 @@ import {
 } from '../setup/testSetup'
 
 jest.mock('../../lib/launchFunnelTracking')
+jest.mock('../../lib/referralTracking')
 
 jest.mock(
     '../../services/googleOAuthService',
@@ -593,6 +595,7 @@ describe('Google OAuth', () => {
                     )
 
                     expect(trackLaunchRegistration).toHaveBeenCalledTimes(1)
+                    expect(trackReferral).toHaveBeenCalledTimes(1)
                 })
 
                 it('does not count a login to another account as a registration', async () => {
@@ -605,6 +608,7 @@ describe('Google OAuth', () => {
                     )
 
                     expect(trackLaunchRegistration).not.toHaveBeenCalled()
+                    expect(trackReferral).not.toHaveBeenCalled()
                 })
 
                 it('replaces the guest cookie with the new session', async () => {

@@ -512,6 +512,12 @@ Attribution for the Launch Mailer (preflight). Stores only the opaque `lm` token
 
 **GET /** — Bearer `LAUNCH_FUNNEL_SECRET` (min 16 chars, timing-safe compare, 401 when unset) → 200 `{ opened: string[], guests: string[], registered: string[] }`, distinct tokens, each of `guests` and `registered` is a subset of opened.
 
+### Referral Endpoints — /api/{version}/referral
+
+Source attribution for shared links (`?ref=<source>`). Stored in `UserReferral` (`userId` PK, `source`, `createdAt`, index on `source`; one row per user, first touch wins, cascade on user delete).
+
+**POST /** — Public (no CSRF), 30 req/hour/IP — `{ source }` (trimmed, lowercased, `[a-z0-9_-]{1,40}`) → 204. Sets the httpOnly `referral_source` cookie (90 days). `POST /auth/guest` (a newly created guest), `signup`, the guest upgrade and a Google callback that creates or converts an account store the source for that user and clear the cookie; an existing-account login never does. A recording failure never fails the request.
+
 ### Users Endpoints — /api/{version}/users
 
 **PATCH /me** — Update identity fields (auth + CSRF)

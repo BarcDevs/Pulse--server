@@ -589,6 +589,27 @@ Rate limit error shape (every rate-limited endpoint): `{ "message": "...", "erro
 
 ---
 
+## Referral — `/api/{version}/referral`
+
+Records where a user came from. A shared link carries `?ref=<source>`, a label chosen by the owner (e.g. `reddit-post1`). The client sends it here, the server keeps it in a cookie, and the first user created afterwards is stored with it in `UserReferral` (one row per user, first touch wins, removed with the user).
+
+---
+
+### `POST /`
+> Public. Rate limited: 30 requests per hour per IP (prod)
+
+No `accessToken` and no CSRF token required (the visitor has no session yet). Sets an httpOnly `referral_source` cookie (90 days, `SameSite=Lax`). The cookie is cleared once it is stored: on `POST /auth/guest` (a newly created guest), `POST /auth/signup`, the guest upgrade, and a Google sign-in that creates or converts an account. A login to an existing account never records it.
+
+| Field    | Type   | Required | Notes                                                        |
+|----------|--------|----------|--------------------------------------------------------------|
+| `source` | string | yes      | the `ref` query param; trimmed and lowercased, 1-40 chars of `a-z0-9_-` |
+
+**Response `204`** (no body)
+
+**Errors:** `400` source missing or malformed · `429` rate limit exceeded
+
+---
+
 ## Users — `/api/{version}/users`
 
 ---

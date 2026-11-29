@@ -44,6 +44,7 @@ model User {
 
   profile        Profile?
   supportTickets SupportTicket[]
+  referral       UserReferral?
 
   @@index([username(ops: raw("gin_trgm_ops"))], type: Gin, map: "User_username_trgm_idx")
   @@index([deletedAt])
@@ -351,6 +352,17 @@ model LaunchFunnelToken {
   openedAt     DateTime  @default(now())
   guestAt      DateTime?
   registeredAt DateTime?
+}
+
+// Where a user came from, from the `ref` param of a shared link. One row per
+// user, first touch wins. Removed with the user.
+model UserReferral {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  source    String
+  createdAt DateTime @default(now())
+
+  @@index([source])
 }
 
 // Support messages from POST /support/contact. Holds personal data (sender

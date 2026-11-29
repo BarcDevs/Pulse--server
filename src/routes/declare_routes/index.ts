@@ -18,6 +18,7 @@ import insightRoute from '../insightRoute'
 import launchFunnelRoute from '../launchFunnelRoute'
 import profileRoute from '../profileRoute'
 import recoveryGoalRoute from '../recoveryGoalRoute'
+import referralRoute from '../referralRoute'
 import supportRoute from '../supportRoute'
 import userRoute from '../userRoute'
 
@@ -71,6 +72,7 @@ export const declareRoutes = (app: Express) => {
     app.use(baseRoute('launch-funnel'), launchFunnelRoute)
     app.use(baseRoute('profile'), profileRoute)
     app.use(baseRoute('recovery-goals'), recoveryGoalRoute)
+    app.use(baseRoute('referral'), referralRoute)
     app.use(baseRoute('support'), supportRoute)
     app.use(baseRoute('users'), userRoute)
 
