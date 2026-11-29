@@ -14,11 +14,18 @@ jest.mock('../../services/referralService', () => ({
 
 const userId = 'user-1'
 
+const cookieOf = (value: unknown) => ({
+    [referralCookieName]: JSON.stringify(value)
+})
+
 const run = (cookies?: Record<string, string>) => {
     const req = createMockRequest({ cookies }) as Request
     const res = createMockResponse() as unknown as Response
 
-    return { res, done: trackReferral(req, res, userId) }
+    return {
+        res,
+        done: trackReferral(req, res, userId)
+    }
 }
 
 describe('trackReferral', () => {
@@ -29,29 +36,53 @@ describe('trackReferral', () => {
     it.each([
         ['no cookies', undefined],
         ['no referral cookie', { other: 'x' }],
-        ['a malformed referral cookie', { [referralCookieName]: 'A B@c' }]
+        ['a cookie that is not JSON', { [referralCookieName]: 'reddit' }],
+        ['a malformed value', cookieOf({ source: 'A B@c' })],
+        ['an empty referral', cookieOf({})]
     ])('does nothing for %s', async (_name, cookies) => {
-        const { res, done } = run(cookies)
+        const {
+            res,
+            done
+        } = run(cookies)
         await done
 
         expect(referralService.recordReferral).not.toHaveBeenCalled()
         expect(res.clearCookie).not.toHaveBeenCalled()
     })
 
-    it('records the source for the user and clears the cookie', async () => {
-        const { res, done } = run({ [referralCookieName]: 'reddit-post1' })
+    it('records the referral for the user and clears the cookie', async () => {
+        const referral = {
+            source: 'reddit-post1',
+            utmSource: 'reddit',
+            utmCampaign: 'launch'
+        }
+        const {
+            res,
+            done
+        } = run(cookieOf(referral))
         await done
 
         expect(referralService.recordReferral)
-            .toHaveBeenCalledWith(userId, 'reddit-post1')
+            .toHaveBeenCalledWith(userId, referral)
         expect(res.clearCookie).toHaveBeenCalledWith(referralCookieName)
+    })
+
+    it('records a link that carried only utm params', async () => {
+        const { done } = run(cookieOf({ utmSource: 'launch' }))
+        await done
+
+        expect(referralService.recordReferral)
+            .toHaveBeenCalledWith(userId, { utmSource: 'launch' })
     })
 
     it('swallows a recording failure so auth still succeeds', async () => {
         ;(referralService.recordReferral as jest.Mock)
             .mockRejectedValueOnce(new Error('db down'))
 
-        const { res, done } = run({ [referralCookieName]: 'reddit-post1' })
+        const {
+            res,
+            done
+        } = run(cookieOf({ source: 'reddit-post1' }))
 
         await expect(done).resolves.toBeUndefined()
         expect(res.clearCookie).not.toHaveBeenCalled()

@@ -354,15 +354,19 @@ model LaunchFunnelToken {
   registeredAt DateTime?
 }
 
-// Where a user came from, from the `ref` param of a shared link. One row per
-// user, first touch wins. Removed with the user.
+// Where a user came from, from the `ref`, `utm_source` and `utm_campaign`
+// params of a shared link. Each is optional. One row per user, first touch
+// wins. Removed with the user.
 model UserReferral {
-  userId    String   @id
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  source    String
-  createdAt DateTime @default(now())
+  userId      String   @id
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  source      String?
+  utmSource   String?
+  utmCampaign String?
+  createdAt   DateTime @default(now())
 
   @@index([source])
+  @@index([utmSource, utmCampaign])
 }
 
 // Support messages from POST /support/contact. Holds personal data (sender

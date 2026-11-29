@@ -1,12 +1,25 @@
 import type { Request, Response } from 'express'
 
-import {
-    referralCookieName,
-    referralSourcePattern
-} from '../constants/referral'
+import { referralCookieName } from '../constants/referral'
+import { captureReferralSchema } from '../schemas/referral/captureReferralSchema'
 import * as referralService from '../services/referralService'
 import { toLoggableError } from '../utils/loggableError'
 import logger from '../utils/logger'
+
+// The cookie is client-controlled, so it is parsed and validated again
+const readReferral = (cookie: unknown) => {
+    if (typeof cookie !== 'string') return null
+
+    try {
+        const parsed = captureReferralSchema.safeParse(
+            JSON.parse(cookie)
+        )
+
+        return parsed.success ? parsed.data : null
+    } catch {
+        return null
+    }
+}
 
 // Ties the visitor's referral cookie to the user. Called when a user row is
 // created (guest or signup) and on a guest upgrade, so a guest who never
@@ -16,16 +29,12 @@ export const trackReferral = async (
     res: Response,
     userId: string
 ): Promise<void> => {
-    const source: unknown = req.cookies?.[referralCookieName]
+    const referral = readReferral(req.cookies?.[referralCookieName])
 
-    if (
-        typeof source !== 'string'
-        || !referralSourcePattern.test(source)
-    )
-        return
+    if (!referral) return
 
     try {
-        await referralService.recordReferral(userId, source)
+        await referralService.recordReferral(userId, referral)
         res.clearCookie(referralCookieName)
     } catch (error) {
         logger.warn(

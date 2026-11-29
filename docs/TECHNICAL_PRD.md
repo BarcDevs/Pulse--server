@@ -514,9 +514,11 @@ Attribution for the Launch Mailer (preflight). Stores only the opaque `lm` token
 
 ### Referral Endpoints — /api/{version}/referral
 
-Source attribution for shared links (`?ref=<source>`). Stored in `UserReferral` (`userId` PK, `source`, `createdAt`, index on `source`; one row per user, first touch wins, cascade on user delete).
+Source attribution for shared links: `?ref=<source>`, `utm_source`, `utm_campaign`, each optional and any mix. Stored in `UserReferral` (`userId` PK, nullable `source`, `utmSource`, `utmCampaign`, `createdAt`; indexes on `source` and on `utmSource, utmCampaign`; one row per user, first touch wins, cascade on user delete).
 
-**POST /** — Public (no CSRF), 30 req/hour/IP — `{ source }` (trimmed, lowercased, `[a-z0-9_-]{1,40}`) → 204. Sets the httpOnly `referral_source` cookie (90 days). `POST /auth/guest` (a newly created guest), `signup`, the guest upgrade and a Google callback that creates or converts an account store the source for that user and clear the cookie; an existing-account login never does. A recording failure never fails the request.
+**POST /** — Public (no CSRF), 30 req/hour/IP — `{ source?, utmSource?, utmCampaign? }` (each trimmed, lowercased, `[a-z0-9_.-]{1,60}`; at least one) → 204. Sets the httpOnly `referral_source` cookie (90 days, JSON). `POST /auth/guest` (a newly created guest), `signup`, the guest upgrade and a Google callback that creates or converts an account store the referral for that user and clear the cookie (the cookie is validated again on read); an existing-account login never does. A recording failure never fails the request.
+
+**GET /stats?from&to** — Admin (auth, role ADMIN) → 200 `{ message, data: [{ source, utmSource, utmCampaign, total, guests, registered, verified }] }`, grouped by the three values (null when absent), busiest first. `from`/`to` are ISO dates (default: all time up to now); 400 on a bad date or `from` after `to`. Raw SQL join to `User` (`isGuest`, `emailVerifiedAt`), counts only.
 
 ### Users Endpoints — /api/{version}/users
 

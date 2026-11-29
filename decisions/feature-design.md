@@ -216,3 +216,17 @@ mmit/co**How to apply:** `languageInstruction` lives once in `src/lib/prompts/sh
 
 **How to apply:** change the interval, lookback or retry window only in `src/constants/checkInAiJob.ts`. All cutoffs are computed in SQL with the database clock, like the stale takeover (issue #72). Every path that sets a job to `FAILED` (`finishJob` behind `markJobFailed`, and the stale update in `claimNextJob`) writes `updatedAt` with `now()` in SQL, not through Prisma `@updatedAt`, which uses the app clock; any new such path must do the same.
 
+---
+
+## 29/11/2026 — Referral attribution: one `UserReferral` row per user, first touch wins
+
+**Problem:** the owner shares links (a post, a message) and wants to know where each user came from, with the user id, to run statistics later. The existing launch funnel only tracks the opaque email token and has no link to `User`.
+
+**Decision (owner):** a link may carry `?ref=<source>`, `utm_source` and `utm_campaign`; none is required, any mix is fine. The client sends what it finds to `POST /referral` once per visit, the server keeps it in an httpOnly cookie (90 days, JSON, validated again on read) and writes a `UserReferral` row when the first user is created: a guest, a signup, a guest upgrade or a Google sign-in that creates or converts an account (`src/lib/referralTracking.ts`). A guest is attributed at creation, because not every user passes through the guest step. A login to an existing account never records. `GET /referral/stats` (admin) groups by the three values with `guests`, `registered` and `verified` counts, optional `from`/`to`.
+
+**Why over alternatives:** a separate table, not columns on `User`, keeps `User` small and lets the attribution grow (landing path and so on) without touching it; a cookie, not a request field, survives the Google redirect and the guest-to-account upgrade without the client sending anything at signup; first touch (upsert with an empty update) keeps the row stable; free labels with a pattern, not a fixed list, mean a new link needs no code change. It is separate from the launch funnel, which stays anonymous.
+
+**Risks accepted:** the cookie holds the last link a visitor opened before the first user is created, so two links before signing up record the later one. The row is removed with the user (cascade), so stats lose deleted accounts.
+
+**How to apply:** add a new tracked field in `captureReferralSchema`, the model and the migration together; stats are `referralModel.getStats` (raw SQL). The client side is `useRecordReferral` in the client repo.
+
