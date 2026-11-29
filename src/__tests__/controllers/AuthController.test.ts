@@ -4,6 +4,7 @@ import { HttpStatusCodes } from '../../constants/httpStatusCodes'
 import * as authController from '../../controllers/authController'
 import * as authOTP from '../../lib/authOTP'
 import * as launchFunnelTracking from '../../lib/launchFunnelTracking'
+import * as referralTracking from '../../lib/referralTracking'
 import * as authServices from '../../services/authService'
 import {
     createMockRequest,
@@ -27,6 +28,10 @@ jest.mock('../../services/authService', () => ({
 jest.mock('../../lib/launchFunnelTracking', () => ({
     trackLaunchGuest: jest.fn(),
     trackLaunchRegistration: jest.fn()
+}))
+
+jest.mock('../../lib/referralTracking', () => ({
+    trackReferral: jest.fn()
 }))
 
 jest.mock('../../lib/authOTP', () => ({
@@ -605,6 +610,8 @@ describe('AuthController', () => {
                 .toHaveBeenCalledWith('old', req.ip)
             expect(launchFunnelTracking.trackLaunchGuest)
                 .toHaveBeenCalledWith(req)
+            expect(referralTracking.trackReferral)
+                .toHaveBeenCalledWith(req, res, guest.id)
             expect(res.status).toHaveBeenCalledWith(HttpStatusCodes.CREATED)
             expect(res.cookie).toHaveBeenCalledWith(
                 'accessToken',
@@ -708,6 +715,8 @@ describe('AuthController', () => {
             expect(authOTP.sendConfirmEmailOTP).not.toHaveBeenCalled()
             expect(launchFunnelTracking.trackLaunchRegistration)
                 .toHaveBeenCalled()
+            expect(referralTracking.trackReferral)
+                .toHaveBeenCalledWith(req, res, guest.id)
             expect(res.cookie).toHaveBeenCalledWith(
                 'accessToken',
                 expect.any(String),

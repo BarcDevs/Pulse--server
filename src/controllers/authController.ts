@@ -34,6 +34,7 @@ import {
     trackLaunchGuest,
     trackLaunchRegistration
 } from '../lib/launchFunnelTracking'
+import { trackReferral } from '../lib/referralTracking'
 import { successResponse } from '../responses/success'
 import type { ChangeEmailType } from '../schemas/auth/changeEmailSchema'
 import { changeEmailSchema } from '../schemas/auth/changeEmailSchema'
@@ -118,6 +119,7 @@ export const signup = async (
         })
 
     await trackLaunchRegistration(req, res)
+    await trackReferral(req, res, newUserCreated.id)
 
     successResponse<{
         user: UserType
@@ -175,8 +177,10 @@ export const createGuest = async (
         req.ip
     )
 
-    if (created)
+    if (created) {
         await trackLaunchGuest(req)
+        await trackReferral(req, res, user.id)
+    }
 
     // A reused guest keeps its token: re-issuing it on every visit would keep
     // an abandoned guest alive past the retention window
@@ -213,6 +217,7 @@ export const upgradeGuest = async (
     )
 
     await trackLaunchRegistration(req, res)
+    await trackReferral(req, res, req.userId)
 
     respondWithSession(
         res,
@@ -614,8 +619,10 @@ export const googleCallback = async (
     // moments ago, or a guest converted just now, is the registration
     const isRegistration = user.id === guestId
         || Date.now() - user.createdAt.getTime() < newGoogleUserWindowMs
-    if (isRegistration)
+    if (isRegistration) {
         await trackLaunchRegistration(req, res)
+        await trackReferral(req, res, user.id)
+    }
 
     setSessionCookies(
         res,

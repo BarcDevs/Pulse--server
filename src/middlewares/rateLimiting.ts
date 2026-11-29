@@ -173,6 +173,16 @@ export const launchFunnelOpenRateLimiter = rateLimit({
     )
 })
 
+// Public, unauthenticated: only sets a cookie, so the cap is loose
+export const referralCaptureRateLimiter = rateLimit({
+    store: createRateLimitStore('referralCaptureRateLimiter'),
+    windowMs: hourInMs,
+    limit: isDev ? 100 : 30,
+    handler: createTooManyRequestsHandler(
+        'Too many requests from this IP, please try again in an hour'
+    )
+})
+
 const supportReaderRateLimitMessage =
     'Too many support ticket reads, please try again after 15 minutes'
 
