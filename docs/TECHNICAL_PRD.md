@@ -389,7 +389,7 @@ profileId, activityPreferenceId
 
 ```
 Base URL: http://localhost:3000
-API Prefix: /api/{version} (configurable via SERVER_API_VERSION env var, defaults to v1)
+API Prefix: /api/{version} (configurable via SERVER_API_VERSION env var, defaults to v2)
 ```
 
 **Success Response**:
@@ -511,6 +511,14 @@ Attribution for the Launch Mailer (preflight). Stores only the opaque `lm` token
 **POST /open** — Public (no CSRF), 30 req/hour/IP — `{ token }` → 204. Upserts the token and sets the httpOnly `launch_token` cookie (90 days). `POST /auth/guest` (a newly created guest) records `guestAt` and keeps the cookie; `signup`, the guest upgrade and the Google callback record `registeredAt` and clear it; a recording failure never fails the request.
 
 **GET /** — Bearer `LAUNCH_FUNNEL_SECRET` (min 16 chars, timing-safe compare, 401 when unset) → 200 `{ opened: string[], guests: string[], registered: string[] }`, distinct tokens, each of `guests` and `registered` is a subset of opened.
+
+### Referral Endpoints — /api/{version}/referral
+
+Source attribution for shared links: `?ref=<source>`, `utm_source`, `utm_campaign`, each optional and any mix. Stored in `UserReferral` (`userId` PK, nullable `source`, `utmSource`, `utmCampaign`, `createdAt`; indexes on `source` and on `utmSource, utmCampaign`; one row per user, first touch wins, cascade on user delete).
+
+**POST /** — Public (no CSRF), 30 req/hour/IP — `{ source?, utmSource?, utmCampaign? }` (each trimmed, lowercased, `[a-z0-9_.-]{1,60}`; at least one) → 204. Sets the httpOnly `referral_source` cookie (90 days, JSON). `POST /auth/guest` (a newly created guest), `signup`, the guest upgrade and a Google callback that creates or converts an account store the referral for that user and clear the cookie (the cookie is validated again on read); an existing-account login never does. A recording failure never fails the request.
+
+**GET /stats?from&to** — Admin (auth, role ADMIN) → 200 `{ message, data: [{ source, utmSource, utmCampaign, total, guests, registered, verified }] }`, grouped by the three values (null when absent), busiest first. `from`/`to` are ISO dates (default: all time up to now); 400 on a bad date or `from` after `to`. Raw SQL join to `User` (`isGuest`, `emailVerifiedAt`), counts only.
 
 ### Users Endpoints — /api/{version}/users
 

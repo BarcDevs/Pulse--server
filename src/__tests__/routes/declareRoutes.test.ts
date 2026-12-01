@@ -27,96 +27,53 @@ jest.mock('../../lib/redis/rateLimitStore', () => ({
     createRateLimitStore: () => undefined
 }))
 
-describe('/dev route gating', () => {
+const { serverConfig } = jest.requireActual('../../../config')
+const devPath = `/api/${serverConfig.apiVersion}/dev`
+const docsPath = '/api-docs'
+
+const mountRoutes = (env: string) => {
+    jest.doMock('../../../config', () => ({
+        env,
+        serverConfig
+    }))
+
+    const mockApp = {
+        get: jest.fn(),
+        use: jest.fn()
+    } as unknown as Express
+
+    const { declareRoutes } = require('../../routes/declare_routes')
+    declareRoutes(mockApp)
+
+    return mockApp.use as jest.Mock
+}
+
+describe('route gating by environment', () => {
     afterEach(() => {
         jest.resetModules()
     })
 
-    const mountRoutes = (env: string) => {
-        jest.doMock('../../../config', () => ({
-            env,
-            serverConfig: { apiVersion: 'v1' }
-        }))
+    it.each(['development', 'staging'])(
+        'mounts the dev route and %s docs outside production',
+        env => {
+            const use = mountRoutes(env)
 
-        const mockApp = {
-            get: jest.fn(),
-            use: jest.fn()
-        } as unknown as Express
+            expect(use).toHaveBeenCalledWith(devPath, 'devRoute')
+            expect(use).toHaveBeenCalledWith(
+                docsPath,
+                expect.anything(),
+                expect.anything(),
+                expect.anything()
+            )
+        }
+    )
 
-        const { declareRoutes } = require('../../routes/declare_routes')
-        declareRoutes(mockApp)
+    it('mounts neither the dev route nor the docs in production', () => {
+        const use = mountRoutes('production')
 
-        return mockApp
-    }
-
-    it('mounts /api/{version}/dev in non-production environments', () => {
-        const app = mountRoutes('development')
-
-        expect(app.use).toHaveBeenCalledWith(
-            '/api/v1/dev',
-            'devRoute'
-        )
-    })
-
-    it('does not mount /api/{version}/dev in production', () => {
-        const app = mountRoutes('production')
-
-        expect(app.use).not.toHaveBeenCalledWith(
-            '/api/v1/dev',
-            expect.anything()
-        )
-    })
-})
-
-describe('/api-docs route gating', () => {
-    afterEach(() => {
-        jest.resetModules()
-    })
-
-    const mountRoutes = (env: string) => {
-        jest.doMock('../../../config', () => ({
-            env,
-            serverConfig: { apiVersion: 'v1' }
-        }))
-
-        const mockApp = {
-            get: jest.fn(),
-            use: jest.fn()
-        } as unknown as Express
-
-        const { declareRoutes } = require('../../routes/declare_routes')
-        declareRoutes(mockApp)
-
-        return mockApp
-    }
-
-    it('mounts /api-docs in development', () => {
-        const app = mountRoutes('development')
-
-        expect(app.use).toHaveBeenCalledWith(
-            '/api-docs',
-            expect.anything(),
-            expect.anything(),
-            expect.anything()
-        )
-    })
-
-    it('mounts /api-docs in staging', () => {
-        const app = mountRoutes('staging')
-
-        expect(app.use).toHaveBeenCalledWith(
-            '/api-docs',
-            expect.anything(),
-            expect.anything(),
-            expect.anything()
-        )
-    })
-
-    it('does not mount /api-docs in production', () => {
-        const app = mountRoutes('production')
-
-        expect(app.use).not.toHaveBeenCalledWith(
-            '/api-docs',
+        expect(use).not.toHaveBeenCalledWith(devPath, expect.anything())
+        expect(use).not.toHaveBeenCalledWith(
+            docsPath,
             expect.anything(),
             expect.anything(),
             expect.anything()

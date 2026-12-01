@@ -1,7 +1,7 @@
 # Pulse API — Route Map
 
 **Base URL:** `http://localhost:3000`
-**API prefix:** `/api/{version}` (`{version}` from `SERVER_API_VERSION` env var, defaults to `v1` — see `config/default.ts`)
+**API prefix:** `/api/{version}` (`{version}` from `SERVER_API_VERSION` env var, defaults to `v2` — see `config/default.ts`)
 
 All responses follow the shape `{ message: string, data: T }`.
 Error responses follow `{ message: string, error: string }`.
@@ -586,6 +586,63 @@ Distinct tokens. Every `guests` and `registered` token is also in `opened`. A gu
 **Errors:** `401` secret missing or wrong, or `LAUNCH_FUNNEL_SECRET` unset or under 16 chars on the server (no data is returned)
 
 Rate limit error shape (every rate-limited endpoint): `{ "message": "...", "error": [{ "statusType": "Too Many Requests", "statusCode": 429, "code": "TOO_MANY_REQUESTS", "error": "..." }] }`
+
+---
+
+## Referral — `/api/{version}/referral`
+
+Records where a user came from. A shared link may carry `?ref=<source>`, `utm_source` and `utm_campaign`: all three are optional, any mix (or none) is fine. The client sends what the link has, the server keeps it in a cookie, and the first user created afterwards is stored with it in `UserReferral` (one row per user, first touch wins, removed with the user).
+
+---
+
+### `POST /`
+> Public. Rate limited: 30 requests per hour per IP (prod)
+
+No `accessToken` and no CSRF token required (the visitor has no session yet). Sets an httpOnly `referral_source` cookie (90 days, `SameSite=Lax`) holding the values as JSON. The cookie is cleared once it is stored: on `POST /auth/guest` (a newly created guest), `POST /auth/signup`, the guest upgrade, and a Google sign-in that creates or converts an account. A login to an existing account never records it.
+
+| Field         | Type   | Required | Notes                                                              |
+|---------------|--------|----------|--------------------------------------------------------------------|
+| `source`      | string | no       | the `ref` query param; trimmed and lowercased, 1-60 chars of `a-z0-9_.-` |
+| `utmSource`   | string | no       | the `utm_source` query param, same format                          |
+| `utmCampaign` | string | no       | the `utm_campaign` query param, same format                        |
+
+At least one of the three is required.
+
+**Response `204`** (no body)
+
+**Errors:** `400` a value malformed, or none given · `429` rate limit exceeded
+
+---
+
+### `GET /stats`
+> Auth required, role `ADMIN`
+
+| Query  | Type              | Notes                                          |
+|--------|-------------------|------------------------------------------------|
+| `from` | ISO date or time  | only users referred at or after it (default: all) |
+| `to`   | ISO date or time  | only users referred at or before it (default: now) |
+
+**Response `200`**
+```json
+{
+  "message": "Referral stats fetched",
+  "data": [
+    {
+      "source": "reddit-post1",
+      "utmSource": "reddit",
+      "utmCampaign": null,
+      "total": 12,
+      "guests": 4,
+      "registered": 8,
+      "verified": 6
+    }
+  ]
+}
+```
+
+One row per distinct `source` + `utmSource` + `utmCampaign` (null when the link did not carry it), busiest first. `guests` are still guests, `registered` are real accounts (a guest who upgraded counts here), `verified` have a confirmed email. Counts only, no user data.
+
+**Errors:** `400` a bad date, or `from` after `to` · `401` · `403` not an admin
 
 ---
 

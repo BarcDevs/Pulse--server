@@ -5,7 +5,7 @@ export default {
         host: '127.0.0.1',
         protocol: 'http',
         origin: 'http://localhost:5173',
-        apiVersion: 'v1'
+        apiVersion: 'v2'
     },
     database: {
         url: process.env.DEV_DATABASE_URL || ''
