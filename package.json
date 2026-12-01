@@ -1,6 +1,6 @@
 {
   "name": "pulse-api",
-  "version": "1.60.2",
+  "version": "1.61.0",
   "description": "",
   "lint-staged": {
     "src/**/*.ts": [
@@ -35,7 +35,8 @@
     "db:dev:up": "docker-compose -f docker-compose.dev.yml up -d",
     "db:dev:down": "docker-compose -f docker-compose.dev.yml down",
     "typecheck": "tsc --noEmit",
-    "db:keepalive": "tsx scripts/db-keepalive.ts"
+    "db:keepalive": "tsx scripts/db-keepalive.ts",
+    "referral:stats": "tsx scripts/referral-stats.ts"
   },
   "keywords": [],
   "author": "",

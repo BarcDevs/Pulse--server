@@ -642,6 +642,8 @@ At least one of the three is required.
 
 One row per distinct `source` + `utmSource` + `utmCampaign` (null when the link did not carry it), busiest first. `guests` are still guests, `registered` are real accounts (a guest who upgraded counts here), `verified` have a confirmed email. Counts only, no user data.
 
+Until an admin exists in the app, read the same numbers with `npm run referral:stats -- [--from=YYYY-MM-DD] [--to=YYYY-MM-DD]` (temporary script, `scripts/referral-stats.ts`; it queries whichever database the environment points at).
+
 **Errors:** `400` a bad date, or `from` after `to` · `401` · `403` not an admin
 
 ---
