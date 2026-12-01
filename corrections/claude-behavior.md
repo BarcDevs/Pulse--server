@@ -19,3 +19,17 @@
 **Lesson:** The user said an item that is open for Claude is not open for them, and that decided items should leave the open list.
 
 **Source:** Terminal and artifact comments, 17 to 18 Nov 2026
+
+## 19/11/2026 — rtl-fix mod works in remote-control sessions too
+
+**Correct fact:** The rtl-fix mod runs in remote-control sessions as well as the desktop app and other chats. Do not assume it is inactive over remote control or add a manual RLM workaround on that assumption; check whether it loaded before concluding it is missing.
+
+**Lesson:** The user saw rtl-fix working in the desktop app and other chats, and says it works the same over remote control.
+
+**Source:** user, auto-recorded: "אבל זה לא נכון, אני אומר לך שאם מודים, המוד הזה ספציפית, RTLFix, עבד בקלוד דסקטופ, באפליקציה, בצ'אטים אחרים, כלומר שהוא עובד כמו שצריך גם ברימוט קונטרול"
+
+## 19/11/2026 — rtl-fix mod only inserts an RLM mark, not a render hook
+
+**Correct fact:** The rtl-fix mod's job is only to add the RLM mark before each Hebrew sentence or line. It does not render any UI, so a failure should not be diagnosed through UI render hooks such as `ui.render` on `AssistantMessage`. This refines D-2026-11-51.
+
+**Source:** user, auto-recorded: "לא, זה לא משנה בגלל שהוא לא אמור לרנדר משהו, הוא רק אמור להוסיף את התו של ה-BD לפני כל משפט."
