@@ -3,6 +3,14 @@ import { heldCheck } from './heldCheck'
 
 const owner = 'BarcDevs'
 const headCommittedAt = '2026-11-24T10:00:00Z'
+const clean = {
+    hold: false,
+    reasons: []
+}
+const held = {
+    hold: true,
+    reasons: ['migrations: prisma/migrations/0001/migration.sql']
+}
 
 const event = (name: string, type: string, login: string, at: string): LabelEvent => ({
     event: type,
@@ -11,11 +19,12 @@ const event = (name: string, type: string, login: string, at: string): LabelEven
     created_at: at
 })
 
-const run = (labels: string[], events: LabelEvent[]) => heldCheck({
+const run = (labels: string[], events: LabelEvent[], classification = clean) => heldCheck({
     labels,
     events,
     owner,
-    headCommittedAt
+    headCommittedAt,
+    classification
 })
 
 describe('heldCheck', () => {
@@ -28,6 +37,32 @@ describe('heldCheck', () => {
         const result = run(['needs-review'], [event('needs-review', 'labeled', 'BarcDevs', '2026-11-24T10:05:00Z')])
         expect(result.pass).toBe(false)
         expect(result.reason).toContain('needs-review')
+    })
+
+    it('blocks a PR the classifier holds even when nobody labelled it, and says why', () => {
+        const result = run([], [], held)
+        expect(result.pass).toBe(false)
+        expect(result.reason).toContain('migrations')
+        expect(result.reason).toContain('ship-ok')
+    })
+
+    it('passes a classifier-held PR once the owner added ship-ok after the head commit', () => {
+        expect(run([], [
+            event('ship-ok', 'labeled', 'BarcDevs', '2026-11-24T11:00:00Z')
+        ], held).pass).toBe(true)
+    })
+
+    it('blocks a classifier-held PR on a ship-ok from a bot or from before the head commit', () => {
+        expect(run([], [
+            event('ship-ok', 'labeled', 'Claude-watcher-agent', '2026-11-24T11:00:00Z')
+        ], held).pass).toBe(false)
+        expect(run([], [
+            event('ship-ok', 'labeled', 'BarcDevs', '2026-11-24T09:00:00Z')
+        ], held).pass).toBe(false)
+    })
+
+    it('still holds on needs-review when the classifier passes', () => {
+        expect(run(['needs-review'], [], clean).pass).toBe(false)
     })
 
     it('passes once the owner added ship-ok after the head commit', () => {

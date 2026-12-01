@@ -4,16 +4,18 @@ name: Held release check
 # as a supply-chain risk). Allowed triggers: pull_request, push, workflow_run,
 # workflow_dispatch.
 #
-# A release PR to main carrying `needs-review` must not merge until the owner clears it
-# (`ship-ok`, or removing the label). Make "Held release check" a required status check on
-# main so that holds for admins and the routines alike.
+# A release PR to main that the ship rules hold (the classifier, run here on the PR) or that carries
+# `needs-review` must not merge until the owner clears it (`ship-ok`, or removing the label). It
+# does not depend on anyone labelling the PR first. Make "Held release check" a required status
+# check on main so that holds for admins and the routines alike.
 on:
   pull_request:
     branches: [main]
-    types: [opened, reopened, synchronize, labeled, unlabeled]
+    types: [opened, reopened, synchronize, labeled, unlabeled, edited]
 
 permissions:
   contents: read
+  deployments: read
   pull-requests: read
   issues: read
 
@@ -24,6 +26,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       PR_NUMBER: ${{ github.event.pull_request.number }}
+      MERGE_SHA: ${{ github.sha }}
       OWNER_LOGIN: BarcDevs
     steps:
       # The tools come from the base branch so a PR cannot edit the check that judges it. The very
@@ -34,10 +37,13 @@ jobs:
           ref: ${{ github.event.pull_request.base.sha }}
           path: base
 
-      - name: Checkout the pull request
+      # The PR merge commit: the same tree the deploy will classify. Full history so the range from
+      # the last deployed commit can be read.
+      - name: Checkout the pull request merge commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.sha }}
+          fetch-depth: 0
           path: head
 
       - name: Pick the tools
@@ -60,4 +66,6 @@ jobs:
 
       - name: Check the hold
         working-directory: ${{ steps.tools.outputs.dir }}
+        env:
+          REPO_DIR: ${{ github.workspace }}/head
         run: npx tsx scripts/deploy/classify-release/held-check-cli.ts
