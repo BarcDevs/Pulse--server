@@ -1,7 +1,7 @@
 # Pulse API — Route Map
 
 **Base URL:** `http://localhost:3000`
-**API prefix:** `/api/{version}` (`{version}` from `SERVER_API_VERSION` env var, defaults to `v1` — see `config/default.ts`)
+**API prefix:** `/api/{version}` (`{version}` from `SERVER_API_VERSION` env var, defaults to `v2` — see `config/default.ts`)
 
 All responses follow the shape `{ message: string, data: T }`.
 Error responses follow `{ message: string, error: string }`.

@@ -8,7 +8,7 @@
 // during a deploy shows up as failed probes in its own metric.
 //
 // Run it against a CLONE, never against production:
-//   k6 run -e BASE_URL=http://10.0.0.5:8080 -e API_VERSION=v1 -e USERS=1500 -e PEAK_VUS=100 scripts/load-test/checkInLoad.js
+//   k6 run -e BASE_URL=http://10.0.0.5:8080 -e API_VERSION=v2 -e USERS=1500 -e PEAK_VUS=100 scripts/load-test/checkInLoad.js
 // USERS is the number of people created; it must be at least the number of rounds the run will start
 // (rounds = about PEAK_VUS times the run length divided by the 10 to 30 seconds one round takes).
 //   (docker: docker run --rm -i -e BASE_URL=... grafana/k6 run - < scripts/load-test/checkInLoad.js)
@@ -25,7 +25,7 @@ import { check, group, sleep } from 'k6'
 import { Counter, Rate, Trend } from 'k6/metrics'
 
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:3000'
-const API = `${BASE_URL}/api/${__ENV.API_VERSION || 'v1'}`
+const API = `${BASE_URL}/api/${__ENV.API_VERSION || 'v2'}`
 const USERS = Number(__ENV.USERS || 50)
 const PASSWORD = __ENV.USER_PASSWORD || 'LoadTest-Password1!'
 const EMAIL_PREFIX = __ENV.EMAIL_PREFIX || 'loadtest'

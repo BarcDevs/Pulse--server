@@ -10,7 +10,7 @@
     },
     {
       "key": "apiVersion",
-      "value": "v1"
+      "value": "v2"
     },
     {
       "key": "_csrf",

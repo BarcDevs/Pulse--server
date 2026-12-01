@@ -389,7 +389,7 @@ profileId, activityPreferenceId
 
 ```
 Base URL: http://localhost:3000
-API Prefix: /api/{version} (configurable via SERVER_API_VERSION env var, defaults to v1)
+API Prefix: /api/{version} (configurable via SERVER_API_VERSION env var, defaults to v2)
 ```
 
 **Success Response**:
