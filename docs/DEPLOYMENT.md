@@ -97,7 +97,9 @@ plaintext connection, not a permissions problem.
 4. The workflow polls the SSM command status and fails the job (with stderr surfaced)
    if the redeploy or health check fails.
 5. A final step curls `https://pulserehab.app/api/ready` through Cloudflare as an
-   end-to-end check.
+   end-to-end check. It retries for about a minute, because the edge can answer with an error
+   for a few seconds right after the swap, and a failed status would keep the last deployed
+   commit stale for the next release's classification.
 
 So: merge to `main` (through the usual CI-gated `aws-deploy` → `development` → `main`
 hops — see `GIT_RULES.md`) and the redeploy happens automatically unless the ship rules below hold it. Nothing to do by hand.
