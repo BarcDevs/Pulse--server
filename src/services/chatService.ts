@@ -41,6 +41,7 @@ type UpstreamMessage = {
     content: string
     status: ChatMessageType['status']
     created_at: string
+    suggestions?: string[] | null
 }
 
 const toPage = <From, To>(
@@ -137,7 +138,9 @@ export const getMessages = async (
             role: item.role,
             content: item.content,
             status: item.status,
-            createdAt: item.created_at
+            createdAt: item.created_at,
+            // Optional quick-reply chips; the key stays absent when there are none
+            ...(item.suggestions?.length ? { suggestions: item.suggestions } : {})
         })
     )
 

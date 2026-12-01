@@ -7,6 +7,7 @@ export type ChatMessageType = {
     content: string
     status: ChatMessageStatus
     createdAt: string
+    suggestions?: string[]
 }
 
 export type ChatConversationType = {
