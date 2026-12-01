@@ -43,6 +43,10 @@ describe('deploy workflow guards', () => {
         expect(classifyJob).toMatch(/has the gate but not its tools: held\.[\s\S]*exit 1/)
     })
 
+    it('retries the live check so a brief error right after the swap does not mark a good deploy failed', () => {
+        expect(deployJob).toMatch(/curl -sf --retry \d+ --retry-delay \d+ --retry-all-errors https:\/\/pulserehab\.app\/api\/ready/)
+    })
+
     it('uses no pull_request_target trigger', () => {
         expect(workflow).not.toMatch(/^\s*pull_request_target:/m)
     })
