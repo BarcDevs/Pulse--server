@@ -19,11 +19,24 @@ for i in $(seq 1 30); do
 done
 if [ "$STATUS" != "available" ]; then
     ATTACHMENT=$(aws ec2 describe-network-interfaces --region "$REGION" --network-interface-ids "$ENI_ID" --query 'NetworkInterfaces[0].Attachment.AttachmentId' --output text)
-    aws ec2 detach-network-interface --region "$REGION" --attachment-id "$ATTACHMENT" --force
+    aws ec2 detach-network-interface --region "$REGION" --attachment-id "$ATTACHMENT" --force || true
     sleep 10
 fi
 
-aws ec2 attach-network-interface --region "$REGION" --network-interface-id "$ENI_ID" --instance-id "$INSTANCE_ID" --device-index 1
+# The detach is asynchronous, so retry the attach. A failed attach must not stop the
+# boot: the public path is the tunnel, and a box without the fixed IP still serves
+# (26 Nov: an aborted boot left the box without tunnel, client, Redis and broker).
+ATTACHED="no"
+for i in $(seq 1 12); do
+    if aws ec2 attach-network-interface --region "$REGION" --network-interface-id "$ENI_ID" --instance-id "$INSTANCE_ID" --device-index 1; then
+        ATTACHED="yes"
+        break
+    fi
+    sleep 10
+done
+if [ "$ATTACHED" != "yes" ]; then
+    echo "WARNING: fixed ENI $ENI_ID not attached, continuing the boot without it" >&2
+fi
 
 # Docker DNATs traffic to the fixed IP, so the container's reply is routed out the
 # primary NIC before its source is rewritten — AWS drops it. Mark connections that
