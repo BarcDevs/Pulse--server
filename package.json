@@ -1,6 +1,6 @@
 {
   "name": "pulse-api",
-  "version": "1.61.0",
+  "version": "1.67.2",
   "description": "",
   "lint-staged": {
     "src/**/*.ts": [
