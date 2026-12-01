@@ -117,3 +117,5 @@ Auto-recorded corrections.
 |---|---|
 | 18/11/2026 | Don't present my own design as the user's decision |
 | 18/11/2026 | OPEN means open for the user, not a check Claude carries out |
+| 19/11/2026 | rtl-fix mod works in remote-control sessions too |
+| 19/11/2026 | rtl-fix mod only inserts an RLM mark, not a render hook |
