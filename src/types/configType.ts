@@ -98,6 +98,13 @@ type SupportReaderConfig = {
     secret: string
 }
 
+type ChatConfig = {
+    url: string
+    apiVersion: string
+    internalApiKey: string
+    timeoutMs: number
+}
+
 type LoggingConfig = {
     dir: string
     cloudWatchErrorLogGroup: string
@@ -109,6 +116,7 @@ export type {
     AIGenerationConfig,
     AppConfig,
     AuthConfig,
+    ChatConfig,
     DatabaseConfig,
     EmailConfig,
     EnvConfig,

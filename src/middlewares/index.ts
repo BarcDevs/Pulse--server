@@ -6,7 +6,7 @@ import helmet from 'helmet'
 import hpp from 'hpp'
 import path from 'path'
 
-import { isDev, serverConfig } from '../../config'
+import { isAllowedOrigin } from '../utils/isAllowedOrigin'
 
 import { loggerMiddleware } from './loggerMiddleWare'
 import { rateLimiter } from './rateLimiting'
@@ -21,25 +21,7 @@ export const declareMiddlewares = (app: Express) => {
         cors({
             credentials: true,
             origin: (origin, callback) => {
-                // Allow no origin (Postman, cURL, desktop apps)
-                if (!origin) {
-                    callback(null, true)
-                    return
-                }
-
-                const normalizeUrl = (url: string) => url.replace(/\/$/, '')
-                const normalizedOrigin = normalizeUrl(serverConfig.origin)
-
-                const isLocalOrigin = isDev
-                    && (
-                        origin.startsWith('http://localhost:')
-                        || origin.startsWith('http://127.0.0.1:')
-                    )
-
-                if (
-                    isLocalOrigin
-                    || normalizeUrl(origin) === normalizedOrigin
-                ) {
+                if (isAllowedOrigin(origin)) {
                     callback(null, true)
                 } else {
                     callback(new Error('Not allowed by CORS'))

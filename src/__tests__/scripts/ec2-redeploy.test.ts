@@ -121,6 +121,30 @@ CREATE INDEX "idx_x" ON "User"("email", "plan");`],
         });
     });
 
+    describe('is_destructive_sql independent of pipe timing', () => {
+        // grep -q quits at its first match while echo is still writing; under pipefail
+        // that SIGPIPE made the gate read "no match" on big input, so run it many times
+        const additive = 'CREATE INDEX "i" ON "User"("email");\n'.repeat(60000);
+
+        it('flags a destructive statement every time, even in a large migration', () => {
+            const sql = `ALTER TABLE "User" DROP COLUMN "nickname";\n${additive}`;
+            const statuses = Array.from({ length: 12 }, () => runGate('is_destructive_sql', sql).status);
+
+            expect(statuses).toEqual(Array(12).fill(0));
+        });
+
+        it('flags a rename every time, even in a large migration', () => {
+            const sql = `ALTER TABLE "User" RENAME COLUMN "a" TO "b";\n${additive}`;
+            const statuses = Array.from({ length: 12 }, () => runGate('is_destructive_sql', sql).status);
+
+            expect(statuses).toEqual(Array(12).fill(0));
+        });
+
+        it('keeps passing a large additive migration', () => {
+            expect(runGate('is_destructive_sql', additive).status).toBe(1);
+        });
+    });
+
     describe('snapshot_name_for_tag', () => {
         it('builds pre-migrate-<tag>-<timestamp>', () => {
             const result = runGate('snapshot_name_for_tag abc123 20261109120000', '');

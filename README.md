@@ -227,7 +227,8 @@ graph TD
 | bio | String | Optional, max 500 chars |
 | location | String | Optional, broad/regional only |
 | timezone | String | IANA timezone, defaults to `Asia/Jerusalem` |
-| shareNotesWithAI | Boolean | Default `true`. When `false`, check-in notes are left out of AI insight prompts |
+| shareNotesWithAI | Boolean | Default `false`. Check-in notes reach AI (insights, chat) only when `true` |
+| aiNotesPromptDismissed | Boolean | Default `false`. `true` after "no, don't remind me again"; the client asks while both flags are `false` |
 | healthInterests | Relation | Many-to-many via ProfileHealthInterest |
 | activityPreferences | Relation | Many-to-many via ProfileActivityPreference |
 | createdAt | DateTime | Auto-created with User |
@@ -364,7 +365,7 @@ graph TD
 
 ## API Endpoints
 
-All endpoints are prefixed with `/api/{version}` (configurable via `SERVER_API_VERSION` env var, defaults to `v2`). Full interactive documentation is available at `/api-docs` in development.
+All endpoints are prefixed with `/api/{version}` (`{version}` comes from the required `SERVER_API_VERSION` env var; there is no default, and the server will not start without it. Production uses `v2`). Full interactive documentation is available at `/api-docs` in development.
 
 ### Error Responses
 
@@ -498,6 +499,22 @@ Login keeps the older rule (8+ characters, a letter and a digit) so existing acc
 | `GET` | `/api/{version}/launch-funnel` | Bearer `LAUNCH_FUNNEL_SECRET` | - | `{ opened, guests, registered }` distinct tokens for preflight; 401 without the secret |
 | `POST` | `/api/{version}/referral` | None (no CSRF) | 30/hour | Set the `referral_source` cookie from a shared link's `ref`, `utm_source` and `utm_campaign` (each optional, at least one); the first user created afterwards (guest, signup, Google) is stored with them in `UserReferral` |
 | `GET` | `/api/{version}/referral/stats` | Cookie, `ADMIN` | - | Users per `source`/`utmSource`/`utmCampaign` with `guests`, `registered`, `verified` counts; optional `from`/`to` |
+
+### Chat *(protected, registered users only)*
+
+Front door to the Python chat service (contract: `pulse--chat/docs/chat-contract.md`). The browser never reaches Python: Node authenticates, then calls it with `X-Internal-API-Key`, `X-User-ID`, `X-Request-ID` and `traceparent`. Chat history lives in the chat service's own database; Node does not store it. Off unless `CHAT_SERVICE_URL` is set (routes answer 503).
+
+| Method | Endpoint | Auth | Rate Limit | Description |
+|---|---|---|---|---|
+| `POST` | `/api/{version}/chat/messages` | Cookie + CSRF | 10/min/user | Body `{ conversationId?, content (max 2000), locale: he\|en }`. Answers 202 `{ conversationId, messageId, status }`; the reply arrives as events on the WebSocket |
+| `GET` | `/api/{version}/chat/conversations` | Cookie | - | The user's conversations, newest first (`?cursor=`, `?limit=` max 50) |
+| `GET` | `/api/{version}/chat/conversations/:conversationId/messages` | Cookie | - | Messages of one conversation; also the way to recover after a missed WebSocket event |
+| `DELETE` | `/api/{version}/chat/conversations/:conversationId` | Cookie + CSRF | - | Hard-delete a conversation and its messages |
+| `WS` | `/api/{version}/chat/ws` | Cookie (`accessToken`), allowed `Origin` | max 5 sockets/user | Server to browser only. Events `message.delta`, `message.complete`, `message.failed`, `message.blocked`, JSON as in the contract. Needs `REDIS_HOST` (Python publishes to Redis channel `chat:user:{userId}`) |
+
+Context sent with each message: the profile `location` (raw text; the chat service resolves the country and hotlines) and a plain-data summary of the last 7 days of check-ins (count, average mood and pain, latest check-in, most common activities). Check-in notes are included only when the profile has `shareNotesWithAI` on. If the summary cannot be built the message is still sent without it.
+
+Upstream errors: 404, 422 and 429 pass through; a 401 or 400 from the chat service is our config bug and answers 502; an unreachable service answers 503.
 
 ### Recovery Goals *(protected)*
 
@@ -651,6 +668,8 @@ DATABASE_URL
 JWT_SECRET
 ANTHROPIC_API_KEY / GOOGLE_AI_API_KEY / GOOGLE_FREE_AI_API_KEY / OPENAI_API_KEY
 ```
+
+Required: `SERVER_API_VERSION` (no default). Optional chat: `CHAT_SERVICE_URL` (for example `http://chat:8080`), `CHAT_SERVICE_API_VERSION` (the chat service's own API version, same value as its `CHAT_API_VERSION`; both URL and version must be set for chat to be on) and `CHAT_INTERNAL_API_KEY` (same value as the chat service). Chat events also need `REDIS_HOST`.
 
 `DATABASE_URL` needs `?uselibpqcompat=true&sslmode=require` appended — RDS enforces
 SSL by default, and omitting it fails with a misleading Prisma "denied access" error.

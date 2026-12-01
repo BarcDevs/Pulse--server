@@ -1,7 +1,7 @@
 # Pulse API — Route Map
 
 **Base URL:** `http://localhost:3000`
-**API prefix:** `/api/{version}` (`{version}` from `SERVER_API_VERSION` env var, defaults to `v2` — see `config/default.ts`)
+**API prefix:** `/api/{version}` (`{version}` from the required `SERVER_API_VERSION` env var, no default; production uses `v2`)
 
 All responses follow the shape `{ message: string, data: T }`.
 Error responses follow `{ message: string, error: string }`.
@@ -1624,7 +1624,8 @@ Update user profile presentation and preferences.
 | `dailyReminder` | boolean | |
 | `communityAlerts` | boolean | |
 | `profileVisibility` | string | `onlyMe` · `friends` · `public` |
-| `shareNotesWithAI` | boolean | Default `true`. When `false`, check-in notes are left out of AI insight prompts |
+| `shareNotesWithAI` | boolean | Default `false`. Check-in notes reach AI (insights, chat) only when `true` |
+| `aiNotesPromptDismissed` | boolean | Default `false`. Set `true` for "no, don't remind me again". The client shows the sharing prompt while both flags are `false` |
 | `dateOfBirth` | string | ISO 8601 date string |
 | `recoveryType` | string | Free text — type of recovery (e.g. `addiction`, `injury`) |
 | `careProvider` | string | Free text — name of provider or facility |

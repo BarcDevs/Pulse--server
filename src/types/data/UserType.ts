@@ -20,6 +20,7 @@ export type ProfileType = {
     profileVisibility: ProfileVisibility
     anonymousParticipation: boolean
     shareNotesWithAI: boolean
+    aiNotesPromptDismissed: boolean
     lastCheckInAt?: Date | null
     dateOfBirth?: Date
     recoveryType?: string

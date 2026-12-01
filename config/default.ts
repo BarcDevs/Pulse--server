@@ -12,8 +12,7 @@ export default {
         host: '127.0.0.1',
         protocol: 'http',
         url: '{protocol}://{host}:{port}',
-        origin: 'http://localhost:5173',
-        apiVersion: 'v2'
+        origin: 'http://localhost:5173'
     },
     auth: {
         jwtSecret: '',
@@ -39,6 +38,17 @@ export default {
         connectTimeoutMs: 1000,
         commandTimeoutMs: 300,
         keyPrefix: 'pulse:'
+    },
+    // Python chat service (private network only). Chat is off, and the chat
+    // routes answer 503, unless both url and apiVersion are set. The key is the
+    // shared M2M secret. apiVersion is the chat service's own API version
+    // (CHAT_SERVICE_API_VERSION, same value as CHAT_API_VERSION there); its
+    // routes are /api/<version>/chat/...
+    chat: {
+        url: '',
+        apiVersion: '',
+        internalApiKey: '',
+        timeoutMs: 5000
     },
     // RabbitMQ job queue. An empty host means no broker: jobs run on the Postgres
     // polling worker. Messages carry job ids only, never health content.

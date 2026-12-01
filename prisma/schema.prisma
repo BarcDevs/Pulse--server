@@ -63,8 +63,10 @@ model Profile {
   dateFormat String?  @default("dd/mm/yyyy")
 
   anonymousParticipation Boolean           @default(false)
-  // Opt-out for sending check-in notes to AI insight providers (M3)
-  shareNotesWithAI       Boolean           @default(true)
+  // Check-in notes go to AI (insights, chat) only after the user says yes.
+  // The prompt shows until the user agrees or dismisses it for good.
+  shareNotesWithAI       Boolean           @default(false)
+  aiNotesPromptDismissed Boolean           @default(false)
   communityAlerts        Boolean           @default(false)
   dailyReminder          Boolean           @default(true)
   language               String            @default("he-IL")
