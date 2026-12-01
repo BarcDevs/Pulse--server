@@ -275,9 +275,12 @@ jobs:
           echo "Timed out waiting for deploy command."
           exit 1
 
+      # The edge can answer with an error for a few seconds right after the blue/green swap. Retry for
+      # about a minute before calling the release failed: a failed status keeps the last deployed
+      # commit stale, and the next release is then classified against the wrong base.
       - name: Verify live
         run: |
-          curl -sf https://pulserehab.app/api/ready
+          curl -sf --retry 12 --retry-delay 5 --retry-all-errors https://pulserehab.app/api/ready
 
       # Push on every release that shipped without the owner's click. A missing secret or an ntfy
       # outage never fails a deploy that already succeeded.

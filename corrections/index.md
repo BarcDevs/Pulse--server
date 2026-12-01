@@ -87,6 +87,7 @@ Auto-recorded corrections.
 | 19/11/2026 | Commit finished work before starting the next change |
 | 30/11/2026 | A held release needs a manual Deploy re-run; `ship-ok` alone does not deploy |
 | 30/11/2026 | graphify is local-only; do not run `graphify update` in cloud sessions |
+| 01/12/2026 | Merged a held release before it was cleared, again; run the PR phase, label `needs-review`, wait for `ship-ok` |
 
 ## Working Style — [[corrections/working-style]]
 Auto-recorded corrections.
@@ -116,3 +117,5 @@ Auto-recorded corrections.
 |---|---|
 | 18/11/2026 | Don't present my own design as the user's decision |
 | 18/11/2026 | OPEN means open for the user, not a check Claude carries out |
+| 19/11/2026 | rtl-fix mod works in remote-control sessions too |
+| 19/11/2026 | rtl-fix mod only inserts an RLM mark, not a render hook |

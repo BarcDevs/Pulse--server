@@ -4,7 +4,6 @@ Pulse Server — Node.js/Express TypeScript backend for a health/wellness forum 
 Architecture: MVC — Controller → Service → Model → Database.
 
 ## Model Selection
-- **Sonnet**: default for execution and all sub-agents: file lookups, search queries, edits, refactors, tests, style enforcement, code explanation
 - **Opus** (via `/opusplan`): planning, architecture decisions, complex debugging, reasoning-heavy tasks
 
 ## Token Efficiency
@@ -40,7 +39,7 @@ collaborator/agent can read, each shaped `index.md` + `<topic>.md` files + `arch
 - `decisions/` — architecture/technical decisions made during sessions, with reasoning (problem, decision, why over alternatives, how to apply).
 - `corrections/` — corrections or confirmed preferences given to Claude during sessions (Claude's mistakes, user corrections to Claude's behavior/claims). Not app-generated user feedback.
 **Read both `index.md` files at the start of every new session** — load-bearing context, same tier as this file. Topic files are loaded on demand, not routinely.
-**Write immediately, same turn as the correction/decision** — don't wait to be asked, and commit the record right away as its own `docs` commit (records exception under Git & Commits).
+**The `decision-recorder` mod records most entries; if it misses one, write it by hand, same turn.** Either way, commit the record right away as its own `docs` commit (records exception under Git & Commits).
 **Supersession = move, not append-in-place** — moved to `archive/<topic>.md`, not edited in place. The archived entry keeps its original heading and full text verbatim, plus a one-line "archived <date> — why" tag; never replace the content with just a reason.
 
 ## File Structure
@@ -79,7 +78,7 @@ Local dev DB is Neon only (`DEV_DATABASE_URL` in `.env`). The local app and loca
 [Pulse Roadmap](https://www.notion.so/Pulse-Development-Timeline-3129e15469d28100be18df6e1ce0a984?source=copy_link)
 
 ## Code Style
-Rules in `CORE_RULES.md`. Non-negotiable — follow exactly.
+Rules in `CORE_RULES.md`. Follow them exactly.
 
 ### Quick Checklist
 Arrow functions | Single quotes | 4-space indent | PascalCase classes/types, camelCase everything else
@@ -97,7 +96,7 @@ Integration tests (`npm run test:integration`) need Postgres on `localhost:5433`
 **Never use the `pull_request_target` trigger** (GitHub blocks it globally as a supply-chain risk: it runs with secrets on untrusted PR code). Workflows here use `pull_request`, `push`, `workflow_run` or `workflow_dispatch` only. Do not add it to any workflow, routine or script, and do not suggest it as a fix; enforcement of release rules happens in the deploy workflow instead.
 
 ## Git & Commits
-**Read `GIT_RULES.md` before committing or when instructed to commit.** Do not skip it.
+**Read `GIT_RULES.md` before committing or when instructed to commit.**
 Full rules there. Key constraint: never invoke `/commit` skill on small fixes, formatting, or docs changes — use plain `git commit` for those.
 
 **Exception - records (user decision 2026-09-21):** a record of a correction or decision (files under `corrections/` or `decisions/` and their `index.md` rows) is committed in the same turn as the correction, as its own `docs` commit, WITHOUT asking and without waiting for a "commit" instruction. Saying "I will commit those from now on" in chat is worthless - this rule is what makes it stick. It applies to every session and does not extend to any other change.
@@ -121,7 +120,7 @@ $(cat graphify-out/.graphify_python) -m graphify query "<question>"
 
 Rules:
 - For codebase questions, first run the query above when graphify-out/graph.json exists. Use `path "<A>" "<B>"` for relationships and `explain "<concept>"` for focused concepts. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
-- **Do not spawn an Explore/general-purpose subagent for a codebase question until graphify has been tried (with the correct invocation above) and either failed or come up short.** Spawning an agent to do raw file exploration when the graph could have answered directly wastes tokens for nothing — try graphify first, every time, no exceptions for "seems faster to just delegate."
+- **Do not spawn an Explore/general-purpose subagent for a codebase question until graphify has been tried (with the correct invocation above) and either failed or come up short.** Spawning an agent to do raw file exploration when the graph could have answered directly wastes tokens for nothing — try graphify first, even when delegating seems faster.
 - If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
 - Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
 - `explain "<name>"` needs a bare node name with no file extension (e.g. `explain "forumRoute"`, not `explain "forumRoute.ts"`) — extension-qualified names reliably fail with "no node matching." `path "<A>" "<B>"` accepts either form fine.

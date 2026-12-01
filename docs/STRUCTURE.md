@@ -16,6 +16,7 @@ src/
 ├── middlewares/ # Express middleware (see src/middlewares/CLAUDE.md)
 ├── models/      # Data access layer (see src/models/CLAUDE.md)
 ├── responses/
+├── cli/         # One-off command line tools, compiled into the image (run with node over SSM)
 ├── routes/      # Route definitions (see src/routes/CLAUDE.md)
 ├── schemas/     # Zod validation (see src/schemas/CLAUDE.md)
 ├── services/    # Business logic (see src/services/CLAUDE.md)

@@ -9,6 +9,7 @@
 - For every function you want to create, check it doesn't already exist
 - Never use string literals as object keys — define typed constants and use computed property names `[CONST.Key]: value`
 - Avoid using re-export files
+- Avoid changes in other projects: different projects are read only
 - When building tests, cover both happy paths and edge cases; ensure they are comprehensive and meaningful
 
 ## Code Style
@@ -37,10 +38,8 @@
 
 ## Code Formatting
 - Break long lines and function parameters onto multiple lines
-- Limit lines to about 50 chars
 - Generic utility types (`Pick`, `Omit` etc.) with 3+ keys → each key on its own line
 - 2+ elements in an array → each on its own line
-- Avoid changes in other projects — different projects are read only
 
 ## If Statements
 - 2+ conditions → one condition per line
@@ -57,8 +56,8 @@
 - Closing `)` of a multi-line callback stays inline with the next chained method: `.map(...).find(Boolean)` not `.map(...)\n.find(Boolean)`
 
 ## Logging
-- Never use `console.log` — use `console.info`, `console.warn`, or `console.error` for intentional output
-- `console.log` is for temporary debugging only; remove before committing
+- Never commit `console.log`; use `console.info`, `console.warn`, or `console.error` for intentional output
+- `console.log` is for temporary debugging only; remove it before committing
 
 ## Clean Code
 - Delete unused code — never comment it out

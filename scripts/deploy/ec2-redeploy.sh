@@ -14,6 +14,9 @@ ACCOUNT_ID="110015905368"
 ECR="$ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com"
 REPO="pulse-server-app"
 API_VERSION="${SERVER_API_VERSION:-v2}"
+# The chat service has its own API version, independent of the server's. Keep it equal to
+# API_VERSION in the chat repo's ec2-redeploy.sh; never derive one from the other.
+CHAT_API_VERSION="${CHAT_API_VERSION:-v1}"
 IMAGE_TAG="${1:?image tag required}"
 
 # /api/ready executes a real SELECT against the DB — /api/status alone is a
@@ -53,16 +56,21 @@ pending_migration_names() {
 # Passes: CREATE TABLE/INDEX/TYPE, DROP INDEX, ADD COLUMN (nullable or with DEFAULT),
 # ADD CONSTRAINT, DROP NOT NULL, SET DEFAULT.
 # `--` comments are stripped first, so a comment never trips or hides the gate.
+# No `echo | grep -q` pipes: grep -q quits at its first match, echo then dies of SIGPIPE (141) and
+# under pipefail the pipeline reads as "no match", so a destructive statement could pass. The SQL
+# goes in through here-strings and the multi-stage pipelines are captured into variables first.
 is_destructive_sql() {
-    local sql
+    local sql drops adds
     sql=$(sed 's/--.*$//' | tr '\n\r' '  ')
-    if echo "$sql" | grep -qiE 'RENAME +(COLUMN|TABLE|VALUE|TO)|ALTER +COLUMN[^;]*(SET +DATA +)?TYPE|ALTER +COLUMN[^;]*SET +NOT +NULL|TRUNCATE|DELETE +FROM|UPDATE +("?[A-Za-z0-9_.]+"?) +SET'; then
+    if grep -qiE 'RENAME +(COLUMN|TABLE|VALUE|TO)|ALTER +COLUMN[^;]*(SET +DATA +)?TYPE|ALTER +COLUMN[^;]*SET +NOT +NULL|TRUNCATE|DELETE +FROM|UPDATE +("?[A-Za-z0-9_.]+"?) +SET' <<< "$sql"; then
         return 0
     fi
-    if echo "$sql" | grep -oiE '(^|[^A-Za-z0-9_"])DROP +[^ ;]+( +[^ ;]+)?' | sed -E 's/^[^Dd]*//' | grep -qivE '^DROP +(INDEX|NOT +NULL|DEFAULT|IDENTITY)'; then
+    drops=$(grep -oiE '(^|[^A-Za-z0-9_"])DROP +[^ ;]+( +[^ ;]+)?' <<< "$sql" | sed -E 's/^[^Dd]*//' || true)
+    if [ -n "$drops" ] && grep -qivE '^DROP +(INDEX|NOT +NULL|DEFAULT|IDENTITY)' <<< "$drops"; then
         return 0
     fi
-    echo "$sql" | grep -oiE 'ADD +COLUMN[^;]*' | grep -iE 'NOT +NULL' | grep -qiv 'DEFAULT'
+    adds=$(grep -oiE 'ADD +COLUMN[^;]*' <<< "$sql" | grep -iE 'NOT +NULL' || true)
+    [ -n "$adds" ] && grep -qiv 'DEFAULT' <<< "$adds"
 }
 
 # Name of the pre-migration RDS snapshot: "pre-migrate-<tag>-<timestamp>".
@@ -269,6 +277,18 @@ swap_server() {
     return 1
 }
 
+# Chat runs as its own container on pulse_internal with the alias `chat` (port 8080). Without the
+# shared key the server starts with chat off, so no chat variables are passed at all.
+add_chat_run_args() {
+    if [ -n "${CHAT_INTERNAL_API_KEY:-}" ]; then
+        RUN_ARGS+=(
+            -e CHAT_SERVICE_URL=http://chat:8080
+            -e CHAT_SERVICE_API_VERSION="$CHAT_API_VERSION"
+            -e CHAT_INTERNAL_API_KEY="$CHAT_INTERNAL_API_KEY"
+        )
+    fi
+}
+
 if [ -n "${REDEPLOY_SOURCE_ONLY:-}" ]; then
     return 0
 fi
@@ -320,6 +340,11 @@ fi
 SUPPORT_READER_SECRET=$(aws secretsmanager get-secret-value --region "$REGION" --secret-id pulse/app/SUPPORT_READER_SECRET --query SecretString --output text 2>/dev/null || true)
 if [ -z "$SUPPORT_READER_SECRET" ]; then
     echo "WARNING: pulse/app/SUPPORT_READER_SECRET not readable - GET /support/claude/tickets will reject every request." >&2
+fi
+# Optional: a missing secret leaves chat off instead of blocking the deploy
+CHAT_INTERNAL_API_KEY=$(aws secretsmanager get-secret-value --region "$REGION" --secret-id pulse/app/CHAT_INTERNAL_API_KEY --query SecretString --output text 2>/dev/null || true)
+if [ -z "$CHAT_INTERNAL_API_KEY" ]; then
+    echo "WARNING: pulse/app/CHAT_INTERNAL_API_KEY not readable - the server starts with chat off." >&2
 fi
 # Optional: without it the server starts with Redis off (in-process counters, no cache)
 REDIS_PASSWORD=$(aws secretsmanager get-secret-value --region "$REGION" --secret-id pulse/app/REDIS_PASSWORD --query SecretString --output text 2>/dev/null || true)
@@ -395,6 +420,8 @@ if [ -n "${PULSE_EXTRA_RUN_ARGS:-}" ]; then
     read -r -a EXTRA_RUN_ARGS <<< "$PULSE_EXTRA_RUN_ARGS"
     RUN_ARGS+=("${EXTRA_RUN_ARGS[@]}")
 fi
+
+add_chat_run_args
 
 # Redis runs as the compose service `redis` on pulse_internal, where the server container is joined
 if [ -n "$REDIS_PASSWORD" ]; then

@@ -5,6 +5,7 @@ import type {
     AIGenerationConfig,
     AppConfig,
     AuthConfig,
+    ChatConfig,
     DatabaseConfig,
     EmailConfig,
     EnvConfig,
@@ -87,6 +88,13 @@ const jobsConfig: JobsConfig = {
     consumerConcurrency: config.get<number>('jobs.consumerConcurrency')
 }
 
+const chatConfig: ChatConfig = {
+    url: config.get<string>('chat.url'),
+    apiVersion: config.get<string>('chat.apiVersion'),
+    internalApiKey: config.get<string>('chat.internalApiKey'),
+    timeoutMs: config.get<number>('chat.timeoutMs')
+}
+
 const emailConfig: EmailConfig = {
     host: config.get<string>('email.host'),
     port: config.get<number>('email.port'),
@@ -167,6 +175,7 @@ export {
     aiGenerationConfig,
     appConfig,
     authConfig,
+    chatConfig,
     databaseConfig,
     emailConfig,
     env,

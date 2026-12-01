@@ -1,0 +1,164 @@
+import type { ChatCallContext } from '../lib/chat/chatClient'
+import { callChat } from '../lib/chat/chatClient'
+import { buildCheckinSummary } from '../lib/chat/checkinSummaryBuilder'
+import { calculateDateWindows } from '../lib/progressInsights/dateWindowCalculator'
+import { getUserShareNotesWithAI } from '../models/authModel'
+import {
+    getCheckInsForDateRange,
+    getProfileIdForUser
+} from '../models/checkInModel'
+import { findProfileLocation } from '../models/profileModel'
+import type { ChatPageQueryType } from '../schemas/chat/chatQuerySchema'
+import type { SendMessageType } from '../schemas/chat/sendMessageSchema'
+import type {
+    ChatAcceptedType,
+    ChatConversationType,
+    ChatMessageType,
+    ChatPageType
+} from '../types/data/ChatType'
+import logger from '../utils/logger'
+
+type UpstreamPage<T> = {
+    items: T[]
+    next_cursor: string | null
+}
+
+type UpstreamAccepted = {
+    conversation_id: string
+    message_id: string
+    status: 'accepted'
+}
+
+type UpstreamConversation = {
+    id: string
+    title: string
+    updated_at: string
+}
+
+type UpstreamMessage = {
+    id: string
+    role: ChatMessageType['role']
+    content: string
+    status: ChatMessageType['status']
+    created_at: string
+    suggestions?: string[] | null
+}
+
+const toPage = <From, To>(
+    page: UpstreamPage<From> | null,
+    mapItem: (item: From) => To
+): ChatPageType<To> => ({
+    items: (page?.items ?? []).map(mapItem),
+    nextCursor: page?.next_cursor ?? null
+})
+
+// Optional context: when it cannot be built, the chat still works without it
+const getCheckinSummary = async (userId: string): Promise<string | null> => {
+    try {
+        const { currentStart, currentEnd } = calculateDateWindows()
+        const [profileId, shareNotesWithAI] = await Promise.all([
+            getProfileIdForUser(userId),
+            getUserShareNotesWithAI(userId)
+        ])
+
+        const checkIns = await getCheckInsForDateRange(
+            profileId,
+            currentStart,
+            currentEnd
+        )
+
+        return buildCheckinSummary(checkIns, shareNotesWithAI)
+    } catch (error) {
+        logger.warn(`Chat check-in summary skipped: ${(error as Error).message}`)
+
+        return null
+    }
+}
+
+export const sendMessage = async (
+    context: ChatCallContext,
+    data: SendMessageType
+): Promise<ChatAcceptedType> => {
+    const accepted = await callChat<UpstreamAccepted>({
+        method: 'POST',
+        path: '/messages',
+        context,
+        body: {
+            conversation_id: data.conversationId ?? null,
+            content: data.content,
+            context: {
+                checkin_summary: await getCheckinSummary(context.userId),
+                locale: data.locale,
+                // Free text as the user wrote it; the chat service decides
+                // the country and which hotlines apply (Bar, 2026-11-24)
+                location: await findProfileLocation(context.userId)
+            }
+        }
+    }) as UpstreamAccepted
+
+    return {
+        conversationId: accepted.conversation_id,
+        messageId: accepted.message_id,
+        status: accepted.status
+    }
+}
+
+export const getConversations = async (
+    context: ChatCallContext,
+    query: ChatPageQueryType
+): Promise<ChatPageType<ChatConversationType>> =>
+    toPage(
+        await callChat<UpstreamPage<UpstreamConversation>>({
+            method: 'GET',
+            path: '/conversations',
+            context,
+            query
+        }),
+        (item) => ({
+            id: item.id,
+            title: item.title,
+            updatedAt: item.updated_at
+        })
+    )
+
+export const getMessages = async (
+    context: ChatCallContext,
+    conversationId: string,
+    query: ChatPageQueryType
+): Promise<ChatPageType<ChatMessageType>> =>
+    toPage(
+        await callChat<UpstreamPage<UpstreamMessage>>({
+            method: 'GET',
+            path: `/conversations/${conversationId}/messages`,
+            context,
+            query
+        }),
+        (item) => ({
+            id: item.id,
+            role: item.role,
+            content: item.content,
+            status: item.status,
+            createdAt: item.created_at,
+            // Optional quick-reply chips; the key stays absent when there are none
+            ...(item.suggestions?.length ? { suggestions: item.suggestions } : {})
+        })
+    )
+
+export const deleteAllChatData = async (userId: string): Promise<void> => {
+    await callChat<null>({
+        method: 'DELETE',
+        path: '/conversations',
+        context: { userId, requestId: crypto.randomUUID() }
+    })
+}
+
+export const deleteConversation = async (
+    context: ChatCallContext,
+    conversationId: string
+): Promise<void> => {
+    await callChat<null>({
+        method: 'DELETE',
+        path: `/conversations/${conversationId}`,
+        context
+    })
+}

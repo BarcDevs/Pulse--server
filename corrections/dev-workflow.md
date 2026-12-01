@@ -51,3 +51,13 @@
 **Lesson:** skip the post-change graphify step when the session runs in the cloud; mention it only if asked. Do not list it as an open item.
 
 **Source:** user: "גרפיפיי זה עניין לוקאלי זה לא אמור להתבצע על הענן".
+
+---
+
+## 01/12/2026 — Merged a held release again before it was cleared (repeat of 30/11)
+
+**Correct fact:** Claude merged release PR #146 to `main` although the ship rules were certain to hold it (it touches `config/`, `.github/` and `.claude/routines/`), and without labelling it `needs-review`. The deploy's `classify` ran at once and skipped the rollout; the owner's `ship-ok` came 13 minutes later, after the check had run, and nothing re-runs it. The same happened with #144 on 29/11. A held PR labelled `needs-review` cannot merge (`Held release check`), so the owner clears it first and the merge deploys by itself.
+
+**Lesson:** the PR phase (`pr-cli.ts`) is what labels a held PR, and only the fixer routine ran it. A session that opens or merges a release PR itself must run it first, label `needs-review` when it says hold, and wait for the owner's `ship-ok`; merge only after that. Telling the owner to add `ship-ok` after a merge is the failure, not the fix. The rule is now in `GIT_RULES.md` ("open pr").
+
+**Source:** user: "זה כבר פעם שנייה שזה קורה ... זה לא הגיוני שזה קורה כל הזמן".

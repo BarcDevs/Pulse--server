@@ -3,6 +3,7 @@ import { HttpStatusCodes } from '../../constants/httpStatusCodes'
 import { ConflictError } from '../ConflictError'
 import { NotFoundError } from '../NotFoundError'
 import { TooManyRequestsError } from '../TooManyRequestsError'
+import { UpstreamError } from '../UpstreamError'
 
 export class GenericFactory {
     static notFound = (object?: string) =>
@@ -25,5 +26,17 @@ export class GenericFactory {
         new TooManyRequestsError(
             message,
             ErrorCodes.TOO_MANY_REQUESTS
+        )
+
+    // A dependency answered wrongly (a config or contract bug, not the
+    // user's fault) or is down. The message never carries upstream detail.
+    static upstreamFailure = (
+        message: string,
+        statusCode: number = HttpStatusCodes.BAD_GATEWAY
+    ) =>
+        new UpstreamError(
+            message,
+            ErrorCodes.UPSTREAM_ERROR,
+            statusCode
         )
 }

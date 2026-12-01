@@ -1,6 +1,6 @@
 {
   "name": "pulse-api",
-  "version": "1.60.2",
+  "version": "1.68.0",
   "description": "",
   "lint-staged": {
     "src/**/*.ts": [
@@ -35,7 +35,8 @@
     "db:dev:up": "docker-compose -f docker-compose.dev.yml up -d",
     "db:dev:down": "docker-compose -f docker-compose.dev.yml down",
     "typecheck": "tsc --noEmit",
-    "db:keepalive": "tsx scripts/db-keepalive.ts"
+    "db:keepalive": "tsx scripts/db-keepalive.ts",
+    "referral:stats": "tsx scripts/referral-stats.ts"
   },
   "keywords": [],
   "author": "",
@@ -69,6 +70,7 @@
     "swagger-ui-express": "^5.0.1",
     "winston": "^3.11.0",
     "winston-transport": "^4.9.0",
+    "ws": "^8.23.0",
     "zod": "^4.3.6"
   },
   "devDependencies": {
@@ -91,6 +93,7 @@
     "@types/supertest": "^7.2.0",
     "@types/swagger-jsdoc": "^6.0.4",
     "@types/swagger-ui-express": "^4.1.8",
+    "@types/ws": "^8.18.2",
     "@typescript-eslint/eslint-plugin": "^8.59.0",
     "@typescript-eslint/parser": "^8.59.0",
     "eslint": "^10.2.1",

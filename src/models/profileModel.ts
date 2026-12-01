@@ -27,6 +27,7 @@ type ProfileData = Partial<
         | 'profileVisibility'
         | 'anonymousParticipation'
         | 'shareNotesWithAI'
+        | 'aiNotesPromptDismissed'
         | 'dateOfBirth'
         | 'recoveryType'
         | 'careProvider'
@@ -56,6 +57,17 @@ export const findProfileContext = async (
             select: { id: true, timezone: true }
         })
     )
+
+export const findProfileLocation = async (
+    userId: string
+): Promise<string | null> => {
+    const profile = await Prisma.profile.findUnique({
+        where: { userId },
+        select: { location: true }
+    })
+
+    return profile?.location ?? null
+}
 
 export const updateProfile = async (
     userId: string,

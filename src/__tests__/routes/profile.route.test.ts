@@ -198,7 +198,7 @@ describe('Profile Routes', () => {
         )
 
         it(
-            'should update the AI notes opt-out (M3)',
+            'should update the AI notes sharing flag',
             async () => {
                 prismaMock.profile.update.mockResolvedValue({
                     ...mockProfile,
@@ -222,6 +222,38 @@ describe('Profile Routes', () => {
                 expect(prismaMock.profile.update).toHaveBeenCalledWith(
                     expect.objectContaining({
                         data: expect.objectContaining({ shareNotesWithAI: false })
+                    })
+                )
+            }
+        )
+
+        it(
+            'should store the dismissed AI notes prompt',
+            async () => {
+                prismaMock.profile.update.mockResolvedValue({
+                    ...mockProfile,
+                    aiNotesPromptDismissed: true
+                } as never)
+
+                const {
+                    token,
+                    csrfSecret,
+                    csrfToken
+                } = createAuthenticatedRequest(mockUser)
+
+                const res = await withCsrfAuth(
+                    request(App).patch(endpoint),
+                    token,
+                    csrfSecret,
+                    csrfToken
+                ).send({ aiNotesPromptDismissed: true })
+
+                expect(res.status).toBe(HttpStatusCodes.OK)
+                expect(prismaMock.profile.update).toHaveBeenCalledWith(
+                    expect.objectContaining({
+                        data: expect.objectContaining({
+                            aiNotesPromptDismissed: true
+                        })
                     })
                 )
             }
