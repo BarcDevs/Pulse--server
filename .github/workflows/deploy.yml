@@ -160,8 +160,8 @@ jobs:
   deploy:
     name: Build, push, and roll out to EC2
     runs-on: ubuntu-latest
-    # Waits for the owner's approval click (required reviewer on this environment); the
-    # deploy role's trust policy only accepts tokens from this environment
+    # No approval click: the ship rules (classify) are the gate. The environment stays because
+    # the deploy role's trust policy only accepts tokens from it
     needs: classify
     environment: aws-production
     # The repo is public and CI also runs on fork pull requests, and a fork branch can be named

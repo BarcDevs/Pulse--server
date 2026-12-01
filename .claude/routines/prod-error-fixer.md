@@ -528,8 +528,8 @@ owner's `open pr` rule: open it and merge it if every check is green), **except 
 (`gh pr checks <n> --repo $REPO --watch`, at most 15 minutes; do not poll in a loop). All checks passed:
 `gh pr merge <n> --repo $REPO --merge`, then confirm `state` is `MERGED`. Any check failed or still pending after the wait,
 or the PR is not mergeable: do not merge, say "release PR not merged: <why>" in the notification and the phone push; the next
-run retries. Merging only queues the Deploy workflow: the ship rules decide whether it deploys by itself or waits (`needs-review`), and until the owner removes the required reviewer it also waits for the approval click on the
-`aws-production` environment: never approve it, and never touch an older waiting Deploy run. After the merge, find the Deploy run it queued
+run retries. Merging only queues the Deploy workflow: the ship rules decide whether it deploys by itself or waits (`needs-review`). There is no approval click on the `aws-production` environment any more:
+never touch an older waiting Deploy run. After the merge, find the Deploy run it queued
 (`gh run list --repo $REPO --workflow Deploy --branch main --limit 5 --json databaseId,status,headSha`, matching the merge
 commit; allow a few minutes for CI to finish first, one re-check at most) and the push below says it is waiting for approval. The PR carries only what is on
 `development`, so held fixes (`held-for-review`, `needs-human`) are never in it. An open release PR from an earlier run is handled the

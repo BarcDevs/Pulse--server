@@ -364,7 +364,7 @@ graph TD
 
 ## API Endpoints
 
-All endpoints are prefixed with `/api/{version}` (configurable via `SERVER_API_VERSION` env var, defaults to `v1`). Full interactive documentation is available at `/api-docs` in development.
+All endpoints are prefixed with `/api/{version}` (configurable via `SERVER_API_VERSION` env var, defaults to `v2`). Full interactive documentation is available at `/api-docs` in development.
 
 ### Error Responses
 

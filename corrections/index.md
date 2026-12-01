@@ -85,6 +85,8 @@ Auto-recorded corrections.
 | 28/10/2026 | Watcher asks mid-fix design questions in an artifact, not needs-human |
 | 28/10/2026 | Commit type chosen mechanically as feat, bumping minor |
 | 19/11/2026 | Commit finished work before starting the next change |
+| 30/11/2026 | A held release needs a manual Deploy re-run; `ship-ok` alone does not deploy |
+| 30/11/2026 | graphify is local-only; do not run `graphify update` in cloud sessions |
 
 ## Working Style — [[corrections/working-style]]
 Auto-recorded corrections.
