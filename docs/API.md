@@ -642,7 +642,7 @@ At least one of the three is required.
 
 One row per distinct `source` + `utmSource` + `utmCampaign` (null when the link did not carry it), busiest first. `guests` are still guests, `registered` are real accounts (a guest who upgraded counts here), `verified` have a confirmed email. Counts only, no user data.
 
-Until an admin exists in the app, read the same numbers with `npm run referral:stats -- [--from=YYYY-MM-DD] [--to=YYYY-MM-DD]` (temporary script, `scripts/referral-stats.ts`; it queries whichever database the environment points at).
+Until an admin exists in the app, read the same numbers with `npm run referral:stats -- [--from=YYYY-MM-DD] [--to=YYYY-MM-DD]` (temporary tool, `src/cli/referralStats.ts`; it queries whichever database the environment points at). In production it runs inside the server container over SSM: `docker exec pulse-app node src/cli/referralStats.js [--from=...] [--to=...]`.
 
 **Errors:** `400` a bad date, or `from` after `to` · `401` · `403` not an admin
 
