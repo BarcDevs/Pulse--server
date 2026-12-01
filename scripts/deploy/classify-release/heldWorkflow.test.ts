@@ -11,7 +11,15 @@ describe('held release check workflow', () => {
 
     it('runs on pull requests to main and re-runs when labels change', () => {
         expect(workflow).toContain('branches: [main]')
-        expect(workflow).toContain('types: [opened, reopened, synchronize, labeled, unlabeled]')
+        expect(workflow).toContain('types: [opened, reopened, synchronize, labeled, unlabeled, edited]')
+    })
+
+    it('classifies the PR merge commit with full history and may read deployments', () => {
+        expect(workflow).toContain('ref: ${{ github.sha }}')
+        expect(workflow).toContain('fetch-depth: 0')
+        expect(workflow).toContain('MERGE_SHA: ${{ github.sha }}')
+        expect(workflow).toContain('REPO_DIR: ${{ github.workspace }}/head')
+        expect(workflow).toMatch(/^ {2}deployments: read$/m)
     })
 
     it('uses no pull_request_target trigger and has no step that may continue on error', () => {
