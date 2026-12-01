@@ -12,6 +12,13 @@ password reset (email -> code -> new password) worked end to end.
 
 - **Replace the `bar-admin` IAM admin user (found 16/10/2026, owner handles it later, not a launch blocker).** It has AdministratorAccess and a long-lived access key (created 03/08/2026) stored on the dev machine, and the AWS CLI used by Claude sessions authenticates with it. Move admin access to IAM Identity Center (SSO, short-lived credentials), then delete the access key and the user. Keep root (MFA on, no keys) for emergencies and billing only. Deleting the user before SSO works would cut CLI access.
 
+## NEXT SERVER SESSION (referral follow-ups, 01/12/2026)
+
+- **Delete the test user `jiladad589@bankours.com` from production.** It was created through `/start?ref=...` before the client fix that sets the referral cookie ahead of the guest (client PR #103), so it has no `UserReferral` row. No app route deletes a user without their own login and an emailed code, and this session has no database access, so it is a manual SQL step over SSM as `pulse_admin` (see `docs/DEPLOYMENT.md`, "First admin"):
+  `SELECT id, email, "isGuest", "createdAt" FROM "User" WHERE email = 'jiladad589@bankours.com';` then `DELETE FROM "User" WHERE email = 'jiladad589@bankours.com';`. Everything that hangs off `User` cascades (profile, referral) or is set to null (support tickets), so one delete is enough.
+- **Check the referral end to end in production.** After the client deploy of #103, open `https://pulserehab.app/start?ref=final-check` in a fresh window (this creates a guest), then run `SELECT * FROM "UserReferral" ORDER BY "createdAt" DESC LIMIT 5;`. A row with `source = final-check` means the cookie reached the guest. No such row means the guest was still created before the cookie.
+- **Remove `scripts/referral-stats.ts` and its `referral:stats` entry in `package.json`** once the admin app exists and reads `GET /referral/stats` (the script is marked TODO).
+
 ## HIGH (found 10/10/2026 by the model audit)
 
 None open.
