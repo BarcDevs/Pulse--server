@@ -88,6 +88,7 @@ Auto-recorded corrections.
 | 30/11/2026 | A held release needs a manual Deploy re-run; `ship-ok` alone does not deploy |
 | 30/11/2026 | graphify is local-only; do not run `graphify update` in cloud sessions |
 | 01/12/2026 | Merged a held release before it was cleared, again; run the PR phase, label `needs-review`, wait for `ship-ok` |
+| 01/12/2026 | Commit leftover changes when told to; never offer to reset them |
 
 ## Working Style — [[corrections/working-style]]
 Auto-recorded corrections.
