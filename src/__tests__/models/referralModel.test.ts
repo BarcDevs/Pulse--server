@@ -35,7 +35,8 @@ describe('referralModel', () => {
                 total: 3,
                 guests: 1,
                 registered: 2,
-                verified: 1
+                verified: 1,
+                deleted: 0
             }]
             prismaMock.$queryRaw.mockResolvedValue(rows as never)
 

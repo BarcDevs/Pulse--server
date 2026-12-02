@@ -358,10 +358,12 @@ model LaunchFunnelToken {
 
 // Where a user came from, from the `ref`, `utm_source` and `utm_campaign`
 // params of a shared link. Each is optional. One row per user, first touch
-// wins. Removed with the user.
+// wins. Never deleted (owner's rule): when the user is purged, the row stays
+// with userId null. It holds no personal data, only where the visit came from.
 model UserReferral {
-  userId      String   @id
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id          String   @id @default(uuid())
+  userId      String?  @unique
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
   source      String?
   utmSource   String?
   utmCampaign String?
