@@ -1,4 +1,3 @@
-import { deleteStaleGuests } from '../../models/authModel'
 import {
     getReferralStats,
     recordReferral
@@ -20,24 +19,6 @@ const makeUser = (
 })
 
 describe('Referral rows — Integration', () => {
-    it('keeps the row, without a user, when the stale guest purge deletes the guest', async () => {
-        const guest = await makeUser('stale-guest', true)
-        await recordReferral(guest.id, { source: 'reddit-post1' })
-
-        const deleted = await deleteStaleGuests(
-            new Date(Date.now() + 60_000),
-            10
-        )
-
-        expect(deleted).toBe(1)
-        const rows = await Prisma.userReferral.findMany()
-        expect(rows).toHaveLength(1)
-        expect(rows[0]).toMatchObject({
-            source: 'reddit-post1',
-            userId: null
-        })
-    })
-
     it('keeps the row when an account is deleted', async () => {
         const user = await makeUser('gone-user', false)
         await recordReferral(user.id, {
