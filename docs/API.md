@@ -591,7 +591,7 @@ Rate limit error shape (every rate-limited endpoint): `{ "message": "...", "erro
 
 ## Referral — `/api/{version}/referral`
 
-Records where a user came from. A shared link may carry `?ref=<source>`, `utm_source` and `utm_campaign`: all three are optional, any mix (or none) is fine. The client sends what the link has, the server keeps it in a cookie, and the first user created afterwards is stored with it in `UserReferral` (one row per user, first touch wins, removed with the user).
+Records where a user came from. A shared link may carry `?ref=<source>`, `utm_source` and `utm_campaign`: all three are optional, any mix (or none) is fine. The client sends what the link has, the server keeps it in a cookie, and the first user created afterwards is stored with it in `UserReferral` (one row per user, first touch wins). A referral row is never deleted: when its user is purged, it stays with no user.
 
 ---
 
@@ -631,16 +631,17 @@ At least one of the three is required.
       "source": "reddit-post1",
       "utmSource": "reddit",
       "utmCampaign": null,
-      "total": 12,
+      "total": 14,
       "guests": 4,
       "registered": 8,
-      "verified": 6
+      "verified": 6,
+      "deleted": 2
     }
   ]
 }
 ```
 
-One row per distinct `source` + `utmSource` + `utmCampaign` (null when the link did not carry it), busiest first. `guests` are still guests, `registered` are real accounts (a guest who upgraded counts here), `verified` have a confirmed email. Counts only, no user data.
+One row per distinct `source` + `utmSource` + `utmCampaign` (null when the link did not carry it), busiest first. `guests` are still guests, `registered` are real accounts (a guest who upgraded counts here), `verified` have a confirmed email, and `deleted` are rows whose user was purged (a guest cleaned up after its token expired, or a deleted account): they still count in `total`. Counts only, no user data.
 
 Until an admin exists in the app, read the same numbers with `npm run referral:stats -- [--from=YYYY-MM-DD] [--to=YYYY-MM-DD]` (temporary tool, `src/cli/referralStats.ts`; it queries whichever database the environment points at). In production it runs inside the server container over SSM: `docker exec pulse-app node src/cli/referralStats.js [--from=...] [--to=...]`.
 
