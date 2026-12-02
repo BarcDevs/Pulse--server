@@ -123,49 +123,6 @@ export const convertGuest = (
         include: userWithProfileInclude
     }) as Promise<ServerUserType>
 
-// Profile, check-ins and insights cascade from the user row. Deleted in
-// batches so one run after a bot wave cannot become a single huge statement
-export const deleteStaleGuests = async (
-    olderThan: Date,
-    batchSize: number
-): Promise<number> => {
-    let deleted = 0
-    let batch: { id: string }[]
-
-    do {
-        batch = await Prisma.user.findMany({
-            where: {
-                isGuest: true,
-                createdAt: {
-                    lt: olderThan
-                }
-            },
-            select: {
-                id: true
-            },
-            take: batchSize
-        })
-
-        if (batch.length === 0)
-            break
-
-        const ids = batch.map(({ id }) => id)
-
-        const { count } = await Prisma.user.deleteMany({
-            where: {
-                id: {
-                    in: ids
-                },
-                isGuest: true
-            }
-        })
-
-        deleted += count
-    } while (batch.length === batchSize)
-
-    return deleted
-}
-
 export const updateUser = (
     userId: string,
     newUserData: Partial<NewUserType>

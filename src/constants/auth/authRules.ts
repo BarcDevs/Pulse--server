@@ -4,12 +4,6 @@ export const ACCOUNT_DELETION_GRACE_DAYS = 30
 
 export const GUEST_CHECK_IN_LIMIT = 3
 
-// A guest is kept for the token lifetime (config) plus this grace, see
-// guestRetentionService
-export const GUEST_RETENTION_GRACE_DAYS = 1
-
-export const GUEST_PURGE_BATCH_SIZE = 500
-
 export const GUEST_PLACEHOLDER_NAME = 'Guest'
 
 export const GUEST_USERNAME_PREFIX = 'guest_'
