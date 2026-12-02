@@ -3,12 +3,28 @@ name: CI
 # Never add a pull_request_target trigger to any workflow (GitHub blocks it globally
 # as a supply-chain risk). Allowed triggers: pull_request, push, workflow_run,
 # workflow_dispatch.
+# A change that touches only docs (root *.md such as TODO.md, docs/, decisions/,
+# corrections/) does not run CI, so it also never queues a Deploy. docs/prod-errors
+# is added back: a monitor script and its test read docs/prod-errors/index.md.
 on:
   push:
     branches: [main, development]
+    paths:
+      - '**'
+      - '!*.md'
+      - '!docs/**'
+      - 'docs/prod-errors/**'
+      - '!decisions/**'
+      - '!corrections/**'
   pull_request:
     branches: [main, development]
-
+    paths:
+      - '**'
+      - '!*.md'
+      - '!docs/**'
+      - 'docs/prod-errors/**'
+      - '!decisions/**'
+      - '!corrections/**'
 jobs:
   unit:
     name: Typecheck · Lint · Unit Tests
