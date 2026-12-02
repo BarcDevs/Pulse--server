@@ -277,8 +277,22 @@ describe('chat routes', () => {
                     content: 'Hi',
                     status: 'complete',
                     createdAt: '2026-12-01T10:00:00Z',
+                    fallbackUsed: false,
                     suggestions: ['Try grounding', 'Sleep tips']
                 })
+        })
+
+        it('tells the client when the fallback model wrote the reply', async () => {
+            fetchMock.mockResolvedValue(jsonResponse(200, {
+                items: [{ ...upstreamMessage(), fallback_used: true }],
+                next_cursor: null
+            }))
+
+            const response = await getAs(
+                `${base}/conversations/${conversationId}/messages`
+            )
+
+            expect(response.body.data.items[0].fallbackUsed).toBe(true)
         })
 
         it('leaves the key out when the suggestions are null or empty', async () => {

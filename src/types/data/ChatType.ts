@@ -8,6 +8,8 @@ export type ChatMessageType = {
     status: ChatMessageStatus
     createdAt: string
     suggestions?: string[]
+    // true when the fallback model wrote this reply because the main one failed
+    fallbackUsed: boolean
 }
 
 export type ChatConversationType = {
