@@ -22,11 +22,12 @@ const CHAT_PORT = '8081'
 const CHAT_COMPOSE_FILE = 'docker-compose.dev.yml'
 
 const isWindows = process.platform === 'win32'
-const chatUvicorn = join(
+// Started as "python -m uvicorn": Device Guard blocks the uvicorn.exe launcher on Windows
+const chatPython = join(
     CHAT_DIR,
     '.venv',
     isWindows ? 'Scripts' : 'bin',
-    isWindows ? 'uvicorn.exe' : 'uvicorn'
+    isWindows ? 'python.exe' : 'python'
 )
 
 const procs: ChildProcess[] = [
@@ -43,9 +44,9 @@ const procs: ChildProcess[] = [
 ]
 
 const startChatService = (): void => {
-    if (!existsSync(chatUvicorn)) {
+    if (!existsSync(chatPython)) {
         process.stderr.write(
-            `chat service skipped: ${chatUvicorn} not found (run "uv sync" in ${CHAT_DIR})\n`
+            `chat service skipped: ${chatPython} not found (run "uv sync" in ${CHAT_DIR})\n`
         )
 
         return
@@ -65,8 +66,10 @@ const startChatService = (): void => {
     }
 
     procs.push(spawn(
-        `"${chatUvicorn}"`,
+        `"${chatPython}"`,
         [
+            '-m',
+            'uvicorn',
             'app.main:app',
             '--reload',
             '--port',
