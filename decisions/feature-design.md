@@ -230,3 +230,14 @@ mmit/co**How to apply:** `languageInstruction` lives once in `src/lib/prompts/sh
 
 **How to apply:** add a new tracked field in `captureReferralSchema`, the model and the migration together; stats are `referralModel.getStats` (raw SQL). The client side is `useRecordReferral` in the client repo.
 
+---
+
+## 01/12/2026 — Referral rows are never deleted (supersedes the cascade in the 29/11/2026 entry)
+
+**Problem:** `UserReferral.userId` was the primary key with `ON DELETE CASCADE`, so the row went when its user went: the daily guest purge deletes an abandoned guest after the token lifetime plus a day, and an account purge deletes a real user, and each took the referral row with it. Stats then lost exactly the visitors the owner wants to see: people who arrived through a link and did not register.
+
+**Decision (owner, "בכל מקרה לא מוחקים שום רשומה מהרפרלס"):** no referral row is ever deleted. The row gets its own `id`; `userId` is nullable and unique with `ON DELETE SET NULL`, so a purged user leaves the row behind with `userId` null. It holds no personal data, only where the visit came from and when. `getStats` uses a `LEFT JOIN` and reports a `deleted` figure for rows whose user is gone; they still count in `total`.
+
+**Why over alternatives:** a daily counter table would drop the link to the user that the owner asked for in the first place; keeping the guests themselves longer would keep anonymous visitors' check-ins (health data) past the retention the privacy rules promise. Tracking every guest, with or without a link, and whether they registered, is a separate feature (see TODO, "User behavior tracking"), not an extension of this table.
+
+**How to apply:** never add a cascade from `User` to `UserReferral`. A test in `src/__tests__/integration/referral.integration.test.ts` deletes a stale guest and an account and expects the row to stay.

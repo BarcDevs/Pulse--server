@@ -498,7 +498,7 @@ Login keeps the older rule (8+ characters, a letter and a digit) so existing acc
 | `POST` | `/api/{version}/launch-funnel/open` | None (no CSRF) | 30/hour | Record a Launch Mailer `lm` token as opened and set the `launch_token` cookie; signup (email or Google) then records it as registered; `POST /auth/guest` records it as a guest |
 | `GET` | `/api/{version}/launch-funnel` | Bearer `LAUNCH_FUNNEL_SECRET` | - | `{ opened, guests, registered }` distinct tokens for preflight; 401 without the secret |
 | `POST` | `/api/{version}/referral` | None (no CSRF) | 30/hour | Set the `referral_source` cookie from a shared link's `ref`, `utm_source` and `utm_campaign` (each optional, at least one); the first user created afterwards (guest, signup, Google) is stored with them in `UserReferral` |
-| `GET` | `/api/{version}/referral/stats` | Cookie, `ADMIN` | - | Users per `source`/`utmSource`/`utmCampaign` with `guests`, `registered`, `verified` counts; optional `from`/`to` |
+| `GET` | `/api/{version}/referral/stats` | Cookie, `ADMIN` | - | Users per `source`/`utmSource`/`utmCampaign` with `guests`, `registered`, `verified`, `deleted` counts; optional `from`/`to` |
 
 ### Chat *(protected, registered users only)*
 

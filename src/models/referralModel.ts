@@ -14,6 +14,7 @@ export type ReferralStatsRow = {
     guests: number
     registered: number
     verified: number
+    deleted: number
 }
 
 // First touch wins: a user who already has a referral keeps it
@@ -31,6 +32,8 @@ export const createIfAbsent = async (
     })
 }
 
+// A referral row is never deleted: when its user is purged the row stays with
+// userId null, so the LEFT JOIN keeps it and counts it as `deleted`
 export const getStats = (
     from: Date,
     to: Date
@@ -40,11 +43,12 @@ export const getStats = (
         r."utmSource",
         r."utmCampaign",
         COUNT(*)::int AS "total",
-        (COUNT(*) FILTER (WHERE u."isGuest"))::int AS "guests",
-        (COUNT(*) FILTER (WHERE NOT u."isGuest"))::int AS "registered",
-        (COUNT(*) FILTER (WHERE u."emailVerifiedAt" IS NOT NULL))::int AS "verified"
+        (COUNT(*) FILTER (WHERE u."isGuest" = true))::int AS "guests",
+        (COUNT(*) FILTER (WHERE u."isGuest" = false))::int AS "registered",
+        (COUNT(*) FILTER (WHERE u."emailVerifiedAt" IS NOT NULL))::int AS "verified",
+        (COUNT(*) FILTER (WHERE u."id" IS NULL))::int AS "deleted"
     FROM "UserReferral" r
-    JOIN "User" u ON u."id" = r."userId"
+    LEFT JOIN "User" u ON u."id" = r."userId"
     WHERE r."createdAt" >= ${from} AND r."createdAt" <= ${to}
     GROUP BY r."source", r."utmSource", r."utmCampaign"
     ORDER BY "total" DESC, r."source" ASC NULLS LAST

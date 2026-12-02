@@ -29,7 +29,8 @@ describe('formatStatsTable', () => {
                 total: 2,
                 guests: 1,
                 registered: 1,
-                verified: 1
+                verified: 1,
+                deleted: 0
             },
             {
                 source: null,
@@ -38,14 +39,15 @@ describe('formatStatsTable', () => {
                 total: 1,
                 guests: 0,
                 registered: 1,
-                verified: 0
+                verified: 0,
+                deleted: 2
             }
         ])
 
         expect(lines).toEqual([
-            'source        utmSource  utmCampaign  total  guests  registered  verified',
-            'reddit-post1  -          -            2      1       1           1',
-            '-             launch     pulse        1      0       1           0'
+            'source        utmSource  utmCampaign  total  guests  registered  verified  deleted',
+            'reddit-post1  -          -            2      1       1           1         0',
+            '-             launch     pulse        1      0       1           0         2'
         ])
     })
 })
