@@ -158,8 +158,8 @@ Initiates the Google OAuth sign-in flow. Generates a state parameter, stores it 
 Validates the state parameter against the stored cookie, exchanges the authorization code for tokens, finds or creates the user account, and sets auth cookies.
 
 **Guest session:** if the request carries a valid guest `accessToken` cookie (it is `Lax`, so the browser sends it on Google's redirect back), the callback decides in this order:
-1. A user with this Google id already exists: sign in to it. The guest row is left to the purge.
-2. A verified email/password account has the Google email: Google is linked to it and the visitor signs in to it. The guest row is left to the purge.
+1. A user with this Google id already exists: sign in to it. The guest row stays: guests are never deleted.
+2. A verified email/password account has the Google email: Google is linked to it and the visitor signs in to it. The guest row stays: guests are never deleted.
 3. An unverified account has the Google email: `409`, as for a visitor without a guest session.
 4. Otherwise the guest row **becomes** the Google account: same user row (check-ins kept), `isGuest: false`, Google name, email, `googleId` and picture, email verified, a random unusable password, a generated username. New cookies replace the guest ones, and Launch Mailer attribution (`registered`) is recorded.
 
