@@ -71,6 +71,25 @@ Two build-time gotchas specific to this stack, worth knowing before touching
 - RDS enforces SSL by default — `DATABASE_URL` needs `?uselibpqcompat=true&sslmode=require`
   appended, or connections fail with a misleading "denied access" error from Prisma.
 
+### A migration the deploy gate blocks (Bar, 2026-12-02)
+`ec2-redeploy.sh` refuses to auto-deploy a pending migration whose SQL contains `DROP` or `RENAME`
+("Destructive migration ... detected"). It is a plain text match, so a harmless `DROP CONSTRAINT`
+trips it too. The gate working is the expected result, not a bug to bypass.
+Claude Code's own permission layer also denies me running that migration on production by hand
+(`aws ssm send-command`, "Undermining Oversight"), even with Bar's word in chat. So when the gate
+blocks a migration, **do not try to run it myself. Write a ready-to-run script for Bar and hand it over:**
+- A `.ps1` in the scratchpad that does, on the instance through SSM: an RDS snapshot first, then
+  `npm run release` from the `migrate-<sha>` image, then `prisma migrate status`; it prints the output.
+  Model it on `run-migration.ps1` from the 2026-12-02 referral release. No secrets in the file:
+  credentials are read from Secrets Manager on the instance.
+- Bar runs it in the terminal with `! pwsh -File "<full path>"`. After it finishes cleanly, re-run Deploy.
+- Hand the script over together with a plain explanation of: **what the migration does** (statement by
+  statement), **why the gate blocks it** (which keyword matched), **why it is safe to run by hand** (no
+  data lost, tested against real Postgres, reversible, the snapshot, the old container keeps serving),
+  and **what the window of risk is** (for example the old code writing to the new schema until the
+  new container is up) and that nothing in production is changed until Bar runs it.
+- Check `/api/ready` before and after. Never loosen the gate to get a migration through.
+
 ## Local Dev Database
 Local dev DB is Neon only (`DEV_DATABASE_URL` in `.env`). The local app and local scripts (seeds, etc.) never run against RDS — don't offer RDS as a local target, and keep `DATABASE_URL` (RDS) commented out in `.env`. RDS is deployed infra only.
 
