@@ -112,6 +112,7 @@ model Post {
   likes       PostLike[]
   viewedBy    PostView[]
   savedBy     SavedPost[]
+  embeddings  PostEmbedding[]
 
   @@index([authorId])
   @@index([category])
@@ -120,6 +121,19 @@ model Post {
   @@index([replyCount])
   @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "Post_title_trgm_idx")
   @@index([body(ops: raw("gin_trgm_ops"))], type: Gin, map: "Post_body_trgm_idx")
+}
+
+// One vector per post and embedding model. contentHash tells whether title or
+// body changed, checkedAt when the sweep last looked at the post
+model PostEmbedding {
+  postId      String
+  post        Post                        @relation(fields: [postId], references: [id], onDelete: Cascade)
+  model       String
+  contentHash String
+  checkedAt   DateTime
+  embedding   Unsupported("vector(1024)")
+
+  @@id([postId, model])
 }
 
 model Reply {
