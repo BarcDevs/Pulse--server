@@ -57,6 +57,21 @@ describe('chat routes', () => {
         ).send(body)
     }
 
+    const deleteAs = (path: string) => {
+        const {
+            token,
+            csrfSecret,
+            csrfToken
+        } = createAuthenticatedRequest(mockUser)
+
+        return withCsrfAuth(
+            supertest(App).delete(path),
+            token,
+            csrfSecret,
+            csrfToken
+        )
+    }
+
     const getAs = (path: string) => {
         const { token } = createAuthenticatedRequest(mockUser)
 
@@ -277,8 +292,22 @@ describe('chat routes', () => {
                     content: 'Hi',
                     status: 'complete',
                     createdAt: '2026-12-01T10:00:00Z',
+                    fallbackUsed: false,
                     suggestions: ['Try grounding', 'Sleep tips']
                 })
+        })
+
+        it('tells the client when the fallback model wrote the reply', async () => {
+            fetchMock.mockResolvedValue(jsonResponse(200, {
+                items: [{ ...upstreamMessage(), fallback_used: true }],
+                next_cursor: null
+            }))
+
+            const response = await getAs(
+                `${base}/conversations/${conversationId}/messages`
+            )
+
+            expect(response.body.data.items[0].fallbackUsed).toBe(true)
         })
 
         it('leaves the key out when the suggestions are null or empty', async () => {
@@ -303,6 +332,45 @@ describe('chat routes', () => {
             const response = await getAs(
                 `${base}/conversations/not-a-uuid/messages`
             )
+
+            expect(response.status).toBe(HttpStatusCodes.BAD_REQUEST)
+            expect(fetchMock).not.toHaveBeenCalled()
+        })
+    })
+
+    describe('DELETE /conversations/:id', () => {
+        it('deletes the conversation in the chat service for this user', async () => {
+            fetchMock.mockResolvedValue(new Response(null, { status: 204 }))
+
+            const response = await deleteAs(
+                `${base}/conversations/${conversationId}`
+            )
+            const { url, init } = lastCall()
+
+            expect(response.status).toBe(HttpStatusCodes.OK)
+            expect(init.method).toBe('DELETE')
+            expect(url).toBe(
+                `http://chat:8080/api/${chatConfig.apiVersion}/chat/conversations/${conversationId}`
+            )
+            expect(init.headers).toMatchObject({
+                'X-User-ID': mockUser.id
+            })
+        })
+
+        it('passes an upstream 404 through', async () => {
+            fetchMock.mockResolvedValue(jsonResponse(404, {
+                error: { code: 'not_found', message: 'x', request_id: 'r' }
+            }))
+
+            const response = await deleteAs(
+                `${base}/conversations/${conversationId}`
+            )
+
+            expect(response.status).toBe(HttpStatusCodes.NOT_FOUND)
+        })
+
+        it('rejects a malformed conversation id before calling the chat service', async () => {
+            const response = await deleteAs(`${base}/conversations/not-a-uuid`)
 
             expect(response.status).toBe(HttpStatusCodes.BAD_REQUEST)
             expect(fetchMock).not.toHaveBeenCalled()
