@@ -6,7 +6,10 @@ import type { ChatCallContext } from '../lib/chat/chatClient'
 import { callChat } from '../lib/chat/chatClient'
 import { buildCheckinSummary } from '../lib/chat/checkinSummaryBuilder'
 import { calculateDateWindows } from '../lib/progressInsights/dateWindowCalculator'
-import { getUserShareNotesWithAI } from '../models/authModel'
+import {
+    getUserFirstName,
+    getUserShareNotesWithAI
+} from '../models/authModel'
 import {
     getCheckInsForDateRange,
     getProfileIdForUser
@@ -83,6 +86,22 @@ const getCheckinSummary = async (userId: string): Promise<string | null> => {
     }
 }
 
+// Only the first name, so the reply uses the right grammatical form (Bar,
+// 2026-12-03). The rest of the profile waits for a consent setting.
+const getChatProfile = async (
+    userId: string
+): Promise<{ first_name: string } | null> => {
+    try {
+        const firstName = await getUserFirstName(userId)
+
+        return firstName ? { first_name: firstName } : null
+    } catch (error) {
+        logger.warn(`Chat profile skipped: ${(error as Error).message}`)
+
+        return null
+    }
+}
+
 export const sendMessage = async (
     context: ChatCallContext,
     data: SendMessageType
@@ -99,7 +118,8 @@ export const sendMessage = async (
                 locale: data.locale,
                 // Free text as the user wrote it; the chat service decides
                 // the country and which hotlines apply (Bar, 2026-11-24)
-                location: await findProfileLocation(context.userId)
+                location: await findProfileLocation(context.userId),
+                profile: await getChatProfile(context.userId)
             }
         }
     }) as UpstreamAccepted

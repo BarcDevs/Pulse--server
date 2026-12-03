@@ -140,7 +140,8 @@ describe('chat routes', () => {
                 context: {
                     checkin_summary: null,
                     locale: 'en',
-                    location: 'Haifa, Israel'
+                    location: 'Haifa, Israel',
+                    profile: { first_name: mockUser.firstName }
                 }
             })
         })
