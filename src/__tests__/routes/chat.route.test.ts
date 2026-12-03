@@ -87,6 +87,21 @@ describe('chat routes', () => {
         ).send(body)
     }
 
+    const postAs = (path: string, body: object) => {
+        const {
+            token,
+            csrfSecret,
+            csrfToken
+        } = createAuthenticatedRequest(mockUser)
+
+        return withCsrfAuth(
+            supertest(App).post(path),
+            token,
+            csrfSecret,
+            csrfToken
+        ).send(body)
+    }
+
     const getAs = (path: string) => {
         const { token } = createAuthenticatedRequest(mockUser)
 
@@ -268,7 +283,8 @@ describe('chat routes', () => {
                 items: [{
                     id: conversationId,
                     title: 'Hi',
-                    updatedAt: '2026-11-24T10:00:00Z'
+                    updatedAt: '2026-11-24T10:00:00Z',
+                    locale: 'he'
                 }],
                 nextCursor: 'c2'
             })
@@ -308,6 +324,7 @@ describe('chat routes', () => {
                     status: 'complete',
                     createdAt: '2026-12-01T10:00:00Z',
                     fallbackUsed: false,
+                    isSummary: false,
                     suggestions: ['Try grounding', 'Sleep tips']
                 })
         })
@@ -373,7 +390,8 @@ describe('chat routes', () => {
             expect(response.body.data).toEqual({
                 id: conversationId,
                 title: 'Sleep',
-                updatedAt: '2026-01-01T00:00:00Z'
+                updatedAt: '2026-01-01T00:00:00Z',
+                locale: 'he'
             })
         })
 
@@ -384,6 +402,38 @@ describe('chat routes', () => {
 
             expect(empty.status).toBe(HttpStatusCodes.BAD_REQUEST)
             expect(long.status).toBe(HttpStatusCodes.BAD_REQUEST)
+            expect(fetchMock).not.toHaveBeenCalled()
+        })
+    })
+
+    describe('POST /conversations/:id/continue', () => {
+        it('returns the new conversation in the asked language', async () => {
+            fetchMock.mockResolvedValue(jsonResponse(201, {
+                id: conversationId,
+                title: 'Sleep',
+                updated_at: '2026-01-01T00:00:00Z',
+                locale: 'en'
+            }))
+
+            const response = await postAs(
+                `${base}/conversations/${conversationId}/continue`,
+                { locale: 'en' }
+            )
+            const { url, init } = lastCall()
+
+            expect(response.status).toBe(HttpStatusCodes.CREATED)
+            expect(url).toContain(`/conversations/${conversationId}/continue`)
+            expect(init.body).toBe(JSON.stringify({ locale: 'en' }))
+            expect(response.body.data.locale).toBe('en')
+        })
+
+        it('rejects an unknown language before calling the chat service', async () => {
+            const response = await postAs(
+                `${base}/conversations/${conversationId}/continue`,
+                { locale: 'fr' }
+            )
+
+            expect(response.status).toBe(HttpStatusCodes.BAD_REQUEST)
             expect(fetchMock).not.toHaveBeenCalled()
         })
     })

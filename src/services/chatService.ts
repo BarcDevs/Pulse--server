@@ -1,3 +1,7 @@
+import {
+    CHAT_CONTINUE_TIMEOUT_MS,
+    CHAT_DEFAULT_LOCALE
+} from '../constants/chat/chat'
 import type { ChatCallContext } from '../lib/chat/chatClient'
 import { callChat } from '../lib/chat/chatClient'
 import { buildCheckinSummary } from '../lib/chat/checkinSummaryBuilder'
@@ -13,6 +17,7 @@ import type { SendMessageType } from '../schemas/chat/sendMessageSchema'
 import type {
     ChatAcceptedType,
     ChatConversationType,
+    ChatLocale,
     ChatMessageType,
     ChatPageType
 } from '../types/data/ChatType'
@@ -33,6 +38,7 @@ type UpstreamConversation = {
     id: string
     title: string
     updated_at: string
+    locale?: ChatLocale
 }
 
 type UpstreamMessage = {
@@ -43,6 +49,7 @@ type UpstreamMessage = {
     created_at: string
     suggestions?: string[] | null
     fallback_used?: boolean
+    is_summary?: boolean
 }
 
 const toPage = <From, To>(
@@ -109,7 +116,8 @@ const toConversation = (
 ): ChatConversationType => ({
     id: item.id,
     title: item.title,
-    updatedAt: item.updated_at
+    updatedAt: item.updated_at,
+    locale: item.locale ?? CHAT_DEFAULT_LOCALE
 })
 
 export const renameConversation = async (
@@ -123,6 +131,21 @@ export const renameConversation = async (
             path: `/conversations/${conversationId}`,
             context,
             body: { title }
+        }) as UpstreamConversation
+    )
+
+export const continueConversation = async (
+    context: ChatCallContext,
+    conversationId: string,
+    locale: ChatLocale
+): Promise<ChatConversationType> =>
+    toConversation(
+        await callChat<UpstreamConversation>({
+            method: 'POST',
+            path: `/conversations/${conversationId}/continue`,
+            context,
+            body: { locale },
+            timeoutMs: CHAT_CONTINUE_TIMEOUT_MS
         }) as UpstreamConversation
     )
 
@@ -159,6 +182,7 @@ export const getMessages = async (
             status: item.status,
             createdAt: item.created_at,
             fallbackUsed: item.fallback_used ?? false,
+            isSummary: item.is_summary ?? false,
             // Optional quick-reply chips; the key stays absent when there are none
             ...(item.suggestions?.length ? { suggestions: item.suggestions } : {})
         })
