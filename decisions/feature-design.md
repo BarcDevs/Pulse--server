@@ -230,3 +230,10 @@ mmit/co**How to apply:** `languageInstruction` lives once in `src/lib/prompts/sh
 
 **How to apply:** add a new tracked field in `captureReferralSchema`, the model and the migration together; stats are `referralModel.getStats` (raw SQL). The client side is `useRecordReferral` in the client repo.
 
+## 03/12/2026 — Chat model keeps memories about the user
+
+**Decision:** The chat model should keep memories about the user. A first version stores memory only; memory management is a later, separate part of the feature.
+
+**Why over alternatives:** Bar: memory management is a whole feature; only the memory itself can be built initially.
+
+**Source:** user, auto-recorded: "recorded by the session"
