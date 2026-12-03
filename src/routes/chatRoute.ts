@@ -4,6 +4,7 @@ import {
     deleteChatConversation,
     getChatConversations,
     getChatMessages,
+    renameChatConversation,
     sendChatMessage
 } from '../controllers/chatController'
 import {
@@ -129,6 +130,46 @@ router.route('/conversations').get(
 router.route('/conversations/:conversationId/messages').get(
     isAuthenticated,
     getChatMessages
+)
+
+/**
+ * @swagger
+ * /chat/conversations/{conversationId}:
+ *   patch:
+ *     summary: Rename a conversation
+ *     tags: [Chat]
+ *     security:
+ *       - cookieAuth: []
+ *         csrfToken: []
+ *     parameters:
+ *       - in: path
+ *         name: conversationId
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [title]
+ *             properties:
+ *               title:
+ *                 type: string
+ *                 maxLength: 60
+ *     responses:
+ *       200:
+ *         description: Conversation renamed
+ *       404:
+ *         description: Conversation not found
+ */
+router.route('/conversations/:conversationId').patch(
+    isAuthenticated,
+    extractCsrfToken,
+    csrfMiddleware,
+    renameChatConversation
 )
 
 /**

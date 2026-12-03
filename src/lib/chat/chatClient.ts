@@ -15,7 +15,7 @@ export type ChatCallContext = {
 }
 
 type ChatCallOptions = {
-    method: 'GET' | 'POST' | 'DELETE'
+    method: 'GET' | 'POST' | 'PATCH' | 'DELETE'
     path: string
     context: ChatCallContext
     query?: Record<string, string | number | undefined>
