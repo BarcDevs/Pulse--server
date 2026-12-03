@@ -104,6 +104,28 @@ export const sendMessage = async (
     }
 }
 
+const toConversation = (
+    item: UpstreamConversation
+): ChatConversationType => ({
+    id: item.id,
+    title: item.title,
+    updatedAt: item.updated_at
+})
+
+export const renameConversation = async (
+    context: ChatCallContext,
+    conversationId: string,
+    title: string
+): Promise<ChatConversationType> =>
+    toConversation(
+        await callChat<UpstreamConversation>({
+            method: 'PATCH',
+            path: `/conversations/${conversationId}`,
+            context,
+            body: { title }
+        }) as UpstreamConversation
+    )
+
 export const getConversations = async (
     context: ChatCallContext,
     query: ChatPageQueryType
@@ -115,11 +137,7 @@ export const getConversations = async (
             context,
             query
         }),
-        (item) => ({
-            id: item.id,
-            title: item.title,
-            updatedAt: item.updated_at
-        })
+        toConversation
     )
 
 export const getMessages = async (

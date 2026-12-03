@@ -14,7 +14,8 @@ export const VALID_ACTIVITY_PREFERENCE_SLUGS = [
     'self-care',
     'medical',
     'meditation',
-    'yoga'
+    'yoga',
+    'swimming'
 ] as const
 
 export type ActivityPreferenceSlug

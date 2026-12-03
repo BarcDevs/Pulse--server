@@ -722,7 +722,7 @@ describe('Profile Routes', () => {
                     expect(res.status).toBe(HttpStatusCodes.OK)
                     expect(
                         res.body.data
-                    ).toHaveLength(16)
+                    ).toHaveLength(17)
                     expect(
                         res.body.data[0]
                     ).toBe('walking')

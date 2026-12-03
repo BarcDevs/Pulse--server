@@ -12,6 +12,8 @@ import {
     conversationParamsSchema
 } from '../schemas/chat/chatQuerySchema'
 import { idempotencyKeySchema } from '../schemas/chat/idempotencyKeySchema'
+import type { RenameConversationType } from '../schemas/chat/renameConversationSchema'
+import { renameConversationSchema } from '../schemas/chat/renameConversationSchema'
 import type { SendMessageType } from '../schemas/chat/sendMessageSchema'
 import { sendMessageSchema } from '../schemas/chat/sendMessageSchema'
 import * as chatService from '../services/chatService'
@@ -102,6 +104,32 @@ export const getChatMessages = async (
         res,
         page,
         'Messages found'
+    )
+}
+
+export const renameChatConversation = async (
+    req: Request,
+    res: Response
+) => {
+    const { conversationId } = validateAndExtract<ConversationParamsType>(
+        conversationParamsSchema,
+        req.params
+    )
+    const { title } = validateAndExtract<RenameConversationType>(
+        renameConversationSchema,
+        req.body
+    )
+
+    const conversation = await chatService.renameConversation(
+        buildContext(req),
+        conversationId,
+        title
+    )
+
+    return successResponse(
+        res,
+        conversation,
+        'Conversation renamed'
     )
 }
 
