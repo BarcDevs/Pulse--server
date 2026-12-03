@@ -498,7 +498,7 @@ Login keeps the older rule (8+ characters, a letter and a digit) so existing acc
 | `POST` | `/api/{version}/launch-funnel/open` | None (no CSRF) | 30/hour | Record a Launch Mailer `lm` token as opened and set the `launch_token` cookie; signup (email or Google) then records it as registered; `POST /auth/guest` records it as a guest |
 | `GET` | `/api/{version}/launch-funnel` | Bearer `LAUNCH_FUNNEL_SECRET` | - | `{ opened, guests, registered }` distinct tokens for preflight; 401 without the secret |
 | `POST` | `/api/{version}/referral` | None (no CSRF) | 30/hour | Set the `referral_source` cookie from a shared link's `ref`, `utm_source` and `utm_campaign` (each optional, at least one); the first user created afterwards (guest, signup, Google) is stored with them in `UserReferral` |
-| `GET` | `/api/{version}/referral/stats` | Cookie, `ADMIN` | - | Users per `source`/`utmSource`/`utmCampaign` with `guests`, `registered`, `verified` counts; optional `from`/`to` |
+| `GET` | `/api/{version}/referral/stats` | Cookie, `ADMIN` | - | Users per `source`/`utmSource`/`utmCampaign` with `guests`, `registered`, `verified`, `deleted` counts; optional `from`/`to` |
 
 ### Chat *(protected, registered users only)*
 
@@ -514,7 +514,7 @@ Front door to the Python chat service (contract: `pulse--chat/docs/chat-contract
 
 Context sent with each message: the profile `location` (raw text; the chat service resolves the country and hotlines) and a plain-data summary of the last 7 days of check-ins (count, average mood and pain, latest check-in, most common activities). Check-in notes are included only when the profile has `shareNotesWithAI` on. If the summary cannot be built the message is still sent without it.
 
-Optional quick-reply chips: an assistant reply may carry `suggestions: string[]` (about 3 short strings, same language as the reply), in `data.suggestions` of the `message.complete` event and as `suggestions` on stored assistant messages from the messages route. Node forwards the WebSocket event untouched and copies `suggestions` through the messages route (key absent when null or empty); the chat service decides whether to produce them (contract: `pulse--chat/docs/chat-contract.md`). Clients must treat the field as absent-safe. `message.complete` can arrive a few seconds later when suggestions are on (second model call).
+Optional quick-reply chips: an assistant reply may carry `suggestions: string[]` (about 3 short strings, same language as the reply), in `data.suggestions` of the `message.complete` event and as `suggestions` on stored assistant messages from the messages route. Node forwards the WebSocket event untouched and copies `suggestions` through the messages route (key absent when null or empty); the chat service decides whether to produce them (contract: `pulse--chat/docs/chat-contract.md`). Clients must treat the field as absent-safe. `message.complete` can arrive a few seconds later when suggestions are on (second model call). Every message item also carries `fallbackUsed: boolean` (`true` when the fallback model wrote the reply because the main one failed); on the WebSocket the same flag arrives as `data.fallback_used` on `message.complete`.
 
 Upstream errors: 404, 422 and 429 pass through; a 401 or 400 from the chat service is our config bug and answers 502; an unreachable service answers 503.
 

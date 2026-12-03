@@ -158,8 +158,8 @@ Initiates the Google OAuth sign-in flow. Generates a state parameter, stores it 
 Validates the state parameter against the stored cookie, exchanges the authorization code for tokens, finds or creates the user account, and sets auth cookies.
 
 **Guest session:** if the request carries a valid guest `accessToken` cookie (it is `Lax`, so the browser sends it on Google's redirect back), the callback decides in this order:
-1. A user with this Google id already exists: sign in to it. The guest row is left to the purge.
-2. A verified email/password account has the Google email: Google is linked to it and the visitor signs in to it. The guest row is left to the purge.
+1. A user with this Google id already exists: sign in to it. The guest row stays: guests are never deleted.
+2. A verified email/password account has the Google email: Google is linked to it and the visitor signs in to it. The guest row stays: guests are never deleted.
 3. An unverified account has the Google email: `409`, as for a visitor without a guest session.
 4. Otherwise the guest row **becomes** the Google account: same user row (check-ins kept), `isGuest: false`, Google name, email, `googleId` and picture, email verified, a random unusable password, a generated username. New cookies replace the guest ones, and Launch Mailer attribution (`registered`) is recorded.
 
@@ -591,7 +591,7 @@ Rate limit error shape (every rate-limited endpoint): `{ "message": "...", "erro
 
 ## Referral — `/api/{version}/referral`
 
-Records where a user came from. A shared link may carry `?ref=<source>`, `utm_source` and `utm_campaign`: all three are optional, any mix (or none) is fine. The client sends what the link has, the server keeps it in a cookie, and the first user created afterwards is stored with it in `UserReferral` (one row per user, first touch wins, removed with the user).
+Records where a user came from. A shared link may carry `?ref=<source>`, `utm_source` and `utm_campaign`: all three are optional, any mix (or none) is fine. The client sends what the link has, the server keeps it in a cookie, and the first user created afterwards is stored with it in `UserReferral` (one row per user, first touch wins). A referral row is never deleted: when its user is purged, it stays with no user.
 
 ---
 
@@ -631,16 +631,17 @@ At least one of the three is required.
       "source": "reddit-post1",
       "utmSource": "reddit",
       "utmCampaign": null,
-      "total": 12,
+      "total": 14,
       "guests": 4,
       "registered": 8,
-      "verified": 6
+      "verified": 6,
+      "deleted": 2
     }
   ]
 }
 ```
 
-One row per distinct `source` + `utmSource` + `utmCampaign` (null when the link did not carry it), busiest first. `guests` are still guests, `registered` are real accounts (a guest who upgraded counts here), `verified` have a confirmed email. Counts only, no user data.
+One row per distinct `source` + `utmSource` + `utmCampaign` (null when the link did not carry it), busiest first. `guests` are still guests, `registered` are real accounts (a guest who upgraded counts here), `verified` have a confirmed email, and `deleted` are rows whose user was purged (a guest cleaned up after its token expired, or a deleted account): they still count in `total`. Counts only, no user data.
 
 Until an admin exists in the app, read the same numbers with `npm run referral:stats -- [--from=YYYY-MM-DD] [--to=YYYY-MM-DD]` (temporary tool, `src/cli/referralStats.ts`; it queries whichever database the environment points at). In production it runs inside the server container over SSM: `docker exec pulse-app node src/cli/referralStats.js [--from=...] [--to=...]`.
 

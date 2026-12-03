@@ -2,6 +2,8 @@ import { spawnSync } from 'child_process'
 import fs from 'fs'
 import path from 'path'
 
+import { bashPath } from './fixtures/bashPath'
+
 const toPosix = (relative: string) => path
     .resolve(__dirname, relative)
     .split(path.sep)
@@ -11,7 +13,7 @@ const alarmsPath = toPosix('../../../scripts/deploy/monitoring/create-alarms.sh'
 const agentPath = toPosix('../../../scripts/deploy/monitoring/cloudwatch-agent.json')
 const daemonPath = toPosix('../../../scripts/deploy/docker-daemon.json')
 
-const runAlarms = (args: string[] = [], env: Record<string, string> = {}) => spawnSync('bash', [alarmsPath, ...args], {
+const runAlarms = (args: string[] = [], env: Record<string, string> = {}) => spawnSync(bashPath(), [alarmsPath, ...args], {
     encoding: 'utf8',
     env: { ...process.env, ...env }
 })

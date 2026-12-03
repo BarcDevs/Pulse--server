@@ -3,6 +3,8 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 
+import { bashPath } from './fixtures/bashPath'
+
 const toPosix = (relative: string) => path
     .resolve(__dirname, relative)
     .split(path.sep)
@@ -16,7 +18,7 @@ const runBash = (
     script: string,
     env: Record<string, string> = {},
     input?: string
-) => spawnSync('bash', ['-c', script], {
+) => spawnSync(bashPath(), ['-c', script], {
     input,
     encoding: 'utf8',
     env: { ...process.env, ...env }

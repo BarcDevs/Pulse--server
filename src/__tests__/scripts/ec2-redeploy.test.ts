@@ -1,9 +1,11 @@
 import { spawnSync } from 'child_process';
 import path from 'path';
 
+import { bashPath } from './fixtures/bashPath';
+
 const scriptPath = path.resolve(__dirname, '../../../scripts/deploy/ec2-redeploy.sh').split(path.sep).join('/');
 
-const runGate = (fn: string, input: string) => spawnSync('bash', ['-c', `source "${scriptPath}" test-tag; ${fn}`], {
+const runGate = (fn: string, input: string) => spawnSync(bashPath(), ['-c', `source "${scriptPath}" test-tag; ${fn}`], {
     input,
     encoding: 'utf8',
     env: { ...process.env, REDEPLOY_SOURCE_ONLY: '1' }
@@ -181,7 +183,7 @@ for name in $(printf '%s\n' "$STATUS" | pending_migration_names); do
     if sql_for "$name" | is_destructive_sql; then echo "$name"; exit 1; fi
 done
 exit 0`;
-            return spawnSync('bash', ['-c', script], {
+            return spawnSync(bashPath(), ['-c', script], {
                 encoding: 'utf8',
                 env: { ...process.env, REDEPLOY_SOURCE_ONLY: '1', STATUS: status }
             });
