@@ -4,7 +4,7 @@
   "description": "",
   "lint-staged": {
     "src/**/*.ts": [
-      "eslint --fix"
+      "eslint --max-warnings=0 --fix"
     ],
     "*.js": "eslint --cache --fix"
   },
