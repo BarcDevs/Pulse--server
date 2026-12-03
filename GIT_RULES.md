@@ -8,6 +8,7 @@
 5. No commented-out code
 
 ## Commit Rules
+- **No commit with lint warnings** (Bar, 2026-12-03). If the linter reports warnings, fix them first, then commit. The linter runs with zero allowed warnings and the pre-commit hook enforces it on staged files (chat: ruff and mypy, which already fail on any finding). The pre-commit hook also runs the typecheck (`tsc --noEmit`, chat: `mypy .`), and `ALLOW_LINT_WARNINGS` never skips it. Only exception: warnings unrelated to this commit's topic (in files it does not touch). Then commit with `ALLOW_LINT_WARNINGS=1 git commit ...` and fix those warnings in the very next commit, so every later commit is clean. Never use `--no-verify`.
 - **NEVER run `git reset --hard`, ever, in any session or situation** (Bar, 2026-12-01; hard deny in settings, D-2026-12-05). It discards commits with no way back. To tidy a diverged branch, back it up first and use a new branch from the target plus `cherry-pick`, or a rebase. If it seems unavoidable, hand Bar the command to run himself.
 - **ALWAYS ask before committing** — never auto-commit
 - **Exception - records (user decision 2026-09-21):** a commit that ONLY records a correction or decision (`corrections/`, `decisions/` and their `index.md` rows) is made in the same turn as the correction, as a `docs` commit, without asking and without waiting for a "commit" instruction. Every session, not just this one. It does not extend to any other change.
