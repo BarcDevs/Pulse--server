@@ -67,3 +67,11 @@
 **Correct fact:** When the user says to commit uncommitted changes, commit them. Do not propose resetting or discarding those files, and do not argue about it. This extends the existing rule to commit finished work, and it applies to the pulse client repo.
 
 **Source:** user, auto-recorded: "אתה ממש, ממש, ממש לא מאפס קבצים. אמרתי לך, תעשה קומיט, אז תעשה פאקינג קומיט, תפסיק להתווכח איתי."
+
+## 03/12/2026 — Client session hands server and chat work to their sessions
+
+**Correct fact:** The session responsible for the Pulse client changes only the client. Anything in pulse--server or pulse--chat is sent as a message to the relevant session, which does the fix; this session does not.
+
+**Lesson:** Bar corrected it after the session edited server and chat code itself (rename endpoint, activity slug) and started on the chat prompt: "האחריות שלך זה רק בקליינט".
+
+**Source:** user, auto-recorded: "recorded by the session"
