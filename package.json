@@ -1,6 +1,6 @@
 {
   "name": "pulse-api",
-  "version": "1.69.0",
+  "version": "1.71.0",
   "description": "",
   "lint-staged": {
     "src/**/*.ts": [
@@ -42,6 +42,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "3.1151.0",
     "@aws-sdk/client-cloudwatch-logs": "3.1151.0",
     "@prisma/adapter-pg": "^7.7.0",
     "@prisma/client": "^7.7.0",
