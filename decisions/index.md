@@ -123,6 +123,7 @@ Owner positions and recommended approaches from security audits — auth/verific
 | 25/10/2026 | Support reader limiter: failed-auth limiter per IP (10 / 15 min) before auth, one shared valid-read bucket (30 / 15 min) after it |
 | 27/10/2026 | Reader ticket detail: full message redacted like the excerpt, but links cut to domain + first path segment instead of `[link]`; no replies |
 | 24/11/2026 | AI notes sharing becomes opt-in with a re-ask prompt |
+| 03/12/2026 | Chat model gets the user profile without identifiers |
 
 ## Dev Workflow & Git Hooks — [[decisions/dev-workflow]]
 Repo tooling decisions — git hooks, husky wiring, commit conventions.
