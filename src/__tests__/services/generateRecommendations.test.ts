@@ -127,6 +127,20 @@ describe('popular fallback posts and the risk filter', () => {
         expect(saveSpy.mock.calls.at(-1)![2].map((i) => i.postId)).toEqual(['post-safe'])
     })
 
+    it('drops an explicit Hebrew crisis post and keeps a hard-day post', async () => {
+        prismaMock.postRecommendation.findFirst.mockResolvedValue(null as never)
+        jest.spyOn(recommendationsModel, 'getCandidatePosts').mockResolvedValue([])
+        const saveSpy = jest.spyOn(recommendationsModel, 'saveSnapshot').mockResolvedValue(undefined)
+        ;(forumModel.getPosts as jest.Mock).mockResolvedValue([
+            { ...riskyPost, body: 'לפעמים אני רוצה למות' },
+            { ...safePost, body: 'היום היה קשה והברך כאבה, אני מת מעייפות' }
+        ])
+
+        await generateRecommendations(USER_ID, CHECKIN_ID)
+
+        expect(saveSpy.mock.calls.at(-1)![2].map((i) => i.postId)).toEqual(['post-safe'])
+    })
+
     it('drops a risky popular post from the read-path fallback for a negative mood', async () => {
         ;(checkInModel.getProfileIdForUser as jest.Mock).mockResolvedValue('profile-1')
         jest.spyOn(recommendationsModel, 'getSnapshotWithFlags').mockResolvedValue({
