@@ -509,6 +509,7 @@ Front door to the Python chat service (contract: `pulse--chat/docs/chat-contract
 | `POST` | `/api/{version}/chat/messages` | Cookie + CSRF | 10/min/user | Body `{ conversationId?, content (max 2000), locale: he\|en }`. Answers 202 `{ conversationId, messageId, status }`; the reply arrives as events on the WebSocket |
 | `GET` | `/api/{version}/chat/conversations` | Cookie | - | The user's conversations, newest first (`?cursor=`, `?limit=` max 50) |
 | `GET` | `/api/{version}/chat/conversations/:conversationId/messages` | Cookie | - | Messages of one conversation; also the way to recover after a missed WebSocket event |
+| `PATCH` | `/api/{version}/chat/conversations/:conversationId` | Cookie + CSRF | - | Rename a conversation (`title`, 1 to 60 characters) |
 | `DELETE` | `/api/{version}/chat/conversations/:conversationId` | Cookie + CSRF | - | Hard-delete a conversation and its messages |
 | `WS` | `/api/{version}/chat/ws` | Cookie (`accessToken`), allowed `Origin` | max 5 sockets/user | Server to browser only. Events `message.delta`, `message.complete`, `message.failed`, `message.blocked`, JSON as in the contract. Needs `REDIS_HOST` (Python publishes to Redis channel `chat:user:{userId}`) |
 

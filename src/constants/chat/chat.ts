@@ -10,6 +10,8 @@ export const CHAT_HEADERS = {
 
 // Pre-check only; the Python service owns the real cap and answers 422.
 export const CHAT_MESSAGE_MAX_LENGTH = 2000
+// Must match TITLE_MAX_LENGTH in the chat service
+export const CHAT_TITLE_MAX_LENGTH = 60
 
 export const CHAT_IDEMPOTENCY_KEY_MAX_LENGTH = 64
 

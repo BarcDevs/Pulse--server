@@ -241,3 +241,13 @@ mmit/co**How to apply:** `languageInstruction` lives once in `src/lib/prompts/sh
 **Why over alternatives:** a daily counter table would drop the link to the user that the owner asked for in the first place; keeping the guests themselves longer would keep anonymous visitors' check-ins (health data) past the retention the privacy rules promise. Tracking every guest, with or without a link, and whether they registered, is a separate feature (see TODO, "User behavior tracking"), not an extension of this table.
 
 **How to apply:** never add a cascade from `User` to `UserReferral`. A test in `src/__tests__/integration/referral.integration.test.ts` deletes a stale guest and an account and expects the row to stay.
+
+---
+
+## 03/12/2026 — Chat model keeps memories about the user
+
+**Decision:** The chat model should keep memories about the user. A first version stores memory only; memory management is a later, separate part of the feature.
+
+**Why over alternatives:** Bar: memory management is a whole feature; only the memory itself can be built initially.
+
+**Source:** user, auto-recorded: "recorded by the session"

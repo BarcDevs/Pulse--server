@@ -72,6 +72,21 @@ describe('chat routes', () => {
         )
     }
 
+    const patchAs = (path: string, body: object) => {
+        const {
+            token,
+            csrfSecret,
+            csrfToken
+        } = createAuthenticatedRequest(mockUser)
+
+        return withCsrfAuth(
+            supertest(App).patch(path),
+            token,
+            csrfSecret,
+            csrfToken
+        ).send(body)
+    }
+
     const getAs = (path: string) => {
         const { token } = createAuthenticatedRequest(mockUser)
 
@@ -334,6 +349,41 @@ describe('chat routes', () => {
             )
 
             expect(response.status).toBe(HttpStatusCodes.BAD_REQUEST)
+            expect(fetchMock).not.toHaveBeenCalled()
+        })
+    })
+
+    describe('PATCH /conversations/:id', () => {
+        it('renames the conversation and returns it', async () => {
+            fetchMock.mockResolvedValue(jsonResponse(200, {
+                id: conversationId,
+                title: 'Sleep',
+                updated_at: '2026-01-01T00:00:00Z'
+            }))
+
+            const response = await patchAs(
+                `${base}/conversations/${conversationId}`,
+                { title: '  Sleep  ' }
+            )
+            const { init } = lastCall()
+
+            expect(response.status).toBe(HttpStatusCodes.OK)
+            expect(init.method).toBe('PATCH')
+            expect(init.body).toBe(JSON.stringify({ title: 'Sleep' }))
+            expect(response.body.data).toEqual({
+                id: conversationId,
+                title: 'Sleep',
+                updatedAt: '2026-01-01T00:00:00Z'
+            })
+        })
+
+        it('rejects an empty or too long title before calling the chat service', async () => {
+            const url = `${base}/conversations/${conversationId}`
+            const empty = await patchAs(url, { title: '   ' })
+            const long = await patchAs(url, { title: 'x'.repeat(61) })
+
+            expect(empty.status).toBe(HttpStatusCodes.BAD_REQUEST)
+            expect(long.status).toBe(HttpStatusCodes.BAD_REQUEST)
             expect(fetchMock).not.toHaveBeenCalled()
         })
     })

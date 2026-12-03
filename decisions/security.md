@@ -135,3 +135,13 @@ Supersedes the M2 bullet of the entry above ("owner to choose").
 **Rejected:** Keeping the M3 opt-out default (notes sent unless the user turns it off); a four-state enum with an undecided value (the state is just both flags false).
 
 **Source:** Bar, 2026-11-24, Node chat wiring session
+
+## 03/12/2026 — Chat model gets the user profile without identifiers
+
+**Decision:** The chat context sent to the model includes first name, age, recovery type, health interests, activity preferences, location and bio. It excludes email, last name, image, exact date of birth and care provider name.
+
+**Why over alternatives:** Bar wants the model to have the whole profile with the initial context (it also drives feminine address by name); identifiers stay out because the data goes to an external model provider.
+
+**Rejected:** Sending every profile field; sending only the first name.
+
+**Source:** user, auto-recorded: "recorded by the session"

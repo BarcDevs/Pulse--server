@@ -88,6 +88,8 @@ Auto-recorded corrections.
 | 30/11/2026 | A held release needs a manual Deploy re-run; `ship-ok` alone does not deploy |
 | 30/11/2026 | graphify is local-only; do not run `graphify update` in cloud sessions |
 | 01/12/2026 | Merged a held release before it was cleared, again; run the PR phase, label `needs-review`, wait for `ship-ok` |
+| 01/12/2026 | Commit leftover changes when told to; never offer to reset them |
+| 03/12/2026 | Client session hands server and chat work to their sessions |
 
 ## Working Style — [[corrections/working-style]]
 Auto-recorded corrections.
@@ -95,6 +97,7 @@ Auto-recorded corrections.
 | Date | Entry |
 |---|---|
 | 27/10/2026 | Check issue labels before judging branch merge readiness |
+| 03/12/2026 | Server-side fixes go to the server session, never done by the client session |
 
 ## Api Design — [[corrections/api-design]]
 Auto-recorded corrections.
