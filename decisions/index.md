@@ -127,6 +127,7 @@ Owner positions and recommended approaches from security audits — auth/verific
 | 24/11/2026 | AI notes sharing becomes opt-in with a re-ask prompt |
 | 03/12/2026 | Chat model gets the user profile without identifiers |
 | 03/12/2026 | Chat profile and memory need consent and privacy wording |
+| 03/12/2026 | First name goes to chat model before the consent toggle |
 
 ## Dev Workflow & Git Hooks — [[decisions/dev-workflow]]
 Repo tooling decisions — git hooks, husky wiring, commit conventions.
