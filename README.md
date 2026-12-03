@@ -630,6 +630,12 @@ npm run test:integration
 
 CI runs its own Postgres service container automatically — no setup needed there.
 
+All local and CI databases use the `pgvector/pgvector:0.8.2-pg16` image (Postgres with the `vector` extension). A dev database volume created with the earlier Alpine image must be reindexed once after the switch, because the two images sort text differently:
+
+```bash
+docker-compose -f docker-compose.dev.yml exec postgres-dev psql -U postgres -d pulse_dev -c "REINDEX DATABASE pulse_dev"
+```
+
 ### Manual Testing
 
 ```bash
