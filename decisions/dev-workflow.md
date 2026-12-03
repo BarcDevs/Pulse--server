@@ -129,3 +129,17 @@ context in this topic — not routinely.
 **Why over alternatives:** a `postinstall` generate was rejected because `prisma` is a devDependency and `npm ci --omit=dev` in the Dockerfile would break. A cloud-environment setup script was rejected because it lives outside the repo, so other fresh checkouts would still fail.
 
 **How to apply:** do not add a manual generate step before typecheck or test. The scripts use sh-style env syntax like `test`, so on Windows run npm with a bash script shell. CI now generates twice until its explicit step is dropped.
+
+## 02/12/2026 — Document manual junction sync for shared skills in each repo's CLAUDE.md
+
+**Decision:** Shared skills and agents are linked into the server, client and chat repos by junctions, so a new skill added to the shared folder does not appear automatically. Document this in each repo's CLAUDE.md so later sessions add the junction in every project when a skill or agent is added or changed.
+
+**Source:** user, auto-recorded: "reply 1 > ‏‏מחיר שכדאי לדעת: סקיל חדש שיתווסף בעתיד לתיקייה המשותפת לא יופיע אוטומטית בשרת ובקליינט. צריך להוסיף לו junction ידנית. אם זה מעצבן, אפשר לבקש ממני להחזיר. אין בעיה, רק תתעד את זה ב-Claude"
+
+## 03/12/2026 — Non-production changes stay local and ship with the next production-affecting change
+
+**Decision:** Changes that don't affect production, such as lint rules, hooks, and lint:check, are not pushed or opened as their own PR. They stay on local development and ship together with the next production-affecting change through the normal development to main PR. This extends the existing rule against pushing or opening PRs after a fix unless asked.
+
+**Why over alternatives:** Shipping a change that alters nothing in production would create a deploy with no effect.
+
+**Source:** user, auto-recorded: "תוסיף את זה אפילו כגיט רול, כי שמתי לב שבכל הזמן עושה את זה."
