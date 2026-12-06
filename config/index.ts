@@ -34,7 +34,8 @@ const serverConfig: ServerConfig = {
 
 const appConfig: AppConfig = {
     start: config.get<string>('app.start'),
-    workersEnabled: config.get<boolean>('app.workersEnabled')
+    workersEnabled: config.get<boolean>('app.workersEnabled'),
+    ragEnabled: config.get<boolean>('app.ragEnabled')
 }
 
 const authConfig: AuthConfig = {

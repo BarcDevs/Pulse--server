@@ -4,6 +4,10 @@ export default {
         workersEnabled: {
             __name: 'WORKERS_ENABLED',
             __format: 'json'
+        },
+        ragEnabled: {
+            __name: 'RAG_ENABLED',
+            __format: 'json'
         }
     },
     server: {

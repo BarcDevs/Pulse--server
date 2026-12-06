@@ -123,17 +123,19 @@ model Post {
   @@index([body(ops: raw("gin_trgm_ops"))], type: Gin, map: "Post_body_trgm_idx")
 }
 
-// One vector per post and embedding model. contentHash tells whether title or
-// body changed, checkedAt when the sweep last looked at the post
+// One vector per chunk of a post and embedding model (a short post has one
+// chunk). contentHash tells whether title or body changed, checkedAt when the
+// sweep last looked at the post
 model PostEmbedding {
   postId      String
   post        Post                        @relation(fields: [postId], references: [id], onDelete: Cascade)
   model       String
+  chunkIndex  Int
   contentHash String
   checkedAt   DateTime
   embedding   Unsupported("vector(1024)")
 
-  @@id([postId, model])
+  @@id([postId, model, chunkIndex])
 }
 
 model Reply {

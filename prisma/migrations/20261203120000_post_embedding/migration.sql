@@ -5,11 +5,12 @@ CREATE EXTENSION IF NOT EXISTS vector;
 CREATE TABLE "PostEmbedding" (
     "postId" TEXT NOT NULL,
     "model" TEXT NOT NULL,
+    "chunkIndex" INTEGER NOT NULL,
     "contentHash" TEXT NOT NULL,
     "checkedAt" TIMESTAMP(3) NOT NULL,
     "embedding" vector(1024) NOT NULL,
 
-    CONSTRAINT "PostEmbedding_pkey" PRIMARY KEY ("postId","model")
+    CONSTRAINT "PostEmbedding_pkey" PRIMARY KEY ("postId","model","chunkIndex")
 );
 
 -- AddForeignKey

@@ -12,6 +12,7 @@ type ServerConfig = {
 type AppConfig = {
     start: string
     workersEnabled: boolean
+    ragEnabled: boolean
 }
 
 type DatabaseConfig = {

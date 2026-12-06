@@ -29,10 +29,11 @@ const createPost = async () => {
 const insert = (
     postId: string,
     first: number,
-    model = 'test-model'
+    model = 'test-model',
+    chunkIndex = 0
 ) => Prisma.$executeRaw`
-    INSERT INTO "PostEmbedding" ("postId", "model", "contentHash", "checkedAt", "embedding")
-    VALUES (${postId}, ${model}, 'hash', now(), ${vector(first)}::vector)`
+    INSERT INTO "PostEmbedding" ("postId", "model", "chunkIndex", "contentHash", "checkedAt", "embedding")
+    VALUES (${postId}, ${model}, ${chunkIndex}, 'hash', now(), ${vector(first)}::vector)`
 
 describe('PostEmbedding', () => {
     it('stores a vector and returns its cosine similarity', async () => {
@@ -46,10 +47,11 @@ describe('PostEmbedding', () => {
         expect(row.similarity).toBeCloseTo(1)
     })
 
-    it('keeps one row per post and model', async () => {
+    it('keeps one row per post, model and chunk', async () => {
         const post = await createPost()
         await insert(post.id, 1)
         await insert(post.id, 1, 'other-model')
+        await insert(post.id, 1, 'test-model', 1)
 
         await expect(insert(post.id, 0)).rejects.toThrow()
     })

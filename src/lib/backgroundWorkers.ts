@@ -2,6 +2,7 @@ import { appConfig } from '../../config'
 import { scheduleAccountPurge } from '../services/accountDeletionService'
 import { isBrokerBackend, startCheckInAiConsumer } from '../services/checkInAiQueueService'
 import { startCheckInAiWorker } from '../services/checkInAiWorkerService'
+import { scheduleEmbeddingSweep } from '../services/postEmbeddingSweepService'
 import { scheduleSupportTicketRetention } from '../services/supportTicketRetentionService'
 import logger from '../utils/logger'
 
@@ -18,6 +19,7 @@ export const startBackgroundWorkers = (): (() => Promise<void>) => {
 
     scheduleAccountPurge()
     scheduleSupportTicketRetention()
+    scheduleEmbeddingSweep()
 
     // One kind of worker at a time: the polling worker and the broker consumer
     // would both claim jobs
