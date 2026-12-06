@@ -224,6 +224,10 @@
       "MOTIVATIONAL": "Thank you for taking a moment to check in today. Consistency is built one small step at a time.",
       "WEEKLY_SUMMARY": "You made space this week to reflect on how things have been feeling. That consistency matters more than perfection.",
       "BAD_DAY_SUPPORT": "Today may feel a little harder than usual. Try to focus on what feels manageable right now."
+    },
+    "hotline": {
+      "israel": "If things feel hard right now, you can talk to someone. ERAN emotional first aid: call 1201, free, 24/7, in Hebrew. Emergency: 101 (Magen David Adom), 1221 (Hatzalah), 100 (Police).",
+      "abroad": "If things feel hard right now, you can talk to someone. findahelpline.com lists free crisis lines by country. In an emergency, call your local emergency number; 112 reaches emergency services on mobile phones in many countries."
     }
   },
   "observation": {

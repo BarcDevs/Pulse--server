@@ -21,7 +21,10 @@ jest.mock('../../services/feedback/helpers')
 jest.mock('../../services/feedback/interventionOrchestrator')
 jest.mock('../../locales', () => ({
     getMessages: jest.fn().mockReturnValue({
-        insights: { titles: { BAD_DAY_SUPPORT: 'Support' } }
+        insights: {
+            titles: { BAD_DAY_SUPPORT: 'Support' },
+            hotline: { israel: 'ISRAEL NOTE', abroad: 'ABROAD NOTE' }
+        }
     } as never)
 }))
 jest.mock('../../utils/logger', () => ({
@@ -145,7 +148,7 @@ describe('InsightGenerationService', () => {
             )
         })
 
-        it('skips intervention when it is the first check-in', async () => {
+        it('still runs the intervention on a first check-in, history is not required', async () => {
             jest.spyOn(checkInModel, 'getCheckIns').mockResolvedValue([makeCheckIn()])
             jest.spyOn(aiInsightGeneratorService, 'generateInsight').mockResolvedValue({
                 title: 'T',
@@ -155,7 +158,87 @@ describe('InsightGenerationService', () => {
 
             await generateInsightForCheckIn(USER_ID, CHECK_IN_ID)
 
-            expect(interventionOrchestrator.generateInterventionInsight).not.toHaveBeenCalled()
+            expect(interventionOrchestrator.generateInterventionInsight).toHaveBeenCalledTimes(1)
+        })
+
+        describe('high-severity support message and hotline note', () => {
+            const supportMessage = (severity: string) => ({
+                message: 'That sounds really heavy.',
+                priority: 'high',
+                aiEnhanced: true,
+                metadata: {
+                    mode: 'FULL',
+                    severity,
+                    primaryReason: 'low_mood',
+                    fallbackUsed: false
+                }
+            })
+
+            beforeEach(() => {
+                jest.spyOn(checkInModel, 'getCheckIns')
+                    .mockResolvedValue([makeCheckIn({ moodScore: 1, painLevel: 10 })] as never)
+                jest.spyOn(aiInsightGeneratorService, 'generateInsight').mockResolvedValue({
+                    title: 'T',
+                    content: 'C'
+                } as never)
+                jest.spyOn(feedbackHelpers, 'isFirstCheckIn').mockReturnValue(true as never)
+                jest.spyOn(interventionOrchestrator, 'generateInterventionInsight')
+                    .mockResolvedValue(supportMessage('high') as never)
+            })
+
+            it('gives a first check-in the same baseline and support insights as a user with history', async () => {
+                await generateInsightForCheckIn(USER_ID, CHECK_IN_ID)
+
+                expect(aiInsightGeneratorService.generateInsight).toHaveBeenCalled()
+                expect(aiInsightModel.createInsight).toHaveBeenCalledTimes(2)
+                expect(aiInsightModel.createInsight).toHaveBeenNthCalledWith(2,
+                    expect.objectContaining({
+                        insightType: 'BAD_DAY_SUPPORT',
+                        classification: 'intervention'
+                    }),
+                    undefined
+                )
+            })
+
+            it('ends a high-severity message with the hotline note for the user zone', async () => {
+                await generateInsightForCheckIn(USER_ID, CHECK_IN_ID)
+
+                expect(aiInsightModel.createInsight).toHaveBeenCalledWith(
+                    expect.objectContaining({
+                        insightType: 'BAD_DAY_SUPPORT',
+                        content: 'That sounds really heavy.\n\nABROAD NOTE'
+                    }),
+                    undefined
+                )
+            })
+
+            it('uses the Israel note for an Israeli timezone', async () => {
+                jest.spyOn(authModel, 'getUserTimezone').mockResolvedValue('Asia/Jerusalem')
+
+                await generateInsightForCheckIn(USER_ID, CHECK_IN_ID)
+
+                expect(aiInsightModel.createInsight).toHaveBeenCalledWith(
+                    expect.objectContaining({
+                        content: 'That sounds really heavy.\n\nISRAEL NOTE'
+                    }),
+                    undefined
+                )
+            })
+
+            it('adds no hotline note below high severity', async () => {
+                jest.spyOn(interventionOrchestrator, 'generateInterventionInsight')
+                    .mockResolvedValue(supportMessage('medium') as never)
+
+                await generateInsightForCheckIn(USER_ID, CHECK_IN_ID)
+
+                expect(aiInsightModel.createInsight).toHaveBeenCalledWith(
+                    expect.objectContaining({
+                        insightType: 'BAD_DAY_SUPPORT',
+                        content: 'That sounds really heavy.'
+                    }),
+                    undefined
+                )
+            })
         })
 
         it('generates intervention insight when not first check-in and intervention returned', async () => {
