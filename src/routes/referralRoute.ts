@@ -2,11 +2,18 @@ import { Router } from 'express'
 
 import {
     captureReferral,
-    getReferralStats
+    getReferralStats,
+    recordReferralEvent
 } from '../controllers/referralController'
 import { isAdmin } from '../middlewares/isAdmin'
-import { isAuthenticated } from '../middlewares/isAuthenticated'
-import { referralCaptureRateLimiter } from '../middlewares/rateLimiting'
+import {
+    isAuthenticated,
+    isAuthenticatedOrGuest
+} from '../middlewares/isAuthenticated'
+import {
+    referralCaptureRateLimiter,
+    referralEventRateLimiter
+} from '../middlewares/rateLimiting'
 
 const router = Router()
 
@@ -83,6 +90,38 @@ router.route('/').post(
  *       403:
  *         description: Not an admin
  */
+/**
+ * @swagger
+ * /referral/events:
+ *   post:
+ *     summary: Report a funnel step of the logged-in user
+ *     description: Stores the first time the user reached `saveDialog` (guest save dialog shown) or `dashboard` (registered user opened the dashboard), on their `UserReferral` row. A user with no referral is ignored. Repeats do nothing.
+ *     tags: [Referral]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [type]
+ *             properties:
+ *               type:
+ *                 type: string
+ *                 enum: [saveDialog, dashboard]
+ *     responses:
+ *       204:
+ *         description: Recorded or ignored
+ *       400:
+ *         description: Unknown type
+ *       401:
+ *         description: Not authenticated
+ */
+router.route('/events').post(
+    isAuthenticatedOrGuest,
+    referralEventRateLimiter,
+    recordReferralEvent
+)
+
 router.route('/stats').get(
     isAuthenticated,
     isAdmin,

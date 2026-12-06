@@ -522,6 +522,10 @@ Source attribution for shared links: `?ref=<source>`, `utm_source`, `utm_campaig
 
 **POST /** — Public (no CSRF), 30 req/hour/IP — `{ source?, utmSource?, utmCampaign? }` (each trimmed, lowercased, `[a-z0-9_.-]{1,60}`; at least one) → 204. Sets the httpOnly `referral_source` cookie (90 days, JSON). `POST /auth/guest` (a newly created guest), `signup`, the guest upgrade and a Google callback that creates or converts an account store the referral for that user and clear the cookie (the cookie is validated again on read); an existing-account login never does. A recording failure never fails the request.
 
+**Funnel steps.** `UserReferral` also holds `registeredAt`, `saveDialogAt`, `dashboardAt` (first time wins, null until reached). `registeredAt` is set server-side by signup, the guest upgrade and a Google registration, even when the cookie was already consumed at guest creation. `ReferralVisit` (`id`, `source`, `utmSource`, `utmCampaign`, `createdAt`, no user link, no visitor id) gets one row per `POST /`, so visits that never create a user are counted.
+
+**POST /events** — Auth (guest or registered), 60 req/hour/IP — `{ type: 'saveDialog' | 'dashboard' }` → 204. Sets that step's time on the caller's `UserReferral` row if still null; a user with no referral is ignored.
+
 **GET /stats?from&to** — Admin (auth, role ADMIN) → 200 `{ message, data: [{ source, utmSource, utmCampaign, total, guests, registered, verified, deleted }] }`, grouped by the three values (null when absent), busiest first. `from`/`to` are ISO dates (default: all time up to now); 400 on a bad date or `from` after `to`. Raw SQL `LEFT JOIN` to `User` (`isGuest`, `emailVerifiedAt`); a row whose user is gone counts in `total` and `deleted`. Counts only.
 
 ### Users Endpoints — /api/{version}/users

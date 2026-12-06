@@ -119,7 +119,7 @@ export const signup = async (
         })
 
     await trackLaunchRegistration(req, res)
-    await trackReferral(req, res, newUserCreated.id)
+    await trackReferral(req, res, newUserCreated.id, true)
 
     successResponse<{
         user: UserType
@@ -217,7 +217,7 @@ export const upgradeGuest = async (
     )
 
     await trackLaunchRegistration(req, res)
-    await trackReferral(req, res, req.userId)
+    await trackReferral(req, res, req.userId, true)
 
     respondWithSession(
         res,
@@ -621,7 +621,7 @@ export const googleCallback = async (
         || Date.now() - user.createdAt.getTime() < newGoogleUserWindowMs
     if (isRegistration) {
         await trackLaunchRegistration(req, res)
-        await trackReferral(req, res, user.id)
+        await trackReferral(req, res, user.id, true)
     }
 
     setSessionCookies(

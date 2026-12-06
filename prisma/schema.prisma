@@ -369,7 +369,25 @@ model UserReferral {
   utmCampaign String?
   createdAt   DateTime @default(now())
 
+  // First time the user reached each funnel step, null until then
+  registeredAt DateTime?
+  saveDialogAt DateTime?
+  dashboardAt  DateTime?
+
   @@index([source])
+  @@index([utmSource, utmCampaign])
+}
+
+// One row per shared-link visit, even when no user is ever created. Holds no
+// visitor id and no personal data, only where the visit came from.
+model ReferralVisit {
+  id          String   @id @default(uuid())
+  source      String?
+  utmSource   String?
+  utmCampaign String?
+  createdAt   DateTime @default(now())
+
+  @@index([source, createdAt])
   @@index([utmSource, utmCampaign])
 }
 

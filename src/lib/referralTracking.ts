@@ -27,15 +27,21 @@ const readReferral = (cookie: unknown) => {
 export const trackReferral = async (
     req: Request,
     res: Response,
-    userId: string
+    userId: string,
+    isRegistration = false
 ): Promise<void> => {
     const referral = readReferral(req.cookies?.[referralCookieName])
 
-    if (!referral) return
-
     try {
-        await referralService.recordReferral(userId, referral)
-        res.clearCookie(referralCookieName)
+        if (referral) {
+            await referralService.recordReferral(userId, referral)
+            res.clearCookie(referralCookieName)
+        }
+
+        // After the cookie step: a guest who upgrades has no cookie left, but
+        // the row from guest creation is there to mark
+        if (isRegistration)
+            await referralService.markRegistered(userId)
     } catch (error) {
         logger.warn(
             'Referral not recorded',
