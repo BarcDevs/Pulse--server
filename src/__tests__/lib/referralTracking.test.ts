@@ -9,7 +9,8 @@ import {
 } from '../setup/testSetup'
 
 jest.mock('../../services/referralService', () => ({
-    recordReferral: jest.fn()
+    recordReferral: jest.fn(),
+    markRegistered: jest.fn()
 }))
 
 const userId = 'user-1'
@@ -18,13 +19,16 @@ const cookieOf = (value: unknown) => ({
     [referralCookieName]: JSON.stringify(value)
 })
 
-const run = (cookies?: Record<string, string>) => {
+const run = (
+    cookies?: Record<string, string>,
+    isRegistration = false
+) => {
     const req = createMockRequest({ cookies }) as Request
     const res = createMockResponse() as unknown as Response
 
     return {
         res,
-        done: trackReferral(req, res, userId)
+        done: trackReferral(req, res, userId, isRegistration)
     }
 }
 
@@ -73,6 +77,22 @@ describe('trackReferral', () => {
 
         expect(referralService.recordReferral)
             .toHaveBeenCalledWith(userId, { utmSource: 'launch' })
+    })
+
+    it('does not mark a registration for a guest', async () => {
+        const { done } = run(cookieOf({ source: 'reddit-post1' }))
+        await done
+
+        expect(referralService.markRegistered).not.toHaveBeenCalled()
+    })
+
+    it('marks a registration even when the cookie is already gone', async () => {
+        const { done } = run(undefined, true)
+        await done
+
+        expect(referralService.recordReferral).not.toHaveBeenCalled()
+        expect(referralService.markRegistered)
+            .toHaveBeenCalledWith(userId)
     })
 
     it('swallows a recording failure so auth still succeeds', async () => {

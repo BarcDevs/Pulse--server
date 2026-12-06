@@ -195,6 +195,16 @@ export const referralCaptureRateLimiter = rateLimit({
     )
 })
 
+// Per IP, two events per session at most, so the cap is loose
+export const referralEventRateLimiter = rateLimit({
+    store: createRateLimitStore('referralEventRateLimiter'),
+    windowMs: hourInMs,
+    limit: isDev ? 100 : 60,
+    handler: createTooManyRequestsHandler(
+        'Too many requests from this IP, please try again in an hour'
+    )
+})
+
 const supportReaderRateLimitMessage =
     'Too many support ticket reads, please try again after 15 minutes'
 

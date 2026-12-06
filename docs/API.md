@@ -595,8 +595,15 @@ Records where a user came from. A shared link may carry `?ref=<source>`, `utm_so
 
 ---
 
+### `POST /events`
+> Guest or registered user. Rate limited: 60 requests per hour per IP (prod). Returns 204.
+
+Body `{ "type": "saveDialog" | "dashboard" }`. Stores the first time the user reached that step on their `UserReferral` row (`saveDialogAt`, `dashboardAt`). A user with no referral, and a repeat, do nothing. `400` for another `type`.
+
 ### `POST /`
 > Public. Rate limited: 30 requests per hour per IP (prod)
+
+Each call also stores one `ReferralVisit` row (source values only, no visitor id), so visits that never create a user are counted.
 
 No `accessToken` and no CSRF token required (the visitor has no session yet). Sets an httpOnly `referral_source` cookie (90 days, `SameSite=Lax`) holding the values as JSON. The cookie is cleared once it is stored: on `POST /auth/guest` (a newly created guest), `POST /auth/signup`, the guest upgrade, and a Google sign-in that creates or converts an account. A login to an existing account never records it.
 

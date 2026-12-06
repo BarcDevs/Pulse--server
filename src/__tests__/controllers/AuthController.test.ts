@@ -716,7 +716,7 @@ describe('AuthController', () => {
             expect(launchFunnelTracking.trackLaunchRegistration)
                 .toHaveBeenCalled()
             expect(referralTracking.trackReferral)
-                .toHaveBeenCalledWith(req, res, guest.id)
+                .toHaveBeenCalledWith(req, res, guest.id, true)
             expect(res.cookie).toHaveBeenCalledWith(
                 'accessToken',
                 expect.any(String),
