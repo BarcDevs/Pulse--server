@@ -69,6 +69,11 @@ Rerun the check-in audit (`docs/AI-MODEL-AUDIT.md`) comparing `gpt-6.2-sol` with
 
 ---
 
+## K3S ON THE EXISTING EC2 (decided 07/12/2026, after RAG)
+
+- [ ] Run k3s on the existing EC2, built as part of the microservices move, right after RAG.
+  Check free memory and the blue/green deploy flow on the box before installing.
+
 ## DONE
 
 - **Shorter, plainer AI texts** (done 18/10/2026, branch `feat/shorter-insights`). One `TEXT_LIMITS` table
