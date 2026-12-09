@@ -14,6 +14,7 @@ import {
 import * as checkInModel from '../models/checkInModel'
 import * as forumModel from '../models/forumModel'
 import * as recommendationsModel from '../models/recommendationsModel'
+import type { CheckInType } from '../types/data/CheckInType'
 import type { PostType } from '../types/data/PostType'
 import type {
     RecommendationResponseItem,
@@ -101,6 +102,19 @@ const applyEmotionalFiltering = (
 
         return true
     })
+}
+
+// Every candidate source goes through here, popular fallbacks included
+const filterForMood = (
+    posts: PostType[],
+    checkIn?: CheckInType
+): PostType[] => {
+    if (!checkIn || checkIn.moodScore > 5) return posts
+
+    return applyEmotionalFiltering(
+        posts,
+        buildCheckInState(checkIn).emotionalState
+    )
 }
 
 const getRecentAuthorIds = (
@@ -197,12 +211,7 @@ export const generateRecommendations = async (
 
         candidates = filterByGating(candidates, state)
 
-        if (currentCheckIn.moodScore <= 5) {
-            candidates = applyEmotionalFiltering(
-                candidates,
-                state.emotionalState
-            )
-        }
+        candidates = filterForMood(candidates, currentCheckIn)
 
         const recentAuthorIds = getRecentAuthorIds(
             candidates,
@@ -216,7 +225,7 @@ export const generateRecommendations = async (
             })
             candidates = [
                 ...candidates,
-                ...topEngagement.filter(
+                ...filterForMood(topEngagement, currentCheckIn).filter(
                     (p) => !candidates.some(
                         (c) => c.id === p.id
                     )
@@ -313,21 +322,25 @@ export const generateRecommendationsSafely = async (
     }
 }
 
-const getFallbackPosts = async (): Promise<RecommendationResponseItem[]> => {
+const getFallbackPosts = async (
+    checkIn?: CheckInType
+): Promise<RecommendationResponseItem[]> => {
     const fallback = await forumModel.getPosts({
         filter: PostFilter.POPULAR,
         limit: 5
     })
-    return fallback.map(mapPostToRecommendation)
+    return filterForMood(fallback, checkIn).map(mapPostToRecommendation)
 }
 
 export const getRecommendations = async (
     userId: string
 ): Promise<RecommendationsResponse> => {
+    let latestCheckIn: CheckInType | undefined
+
     try {
         const profileId = await checkInModel.getProfileIdForUser(userId)
 
-        const latestCheckIn = (
+        latestCheckIn = (
             await checkInModel.getCheckIns(profileId, 1)
         )[0]
 
@@ -377,7 +390,7 @@ export const getRecommendations = async (
                     isStale: false,
                     posts: transformedPosts.length > 0
                         ? transformedPosts
-                        : await getFallbackPosts(),
+                        : await getFallbackPosts(latestCheckIn),
                     generatedAt: newSnapshot.generatedAt,
                     basedOnCheckInId: newSnapshot.basedOnCheckInId
                 }
@@ -387,7 +400,7 @@ export const getRecommendations = async (
                 // todo - make statuses enum
                 status: 'ready',
                 isStale: false,
-                posts: await getFallbackPosts()
+                posts: await getFallbackPosts(latestCheckIn)
             }
         }
 
@@ -395,7 +408,7 @@ export const getRecommendations = async (
             return {
                 status: 'processing',
                 isStale: false,
-                posts: await getFallbackPosts()
+                posts: await getFallbackPosts(latestCheckIn)
             }
         }
 
@@ -412,7 +425,7 @@ export const getRecommendations = async (
                 isStale: true,
                 posts: transformedStalePosts.length > 0
                     ? transformedStalePosts
-                    : await getFallbackPosts(),
+                    : await getFallbackPosts(latestCheckIn),
                 generatedAt: snapshot.generatedAt,
                 basedOnCheckInId: snapshot.basedOnCheckInId
             }
@@ -441,7 +454,7 @@ export const getRecommendations = async (
                 isStale: false,
                 posts: transformedPosts.length > 0
                     ? transformedPosts
-                    : await getFallbackPosts()
+                    : await getFallbackPosts(latestCheckIn)
             }
         }
 
@@ -462,7 +475,7 @@ export const getRecommendations = async (
             return {
                 status: 'processing',
                 isStale: false,
-                posts: await getFallbackPosts()
+                posts: await getFallbackPosts(latestCheckIn)
             }
         } catch (fallbackErr) {
             logger.error('Failed to fetch fallback recommendations', {

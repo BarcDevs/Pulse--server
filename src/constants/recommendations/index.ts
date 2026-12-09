@@ -13,7 +13,23 @@ export const highRiskTags = new Set([
     'self-harm',
     'suicide',
     'emergency',
-    'crisis'
+    'crisis',
+    // Hebrew phrases, matched as substrings of the post text. They catch explicit
+    // wording only; indirect expressions of crisis pass through.
+    'רוצה למות',
+    'אין טעם לחיות',
+    'לא רוצה לחיות',
+    'לא רוצה להמשיך לחיות',
+    'לשים קץ לחיי',
+    'לגמור עם החיים',
+    'לסיים את החיים',
+    'לקפוץ מהגג',
+    'לתלות את עצמי',
+    'לפגוע בעצמי',
+    'התאבד',
+    'פוגע בעצמי',
+    'חותך את עצמי',
+    'מכתב פרידה'
 ])
 
 export const moderateRiskTags = new Set([

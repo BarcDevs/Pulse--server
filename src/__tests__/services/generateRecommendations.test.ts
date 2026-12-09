@@ -2,7 +2,10 @@ import { recommendationsConfig } from '../../constants/recommendations'
 import * as checkInModel from '../../models/checkInModel'
 import * as forumModel from '../../models/forumModel'
 import * as recommendationsModel from '../../models/recommendationsModel'
-import { generateRecommendations } from '../../services/recommendationsService'
+import {
+    generateRecommendations,
+    getRecommendations
+} from '../../services/recommendationsService'
 import type { CheckInType } from '../../types/data/CheckInType'
 import type { PostType } from '../../types/data/PostType'
 import { prismaMock } from '../setup/jestSetup'
@@ -97,5 +100,57 @@ describe('generateRecommendations author fatigue', () => {
         expect(scoreOf('post-a')).toBeCloseTo(
             scoreOf('post-b') * recommendationsConfig.authorFatigueMultiplier
         )
+    })
+})
+
+describe('popular fallback posts and the risk filter', () => {
+    const lowMoodCheckIn = { ...checkIn, moodScore: 2 } as CheckInType
+    const riskyPost = {
+        ...makePost('post-risky', 'author-r'),
+        body: 'thoughts about suicide'
+    } as PostType
+    const safePost = makePost('post-safe', 'author-s')
+
+    beforeEach(() => {
+        ;(checkInModel.findCheckInById as jest.Mock).mockResolvedValue(lowMoodCheckIn)
+        ;(checkInModel.getCheckIns as jest.Mock).mockResolvedValue([lowMoodCheckIn])
+        ;(forumModel.getPosts as jest.Mock).mockResolvedValue([riskyPost, safePost])
+    })
+
+    it('drops a risky popular post from a cold-start snapshot for a negative mood', async () => {
+        prismaMock.postRecommendation.findFirst.mockResolvedValue(null as never)
+        jest.spyOn(recommendationsModel, 'getCandidatePosts').mockResolvedValue([])
+        const saveSpy = jest.spyOn(recommendationsModel, 'saveSnapshot').mockResolvedValue(undefined)
+
+        await generateRecommendations(USER_ID, CHECKIN_ID)
+
+        expect(saveSpy.mock.calls.at(-1)![2].map((i) => i.postId)).toEqual(['post-safe'])
+    })
+
+    it('drops an explicit Hebrew crisis post and keeps a hard-day post', async () => {
+        prismaMock.postRecommendation.findFirst.mockResolvedValue(null as never)
+        jest.spyOn(recommendationsModel, 'getCandidatePosts').mockResolvedValue([])
+        const saveSpy = jest.spyOn(recommendationsModel, 'saveSnapshot').mockResolvedValue(undefined)
+        ;(forumModel.getPosts as jest.Mock).mockResolvedValue([
+            { ...riskyPost, body: 'לפעמים אני רוצה למות' },
+            { ...safePost, body: 'היום היה קשה והברך כאבה, אני מת מעייפות' }
+        ])
+
+        await generateRecommendations(USER_ID, CHECKIN_ID)
+
+        expect(saveSpy.mock.calls.at(-1)![2].map((i) => i.postId)).toEqual(['post-safe'])
+    })
+
+    it('drops a risky popular post from the read-path fallback for a negative mood', async () => {
+        ;(checkInModel.getProfileIdForUser as jest.Mock).mockResolvedValue('profile-1')
+        jest.spyOn(recommendationsModel, 'getSnapshotWithFlags').mockResolvedValue({
+            snapshot: null,
+            generationPending: false,
+            pendingSince: null
+        })
+
+        const result = await getRecommendations(USER_ID)
+
+        expect(result.posts).toHaveLength(1)
     })
 })
