@@ -1,6 +1,10 @@
 import { embeddingConfig } from '../../constants/recommendations/embeddings'
 import { embedTexts } from '../../lib/recommendations/embeddingClient'
-import { countPendingPosts } from '../../models/postEmbeddingModel'
+import {
+    countPendingPosts,
+    findNearestPosts,
+    replacePostEmbeddings
+} from '../../models/postEmbeddingModel'
 import { sweepPostEmbeddings } from '../../services/postEmbeddingSweepService'
 import Prisma from '../../utils/prismaClient'
 
@@ -90,5 +94,33 @@ describe('sweepPostEmbeddings', () => {
 
         expect(embedTexts).toHaveBeenCalledTimes(1)
         expect(await countPendingPosts(modelId)).toBe(0)
+    })
+})
+
+describe('findNearestPosts', () => {
+    const unit = (index: number) => Array.from(
+        { length: embeddingConfig.dimensions },
+        (_, i) => i === index ? 1 : 0
+    )
+
+    it('orders posts by their best chunk and skips inactive authors', async () => {
+        const near = await createPost('near')
+        const far = await createPost('far')
+        const inactive = await createPost('inactive')
+
+        await replacePostEmbeddings(near.id, modelId, 'h', [unit(5), unit(6)])
+        await replacePostEmbeddings(far.id, modelId, 'h', [unit(9)])
+        await replacePostEmbeddings(inactive.id, modelId, 'h', [unit(5)])
+        await Prisma.user.updateMany({
+            where: { profile: { id: inactive.authorId } },
+            data: { active: false }
+        })
+
+        const found = await findNearestPosts(modelId, unit(6), 50)
+        const ids = found.map(({ postId }) => postId)
+
+        expect(ids.indexOf(near.id)).toBeLessThan(ids.indexOf(far.id))
+        expect(ids).not.toContain(inactive.id)
+        expect(found.find(({ postId }) => postId === near.id)?.cosine).toBeCloseTo(1)
     })
 })

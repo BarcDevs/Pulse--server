@@ -13,6 +13,7 @@ import {
     computeSemanticSimilarity,
     scorePost
 } from '../lib/recommendations/scoring'
+import { findVectorCandidates } from '../lib/recommendations/vectorCandidates'
 import * as checkInModel from '../models/checkInModel'
 import * as forumModel from '../models/forumModel'
 import { findAssessments } from '../models/postRiskAssessmentModel'
@@ -234,7 +235,17 @@ export const generateRecommendations = async (
             50
         )
 
-        candidates = filterByGating(candidates, state)
+        const vectorCandidates = await findVectorCandidates(
+            userId,
+            currentCheckIn
+        )
+
+        candidates = filterByGating([
+            ...candidates,
+            ...vectorCandidates.filter(
+                (post) => !candidates.some(({ id }) => id === post.id)
+            )
+        ], state)
 
         candidates = await filterForMood(candidates, currentCheckIn)
 

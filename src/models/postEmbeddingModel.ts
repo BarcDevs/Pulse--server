@@ -85,3 +85,25 @@ export const replacePostEmbeddings = (
             VALUES (${postId}, ${model}, ${chunkIndex}, ${contentHash}, now(),
                 ${vectorLiteral(vector)}::vector)`)
     ])
+
+type NearPost = {
+    postId: string
+    cosine: number
+}
+
+// The posts of active authors closest to the query vector, each by its best
+// chunk. Cosine similarity is 1 minus pgvector's cosine distance
+export const findNearestPosts = (
+    model: string,
+    queryVector: number[],
+    limit: number
+) => Prisma.$queryRaw<NearPost[]>`
+    SELECT e."postId", 1 - MIN(e."embedding" <=> ${vectorLiteral(queryVector)}::vector) AS cosine
+    FROM "PostEmbedding" e
+    JOIN "Post" p ON p."id" = e."postId"
+    JOIN "Profile" pr ON pr."id" = p."authorId"
+    JOIN "User" u ON u."id" = pr."userId"
+    WHERE e."model" = ${model} AND u."active" = true
+    GROUP BY e."postId"
+    ORDER BY MIN(e."embedding" <=> ${vectorLiteral(queryVector)}::vector)
+    LIMIT ${limit}`
