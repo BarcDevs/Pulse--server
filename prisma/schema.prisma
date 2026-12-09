@@ -33,6 +33,11 @@ model User {
   termsAcceptedAt         DateTime?
   termsVersion            String?
   privacyVersion          String?
+  // Separate opt-in for reminder emails (Israeli spam law, amendment 40). The
+  // token is the unsubscribe link secret. Unset consent means no reminders.
+  reminderEmailsConsentAt DateTime?
+  reminderEmailsUnsubAt   DateTime?
+  reminderUnsubToken      String?   @unique
 
   confirmEmailOTP        Int?
   confirmEmailExpiration DateTime?

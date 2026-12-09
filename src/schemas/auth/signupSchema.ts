@@ -30,7 +30,8 @@ export const signupSchema = z.object({
         .optional(),
     privacyVersion: z.string()
         .max(TERMS_VERSION_MAX_LENGTH)
-        .optional()
+        .optional(),
+    acceptReminderEmails: z.boolean().optional()
 })
 
 export type SignupType = z.infer<typeof signupSchema>

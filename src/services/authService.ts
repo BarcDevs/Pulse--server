@@ -41,23 +41,40 @@ import type {
 export type UpgradeAccountType =
     Omit<
         UpgradeGuestType,
-        'acceptTerms' | 'termsVersion' | 'privacyVersion'
+        | 'acceptTerms'
+        | 'termsVersion'
+        | 'privacyVersion'
+        | 'acceptReminderEmails'
     >
     & Pick<
         NewUserType,
-        'termsAcceptedAt' | 'termsVersion' | 'privacyVersion'
+        | 'termsAcceptedAt'
+        | 'termsVersion'
+        | 'privacyVersion'
+        | 'reminderEmailsConsentAt'
+        | 'reminderUnsubToken'
     >
 
 export const recordTermsAcceptance = (
     userId: string,
     termsVersion: string,
-    privacyVersion: string
+    privacyVersion: string,
+    reminderConsent: Pick<
+        NewUserType,
+        'reminderEmailsConsentAt' | 'reminderUnsubToken'
+    > = {}
 ): Promise<void> =>
     authModel.recordTermsAcceptance(
         userId,
         termsVersion,
-        privacyVersion
+        privacyVersion,
+        reminderConsent
     )
+
+export const unsubscribeReminders = (
+    token: string
+): Promise<boolean> =>
+    authModel.unsubscribeReminders(token)
 
 export const getUser = async (
     by: 'email' | 'id',

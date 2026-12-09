@@ -1,3 +1,4 @@
+import crypto from 'crypto'
 import type {
     CookieOptions,
     Response
@@ -5,7 +6,10 @@ import type {
 import ms from 'ms'
 
 import { authConfig, isDev } from '../../config'
-import { SESSION_EXPIRES_IN } from '../constants/auth/authRules'
+import {
+    REMINDER_UNSUB_TOKEN_BYTES,
+    SESSION_EXPIRES_IN
+} from '../constants/auth/authRules'
 import {
     ACCESS_TOKEN_COOKIE_NAME,
     CSRF_COOKIE_NAME
@@ -117,10 +121,39 @@ export const buildTermsAcceptance = (
         }
         : {}
 
+// Reminder emails need their own opt-in, so this is separate from the terms
+// tick. The token goes into the unsubscribe link of every reminder
+export const buildReminderConsent = (
+    acceptReminderEmails?: boolean
+): Pick<
+    NewUserType,
+    'reminderEmailsConsentAt' | 'reminderUnsubToken'
+> =>
+    acceptReminderEmails
+        ? {
+            reminderEmailsConsentAt: new Date(),
+            reminderUnsubToken: crypto
+                .randomBytes(REMINDER_UNSUB_TOKEN_BYTES)
+                .toString('hex')
+        }
+        : {}
+
+// No consent, or an unsubscribe after it, means no reminder is sent
+export const canSendReminderEmail = (
+    user: Pick<
+        ServerUserType,
+        'reminderEmailsConsentAt' | 'reminderEmailsUnsubAt'
+    >
+): boolean =>
+    Boolean(user.reminderEmailsConsentAt)
+    && !user.reminderEmailsUnsubAt
+
+// Accounts made before consent was recorded count as not accepted. A guest
+// accepts when turning into an account
 export const sanitizeUserData = (
     user: ServerUserType
-): UserType =>
-    Object.fromEntries(
+): UserType => ({
+    ...Object.fromEntries(
         Object.entries(user).filter(
             ([key]) =>
                 !excludedUserFields
@@ -128,7 +161,10 @@ export const sanitizeUserData = (
                         key as keyof ServerUserType
                     )
         )
-    ) as UserType
+    ) as UserType,
+    needsTermsAcceptance:
+        !user.isGuest && !user.termsAcceptedAt
+})
 
 export const updateUserData = async (
     userId: string,

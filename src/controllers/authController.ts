@@ -18,6 +18,7 @@ import {
     createToken
 } from '../lib/authCrypto'
 import {
+    buildReminderConsent,
     buildTermsAcceptance,
     generateRandomUsername,
     sanitizeUserData,
@@ -40,6 +41,8 @@ import {
 } from '../lib/launchFunnelTracking'
 import { trackReferral } from '../lib/referralTracking'
 import { successResponse } from '../responses/success'
+import type { AcceptTermsType } from '../schemas/auth/acceptTermsSchema'
+import { acceptTermsSchema } from '../schemas/auth/acceptTermsSchema'
 import type { ChangeEmailType } from '../schemas/auth/changeEmailSchema'
 import { changeEmailSchema } from '../schemas/auth/changeEmailSchema'
 import type { ConfirmEmailChangeType } from '../schemas/auth/confirmEmailChangeSchema'
@@ -54,6 +57,8 @@ import type { ResetPasswordType } from '../schemas/auth/resetPasswordSchema'
 import { resetPasswordSchema } from '../schemas/auth/resetPasswordSchema'
 import type { SignupType } from '../schemas/auth/signupSchema'
 import { signupSchema } from '../schemas/auth/signupSchema'
+import type { UnsubscribeRemindersType } from '../schemas/auth/unsubscribeRemindersSchema'
+import { unsubscribeRemindersSchema } from '../schemas/auth/unsubscribeRemindersSchema'
 import type { UpgradeGuestType } from '../schemas/auth/upgradeGuestSchema'
 import { upgradeGuestSchema } from '../schemas/auth/upgradeGuestSchema'
 import type { VerifyResetCodeType } from '../schemas/auth/verifyResetCodeSchema'
@@ -118,6 +123,7 @@ export const signup = async (
         acceptTerms,
         termsVersion,
         privacyVersion,
+        acceptReminderEmails,
         ...accountData
     } = userData
 
@@ -128,6 +134,9 @@ export const signup = async (
                 acceptTerms,
                 termsVersion,
                 privacyVersion
+            ),
+            ...buildReminderConsent(
+                acceptReminderEmails
             ),
             username:
                 userData.username
@@ -231,6 +240,7 @@ export const upgradeGuest = async (
         acceptTerms,
         termsVersion,
         privacyVersion,
+        acceptReminderEmails,
         ...accountData
     } = upgrade
 
@@ -242,6 +252,9 @@ export const upgradeGuest = async (
                 acceptTerms,
                 termsVersion,
                 privacyVersion
+            ),
+            ...buildReminderConsent(
+                acceptReminderEmails
             )
         }
     )
@@ -292,6 +305,67 @@ export const me = async (
         res,
         { user: sanitizeUserData(user) },
         'user info!'
+    )
+}
+
+export const acceptTerms = async (
+    req: Request,
+    res: Response
+) => {
+    const {
+        termsVersion,
+        privacyVersion,
+        acceptReminderEmails
+    } = validateAndExtract<AcceptTermsType>(
+        acceptTermsSchema,
+        req.body
+    )
+
+    const { userId } = req
+
+    if (!userId)
+        throw errorFactory.auth.unauthorized()
+
+    await authServices.recordTermsAcceptance(
+        userId,
+        termsVersion,
+        privacyVersion,
+        buildReminderConsent(acceptReminderEmails)
+    )
+
+    const user = await authServices.getUser('id', userId)
+
+    if (!user)
+        throw errorFactory.auth.unauthorized()
+
+    successResponse<{
+        user: UserType
+    }>(
+        res,
+        { user: sanitizeUserData(user) },
+        'terms accepted!'
+    )
+}
+
+// Public: the secret token in the emailed link is the proof
+export const unsubscribeReminders = async (
+    req: Request,
+    res: Response
+) => {
+    const { token } = validateAndExtract<UnsubscribeRemindersType>(
+        unsubscribeRemindersSchema,
+        req.body
+    )
+
+    const found = await authServices.unsubscribeReminders(token)
+
+    if (!found)
+        throw errorFactory.generic.notFound('Unsubscribe link')
+
+    successResponse<null>(
+        res,
+        null,
+        'unsubscribed from reminders'
     )
 }
 
@@ -602,6 +676,12 @@ export const googleSignIn = async (
     const privacyVersion = readVersion(req.query.privacy)
 
     if (termsVersion && privacyVersion) {
+        if (req.query.reminders === 'true')
+            res.cookie(
+                'oauth_reminders',
+                'true',
+                oauthCookieOptions
+            )
         res.cookie(
             'oauth_terms',
             termsVersion,
@@ -637,10 +717,12 @@ export const googleCallback = async (
     const storedRedirect = req.cookies?.oauth_redirect
     const storedTerms = req.cookies?.oauth_terms
     const storedPrivacy = req.cookies?.oauth_privacy
+    const storedReminders = req.cookies?.oauth_reminders
     res.clearCookie('oauth_state')
     res.clearCookie('oauth_redirect')
     res.clearCookie('oauth_terms')
     res.clearCookie('oauth_privacy')
+    res.clearCookie('oauth_reminders')
 
     if (
         !state
@@ -684,7 +766,10 @@ export const googleCallback = async (
             await authServices.recordTermsAcceptance(
                 user.id,
                 storedTerms,
-                storedPrivacy
+                storedPrivacy,
+                buildReminderConsent(
+                    storedReminders === 'true'
+                )
             )
         await trackLaunchRegistration(req, res)
         await trackReferral(req, res, user.id, true)

@@ -1,6 +1,7 @@
 import { Router } from 'express'
 
 import {
+    acceptTerms,
     changeEmail,
     confirmEmail,
     confirmEmailChange,
@@ -14,6 +15,7 @@ import {
     me,
     resetPassword,
     signup,
+    unsubscribeReminders,
     upgradeGuest,
     verifyResetCode
 } from '../controllers/authController'
@@ -343,6 +345,72 @@ router.route('/logout').post(
 router.route('/me').get(
     isAuthenticatedOrGuest,
     me
+)
+
+/**
+ * @swagger
+ * /auth/accept-terms:
+ *   post:
+ *     summary: Record that the signed-in user accepted the terms and privacy policy
+ *     description: For accounts with `needsTermsAcceptance` true (made before consent was recorded, or Google sign-ups that skipped the tick). Server time is stored. `acceptReminderEmails` is a separate opt-in. Guests get 403.
+ *     tags: [Auth]
+ *     security:
+ *       - cookieAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [acceptTerms, termsVersion, privacyVersion]
+ *             properties:
+ *               acceptTerms:
+ *                 type: boolean
+ *                 enum: [true]
+ *               termsVersion:
+ *                 type: string
+ *               privacyVersion:
+ *                 type: string
+ *               acceptReminderEmails:
+ *                 type: boolean
+ *     responses:
+ *       200:
+ *         description: Recorded; returns the user with needsTermsAcceptance false
+ *       403:
+ *         description: Guest session
+ */
+router.route('/accept-terms').post(
+    isAuthenticated,
+    extractCsrfToken,
+    csrfMiddleware,
+    acceptTerms
+)
+
+/**
+ * @swagger
+ * /auth/reminders/unsubscribe:
+ *   post:
+ *     summary: Unsubscribe from reminder emails with the token from the email link
+ *     description: Public, no CSRF. The 64-character token is the proof. Idempotent. Takes effect at once.
+ *     tags: [Auth]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [token]
+ *             properties:
+ *               token:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: Unsubscribed
+ *       404:
+ *         description: Unknown token
+ */
+router.route('/reminders/unsubscribe').post(
+    unsubscribeReminders
 )
 
 /**

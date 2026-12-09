@@ -42,6 +42,7 @@ export type UserType = {
     createdAt: Date
     active: boolean
     isGuest: boolean
+    needsTermsAcceptance?: boolean
     profile?: Partial<ProfileType>
 }
 
@@ -67,6 +68,9 @@ export type ServerUserType = Prettify<
         termsAcceptedAt?: Date | null
         termsVersion?: string | null
         privacyVersion?: string | null
+        reminderEmailsConsentAt?: Date | null
+        reminderEmailsUnsubAt?: Date | null
+        reminderUnsubToken?: string | null
     }
 >
 
@@ -80,4 +84,6 @@ export type NewUserType = {
     termsAcceptedAt?: Date
     termsVersion?: string
     privacyVersion?: string
+    reminderEmailsConsentAt?: Date
+    reminderUnsubToken?: string
 }

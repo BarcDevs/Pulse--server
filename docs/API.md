@@ -67,7 +67,9 @@ Sets `accessToken` and `_csrf` cookies.
 | `termsVersion` | string | no    | Version (date) of the terms that was shown, max 60 chars. Stored with `termsAcceptedAt`, ignored when `acceptTerms` is not `true` |
 | `privacyVersion` | string | no  | Version (date) of the privacy policy that was shown, max 60 chars. Stored in its own column next to `termsVersion`, same rules |
 
-Both consent fields are optional so older clients keep working; neither is returned in any user response.
+| `acceptReminderEmails` | boolean | no | `true` when the user ticked the separate, unticked-by-default box for reminder emails. Stores `reminderEmailsConsentAt` and a secret unsubscribe token; independent of `acceptTerms` |
+
+All consent fields are optional so older clients keep working. None of the stored columns is returned in a user response; instead every user response carries `needsTermsAcceptance` (`true` for a non-guest account with no recorded `termsAcceptedAt`, which includes every account made before consent was recorded).
 
 **Response `201`**
 ```json
@@ -158,6 +160,7 @@ Initiates the Google OAuth sign-in flow. Generates a state parameter, stores it 
 |------------|--------|-----------------------------------------------------------------------------------------|
 | `redirect` | string | Path to open after sign-in                                                              |
 | `terms`, `privacy` | string | Terms version and privacy policy version the user accepted on the signup page (max 60 chars each, both needed). Kept in httpOnly `oauth_terms` and `oauth_privacy` cookies and written to `termsAcceptedAt`/`termsVersion`/`privacyVersion` only if the callback creates a new account (or turns a guest into one). A login to an existing account never changes them |
+| `reminders` | string | `true` when the reminder-emails box was ticked next to the Google button. Needs `terms` and `privacy`; kept in an httpOnly `oauth_reminders` cookie and written only for a new account |
 
 **Response `302`** - Redirects to Google OAuth consent screen
 
@@ -185,6 +188,35 @@ A guest row that vanished or was already converted during the round trip is igno
 **Response `302`** - Redirects to `CLIENT_URL` with `accessToken` and `_csrf` cookies set
 
 **Errors:** `401` invalid state, missing code, unverified email, or authentication failure
+
+---
+
+### `POST /accept-terms`
+> Auth required (real account, not a guest) + CSRF
+
+For accounts with `needsTermsAcceptance: true`: existing accounts and Google sign-ins from the login page. The client shows a blocking popup until this succeeds.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `acceptTerms` | boolean | yes | Must be `true` |
+| `termsVersion` | string | yes | Max 60 chars |
+| `privacyVersion` | string | yes | Max 60 chars |
+| `acceptReminderEmails` | boolean | no | Separate opt-in; a new opt-in after an unsubscribe starts reminders again |
+
+**Response `200`** - `{ user }` with `needsTermsAcceptance: false`. `400` without the tick, `403` for a guest.
+
+---
+
+### `POST /reminders/unsubscribe`
+> Public, no CSRF
+
+The link in every reminder email carries the user's 64-character token. Takes effect at once, idempotent, keeps the first unsubscribe time in `reminderEmailsUnsubAt`.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `token` | string | yes | 64 hex characters |
+
+**Response `200`** - unsubscribed. `404` unknown token, `400` malformed token. A reminder may only be sent to a user with `reminderEmailsConsentAt` set and no `reminderEmailsUnsubAt` (`canSendReminderEmail` in `lib/authHelpers.ts`).
 
 ---
 

@@ -258,6 +258,22 @@ describe('Google OAuth', () => {
                 expect(cookies).toContain('oauth_privacy=2026-12-10')
             })
 
+            it('stores the reminder opt-in in a cookie only when asked', async () => {
+                mockBuildAuthUrl.mockReturnValue('https://accounts.google.com/o/oauth2/v2/auth?state=abc')
+
+                const asked = await supertest(App)
+                    .get(googleSignInEndpoint)
+                    .query({ terms: '2026-12-09', privacy: '2026-12-10', reminders: 'true' })
+                const notAsked = await supertest(App)
+                    .get(googleSignInEndpoint)
+                    .query({ terms: '2026-12-09', privacy: '2026-12-10' })
+
+                expect([asked.headers['set-cookie']].flat().join(';'))
+                    .toContain('oauth_reminders=true')
+                expect([notAsked.headers['set-cookie']].flat().join(';'))
+                    .not.toContain('oauth_reminders')
+            })
+
             it('ignores a terms version that is too long', async () => {
                 mockBuildAuthUrl.mockReturnValue('https://accounts.google.com/o/oauth2/v2/auth?state=abc')
 
@@ -639,7 +655,36 @@ describe('Google OAuth', () => {
                         ]
                     )
 
-                    expect(spy).toHaveBeenCalledWith('guest-id', '2026-12-09', '2026-12-10')
+                    expect(spy).toHaveBeenCalledWith('guest-id', '2026-12-09', '2026-12-10', {})
+                    spy.mockRestore()
+                })
+
+                it('records the reminder opt-in when the cookie says so', async () => {
+                    const spy = jest
+                        .spyOn(authService, 'recordTermsAcceptance')
+                        .mockResolvedValue(undefined)
+
+                    await callbackAs(
+                        createGoogleUser({
+                            id: 'guest-id',
+                            createdAt: new Date('2026-01-01')
+                        }),
+                        [
+                            `accessToken=${createAuthToken(guest)}`,
+                            'oauth_terms=2026-12-09',
+                            'oauth_privacy=2026-12-10',
+                            'oauth_reminders=true'
+                        ]
+                    )
+
+                    expect(spy).toHaveBeenCalledWith(
+                        'guest-id',
+                        '2026-12-09',
+                        '2026-12-10',
+                        expect.objectContaining({
+                            reminderEmailsConsentAt: expect.any(Date)
+                        })
+                    )
                     spy.mockRestore()
                 })
 

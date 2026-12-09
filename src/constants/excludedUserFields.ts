@@ -21,5 +21,8 @@ export const excludedUserFields: (keyof ServerUserType)[] = [
     'active',
     'termsAcceptedAt',
     'termsVersion',
-    'privacyVersion'
+    'privacyVersion',
+    'reminderEmailsConsentAt',
+    'reminderEmailsUnsubAt',
+    'reminderUnsubToken'
 ]

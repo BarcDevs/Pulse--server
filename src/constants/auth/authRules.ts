@@ -17,6 +17,10 @@ export const INVALID_EMAIL_TLD = '.invalid'
 
 export const TERMS_VERSION_MAX_LENGTH = 60
 
+export const REMINDER_UNSUB_TOKEN_BYTES = 32
+
+export const REMINDER_UNSUB_TOKEN_LENGTH = REMINDER_UNSUB_TOKEN_BYTES * 2
+
 export const GUEST_FORBIDDEN_MESSAGE =
     'Create an account to use this feature'
 

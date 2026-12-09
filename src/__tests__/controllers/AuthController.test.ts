@@ -20,6 +20,8 @@ jest.mock('../../services/authService', () => ({
     createGuest: jest.fn(),
     resolveGuest: jest.fn(),
     upgradeGuest: jest.fn(),
+    recordTermsAcceptance: jest.fn(),
+    unsubscribeReminders: jest.fn(),
     getUser: jest.fn(),
     resetPassword: jest.fn(),
     deactivateUser: jest.fn()
@@ -297,6 +299,188 @@ describe('AuthController', () => {
                 ).rejects.toThrow()
             }
         )
+    })
+
+    describe('reminder emails consent', () => {
+        it('records the reminder opt-in at signup when ticked', async () => {
+            ;(authServices.signup as jest.Mock)
+                .mockResolvedValue(createMockUser())
+            ;(authServices.signup as jest.Mock).mockClear()
+
+            const req = createMockRequest({
+                body: {
+                    firstName: 'John',
+                    lastName: 'Doe',
+                    email: 'john@test.com',
+                    password: 'Password123!',
+                    acceptTerms: true,
+                    termsVersion: '2026-12-09',
+                    privacyVersion: '2026-12-10',
+                    acceptReminderEmails: true
+                }
+            }) as Request
+
+            await authController.signup(
+                req,
+                createMockResponse() as unknown as Response
+            )
+
+            expect(authServices.signup).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    reminderEmailsConsentAt: expect.any(Date),
+                    reminderUnsubToken: expect.stringMatching(/^[0-9a-f]{64}$/)
+                })
+            )
+            expect(authServices.signup).toHaveBeenCalledWith(
+                expect.not.objectContaining({
+                    acceptReminderEmails: expect.anything()
+                })
+            )
+        })
+
+        it('records no reminder opt-in at signup when not ticked', async () => {
+            ;(authServices.signup as jest.Mock)
+                .mockResolvedValue(createMockUser())
+            ;(authServices.signup as jest.Mock).mockClear()
+
+            const req = createMockRequest({
+                body: {
+                    firstName: 'John',
+                    lastName: 'Doe',
+                    email: 'john@test.com',
+                    password: 'Password123!',
+                    acceptTerms: true,
+                    termsVersion: '2026-12-09',
+                    privacyVersion: '2026-12-10'
+                }
+            }) as Request
+
+            await authController.signup(
+                req,
+                createMockResponse() as unknown as Response
+            )
+
+            expect(authServices.signup).toHaveBeenCalledWith(
+                expect.not.objectContaining({
+                    reminderEmailsConsentAt: expect.anything()
+                })
+            )
+        })
+    })
+
+    describe('acceptTerms', () => {
+        const body = {
+            acceptTerms: true,
+            termsVersion: '2026-12-09',
+            privacyVersion: '2026-12-10'
+        }
+
+        it('records both versions and returns the updated user', async () => {
+            ;(authServices.getUser as jest.Mock).mockResolvedValue(
+                createMockUser({ isGuest: false, termsAcceptedAt: new Date() })
+            )
+            ;(authServices.recordTermsAcceptance as jest.Mock).mockClear()
+
+            const res = createMockResponse() as unknown as Response
+
+            await authController.acceptTerms(
+                createMockRequest({ userId: 'u1', body }) as Request,
+                res
+            )
+
+            expect(authServices.recordTermsAcceptance).toHaveBeenCalledWith(
+                'u1',
+                '2026-12-09',
+                '2026-12-10',
+                {}
+            )
+            expect(res.status).toHaveBeenCalledWith(HttpStatusCodes.OK)
+            expect(res.json).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    data: {
+                        user: expect.objectContaining({
+                            needsTermsAcceptance: false
+                        })
+                    }
+                })
+            )
+        })
+
+        it('adds the reminder opt-in only when ticked', async () => {
+            ;(authServices.getUser as jest.Mock)
+                .mockResolvedValue(createMockUser())
+            ;(authServices.recordTermsAcceptance as jest.Mock).mockClear()
+
+            await authController.acceptTerms(
+                createMockRequest({
+                    userId: 'u1',
+                    body: { ...body, acceptReminderEmails: true }
+                }) as Request,
+                createMockResponse() as unknown as Response
+            )
+
+            expect(authServices.recordTermsAcceptance).toHaveBeenCalledWith(
+                'u1',
+                '2026-12-09',
+                '2026-12-10',
+                expect.objectContaining({
+                    reminderEmailsConsentAt: expect.any(Date)
+                })
+            )
+        })
+
+        it('rejects a body without the tick', async () => {
+            await expect(
+                authController.acceptTerms(
+                    createMockRequest({
+                        userId: 'u1',
+                        body: { ...body, acceptTerms: false }
+                    }) as Request,
+                    createMockResponse() as unknown as Response
+                )
+            ).rejects.toThrow()
+        })
+    })
+
+    describe('unsubscribeReminders', () => {
+        const token = 'a'.repeat(64)
+
+        it('unsubscribes with a known token', async () => {
+            ;(authServices.unsubscribeReminders as jest.Mock)
+                .mockResolvedValue(true)
+
+            const res = createMockResponse() as unknown as Response
+
+            await authController.unsubscribeReminders(
+                createMockRequest({ body: { token } }) as Request,
+                res
+            )
+
+            expect(authServices.unsubscribeReminders)
+                .toHaveBeenCalledWith(token)
+            expect(res.status).toHaveBeenCalledWith(HttpStatusCodes.OK)
+        })
+
+        it('answers not found for an unknown token', async () => {
+            ;(authServices.unsubscribeReminders as jest.Mock)
+                .mockResolvedValue(false)
+
+            await expect(
+                authController.unsubscribeReminders(
+                    createMockRequest({ body: { token } }) as Request,
+                    createMockResponse() as unknown as Response
+                )
+            ).rejects.toThrow()
+        })
+
+        it('rejects a token of the wrong length', async () => {
+            await expect(
+                authController.unsubscribeReminders(
+                    createMockRequest({ body: { token: 'short' } }) as Request,
+                    createMockResponse() as unknown as Response
+                )
+            ).rejects.toThrow()
+        })
     })
 
     // ==================== LOGOUT ====================
