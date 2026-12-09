@@ -461,6 +461,20 @@ export const getUserLanguage = async (
     return profile?.language ?? 'he'
 }
 
+export const getUserFirstName = async (
+    userId: string
+): Promise<string | null> => {
+    const user = await Prisma.user.findUnique({
+        where: {
+            id: userId
+        },
+        select: {
+            firstName: true
+        }
+    })
+    return user?.firstName ?? null
+}
+
 export const getUserShareNotesWithAI = async (
     userId: string
 ): Promise<boolean> => {

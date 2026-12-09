@@ -48,6 +48,9 @@ See `docs/STRUCTURE.md` for the full directory layout and subdirectory rules.
 ## Docs Sync
 New feature added → update server PRD, server README, AND client README same time, every time.
 
+## Deployment & Architecture Docs Sync (Bar, 07/12/2026)
+Any change to Pulse deployment or architecture (instances, instance type, containers, services, ports, networking, databases, queues, deploy flow, secrets layout) updates every place that describes it, in the same change, across all three repos (`pulse--client`, `pulse--server`, `pulse--chat`): each `CLAUDE.md`, `README.md`, `docs/` (deployment docs), the server PRD, and the `pulse-deploy` skill. Before finishing, grep all three repos for the old value and leave no stale copy. A fact read from a doc about live infrastructure is checked against AWS before it is relied on.
+
 ## AI Eval Sync
 Any change to AI provider logic, prompts, insight types, or generation config
 (`src/services/aiProviders/`, `src/lib/aiInsight/`, `src/lib/prompts/`, `aiInsightGeneratorService.ts`,

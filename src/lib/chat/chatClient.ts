@@ -20,6 +20,7 @@ type ChatCallOptions = {
     context: ChatCallContext
     query?: Record<string, string | number | undefined>
     body?: unknown
+    timeoutMs?: number
 }
 
 export const isChatEnabled = (): boolean =>
@@ -110,13 +111,20 @@ export const callChat = async <T>(
         )
     }
 
-    const { method, path, context, query, body } = options
+    const {
+        method,
+        path,
+        context,
+        query,
+        body,
+        timeoutMs = chatConfig.timeoutMs
+    } = options
 
     const response = await fetch(buildUrl(path, query), {
         method,
         headers: buildHeaders(context, body !== undefined),
         body: body === undefined ? undefined : JSON.stringify(body),
-        signal: AbortSignal.timeout(chatConfig.timeoutMs)
+        signal: AbortSignal.timeout(timeoutMs)
     }).catch((error: Error) => {
         logger.error(
             `Chat service unreachable: ${error.message} `

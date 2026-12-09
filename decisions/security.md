@@ -145,3 +145,23 @@ Supersedes the M2 bullet of the entry above ("owner to choose").
 **Rejected:** Sending every profile field; sending only the first name.
 
 **Source:** user, auto-recorded: "recorded by the session"
+
+## 03/12/2026 — Chat profile and memory need consent and privacy wording
+
+**Decision:** Sending the user profile (without identifiers) and storing chat memories require a consent toggle, off by default, and an updated privacy policy before they go live.
+
+**Why over alternatives:** The privacy policy mentions AI only for check-in insights, not the chat, and promises consent before new permissions.
+
+**Rejected:** Wording update only with sending for everyone; postponing the feature.
+
+**Source:** user, auto-recorded: "recorded by the session"
+
+## 03/12/2026 — First name goes to chat model before the consent toggle
+
+**Decision:** The chat sends the user's first name alone to the model now, for correct grammatical address; a line is added to the privacy policy before production. The rest of the profile still waits for consent.
+
+**Why over alternatives:** Without it the chat addresses women in masculine Hebrew.
+
+**Rejected:** Waiting with the first name for the toggle and wording.
+
+**Source:** user, auto-recorded: "recorded by the session"

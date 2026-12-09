@@ -11,6 +11,8 @@ import {
     chatPageQuerySchema,
     conversationParamsSchema
 } from '../schemas/chat/chatQuerySchema'
+import type { ContinueConversationType } from '../schemas/chat/continueConversationSchema'
+import { continueConversationSchema } from '../schemas/chat/continueConversationSchema'
 import { idempotencyKeySchema } from '../schemas/chat/idempotencyKeySchema'
 import type { RenameConversationType } from '../schemas/chat/renameConversationSchema'
 import { renameConversationSchema } from '../schemas/chat/renameConversationSchema'
@@ -130,6 +132,33 @@ export const renameChatConversation = async (
         res,
         conversation,
         'Conversation renamed'
+    )
+}
+
+export const continueChatConversation = async (
+    req: Request,
+    res: Response
+) => {
+    const { conversationId } = validateAndExtract<ConversationParamsType>(
+        conversationParamsSchema,
+        req.params
+    )
+    const { locale } = validateAndExtract<ContinueConversationType>(
+        continueConversationSchema,
+        req.body
+    )
+
+    const conversation = await chatService.continueConversation(
+        buildContext(req),
+        conversationId,
+        locale
+    )
+
+    return successResponse(
+        res,
+        conversation,
+        'Conversation continued',
+        HttpStatusCodes.CREATED
     )
 }
 

@@ -1,6 +1,7 @@
 import { Router } from 'express'
 
 import {
+    continueChatConversation,
     deleteChatConversation,
     getChatConversations,
     getChatMessages,
@@ -130,6 +131,52 @@ router.route('/conversations').get(
 router.route('/conversations/:conversationId/messages').get(
     isAuthenticated,
     getChatMessages
+)
+
+/**
+ * @swagger
+ * /chat/conversations/{conversationId}/continue:
+ *   post:
+ *     summary: Continue a conversation in another language
+ *     description: Creates a new conversation whose first message is a summary of this one. Shares the message rate limit.
+ *     tags: [Chat]
+ *     security:
+ *       - cookieAuth: []
+ *         csrfToken: []
+ *     parameters:
+ *       - in: path
+ *         name: conversationId
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [locale]
+ *             properties:
+ *               locale:
+ *                 type: string
+ *                 enum: [he, en]
+ *     responses:
+ *       201:
+ *         description: The new conversation
+ *       404:
+ *         description: Conversation not found
+ *       429:
+ *         description: Too many messages
+ *       502:
+ *         description: No summary could be made, nothing was created
+ */
+router.route('/conversations/:conversationId/continue').post(
+    isAuthenticated,
+    extractCsrfToken,
+    csrfMiddleware,
+    chatMessageRateLimiter,
+    continueChatConversation
 )
 
 /**

@@ -511,6 +511,7 @@ Front door to the Python chat service (contract: `pulse--chat/docs/chat-contract
 | `GET` | `/api/{version}/chat/conversations` | Cookie | - | The user's conversations, newest first (`?cursor=`, `?limit=` max 50) |
 | `GET` | `/api/{version}/chat/conversations/:conversationId/messages` | Cookie | - | Messages of one conversation; also the way to recover after a missed WebSocket event |
 | `PATCH` | `/api/{version}/chat/conversations/:conversationId` | Cookie + CSRF | - | Rename a conversation (`title`, 1 to 60 characters) |
+| `POST` | `/api/{version}/chat/conversations/:conversationId/continue` | Cookie + CSRF | shares the message limit | Body `{ locale: he\|en }`. 201 with a new conversation that opens with a summary (`isSummary`); 502 when no summary could be made |
 | `DELETE` | `/api/{version}/chat/conversations/:conversationId` | Cookie + CSRF | - | Hard-delete a conversation and its messages |
 | `WS` | `/api/{version}/chat/ws` | Cookie (`accessToken`), allowed `Origin` | max 5 sockets/user | Server to browser only. Events `message.delta`, `message.complete`, `message.failed`, `message.blocked`, JSON as in the contract. Needs `REDIS_HOST` (Python publishes to Redis channel `chat:user:{userId}`) |
 

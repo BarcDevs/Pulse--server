@@ -87,6 +87,21 @@ describe('chat routes', () => {
         ).send(body)
     }
 
+    const postAs = (path: string, body: object) => {
+        const {
+            token,
+            csrfSecret,
+            csrfToken
+        } = createAuthenticatedRequest(mockUser)
+
+        return withCsrfAuth(
+            supertest(App).post(path),
+            token,
+            csrfSecret,
+            csrfToken
+        ).send(body)
+    }
+
     const getAs = (path: string) => {
         const { token } = createAuthenticatedRequest(mockUser)
 
@@ -125,9 +140,28 @@ describe('chat routes', () => {
                 context: {
                     checkin_summary: null,
                     locale: 'en',
-                    location: 'Haifa, Israel'
+                    location: 'Haifa, Israel',
+                    profile: { first_name: mockUser.firstName }
                 }
             })
+        })
+
+        it('cuts a first name longer than the chat service accepts', async () => {
+            prismaMock.user.findUnique.mockResolvedValue({
+                ...mockUser,
+                firstName: 'א'.repeat(150)
+            } as never)
+            fetchMock.mockResolvedValue(jsonResponse(202, {
+                conversation_id: conversationId,
+                message_id: 'm-1',
+                status: 'accepted'
+            }))
+
+            await send(body)
+
+            const sent = JSON.parse(lastCall().init.body as string)
+
+            expect(sent.context.profile.first_name).toHaveLength(100)
         })
 
         it('sends a check-in summary, without notes when notes are not shared', async () => {
@@ -268,7 +302,8 @@ describe('chat routes', () => {
                 items: [{
                     id: conversationId,
                     title: 'Hi',
-                    updatedAt: '2026-11-24T10:00:00Z'
+                    updatedAt: '2026-11-24T10:00:00Z',
+                    locale: 'he'
                 }],
                 nextCursor: 'c2'
             })
@@ -308,6 +343,7 @@ describe('chat routes', () => {
                     status: 'complete',
                     createdAt: '2026-12-01T10:00:00Z',
                     fallbackUsed: false,
+                    isSummary: false,
                     suggestions: ['Try grounding', 'Sleep tips']
                 })
         })
@@ -373,7 +409,8 @@ describe('chat routes', () => {
             expect(response.body.data).toEqual({
                 id: conversationId,
                 title: 'Sleep',
-                updatedAt: '2026-01-01T00:00:00Z'
+                updatedAt: '2026-01-01T00:00:00Z',
+                locale: 'he'
             })
         })
 
@@ -384,6 +421,38 @@ describe('chat routes', () => {
 
             expect(empty.status).toBe(HttpStatusCodes.BAD_REQUEST)
             expect(long.status).toBe(HttpStatusCodes.BAD_REQUEST)
+            expect(fetchMock).not.toHaveBeenCalled()
+        })
+    })
+
+    describe('POST /conversations/:id/continue', () => {
+        it('returns the new conversation in the asked language', async () => {
+            fetchMock.mockResolvedValue(jsonResponse(201, {
+                id: conversationId,
+                title: 'Sleep',
+                updated_at: '2026-01-01T00:00:00Z',
+                locale: 'en'
+            }))
+
+            const response = await postAs(
+                `${base}/conversations/${conversationId}/continue`,
+                { locale: 'en' }
+            )
+            const { url, init } = lastCall()
+
+            expect(response.status).toBe(HttpStatusCodes.CREATED)
+            expect(url).toContain(`/conversations/${conversationId}/continue`)
+            expect(init.body).toBe(JSON.stringify({ locale: 'en' }))
+            expect(response.body.data.locale).toBe('en')
+        })
+
+        it('rejects an unknown language before calling the chat service', async () => {
+            const response = await postAs(
+                `${base}/conversations/${conversationId}/continue`,
+                { locale: 'fr' }
+            )
+
+            expect(response.status).toBe(HttpStatusCodes.BAD_REQUEST)
             expect(fetchMock).not.toHaveBeenCalled()
         })
     })
