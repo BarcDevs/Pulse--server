@@ -9,7 +9,7 @@ jest.mock('../../lib/recommendations/riskClassifier')
 jest.mock('../../models/postRiskAssessmentModel')
 jest.mock('../../utils/logger')
 
-const { modelId, maxAttempts } = riskFlagConfig
+const { modelId, maxAttempts, retryAfterMs } = riskFlagConfig
 
 const post = (id: string) => ({
     id,
@@ -26,6 +26,7 @@ const stored = (
     flagged: false,
     model: modelId,
     attempts: 0,
+    checkedAt: new Date(),
     ...fields
 })
 
@@ -162,5 +163,53 @@ describe('sweepPostRisk', () => {
 
         expect(classifyPosts).not.toHaveBeenCalled()
         expect(model.markChecked).toHaveBeenCalledWith('a')
+    })
+
+    it('tries a post again once the wait after giving up is over', async () => {
+        onePendingRound(post('a'))
+        jest.mocked(model.findAssessments).mockResolvedValue([
+            stored('a', {
+                flagged: null,
+                attempts: maxAttempts,
+                checkedAt: new Date(Date.now() - retryAfterMs - 1000)
+            })
+        ])
+        jest.mocked(classifyPosts).mockResolvedValue(new Map([['a', true]]))
+
+        await sweepPostRisk()
+
+        expect(classifyPosts).toHaveBeenCalled()
+        expect(model.saveAssessment).toHaveBeenCalledWith(
+            expect.objectContaining({ flagged: true, attempts: 0 })
+        )
+    })
+
+    it('counts from one again when a retry after the wait fails', async () => {
+        onePendingRound(post('a'))
+        jest.mocked(model.findAssessments).mockResolvedValue([
+            stored('a', {
+                flagged: null,
+                attempts: maxAttempts,
+                checkedAt: new Date(Date.now() - retryAfterMs - 1000)
+            })
+        ])
+        jest.mocked(classifyPosts).mockResolvedValue(new Map())
+
+        await sweepPostRisk()
+
+        expect(model.saveAssessment).toHaveBeenCalledWith(
+            expect.objectContaining({ attempts: 1 })
+        )
+    })
+
+    it('alerts with the number of posts stuck without a verdict', async () => {
+        jest.mocked(model.countStuckPosts).mockResolvedValue(3)
+        jest.mocked(model.countPendingPosts).mockResolvedValue(0)
+
+        await sweepPostRisk()
+
+        expect(logger.error).toHaveBeenCalledWith(
+            expect.stringContaining('3 posts unclassified')
+        )
     })
 })

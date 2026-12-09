@@ -172,7 +172,8 @@ describe('the model risk flag for a low mood', () => {
         contentHash: hash ?? postContentHash(post.title, post.body),
         flagged,
         model: 'm',
-        attempts: 0
+        attempts: 0,
+        checkedAt: new Date()
     })
 
     const savedPostIds = async (mood: CheckInType) => {

@@ -614,10 +614,13 @@ Posts shown after a check-in. The server scores keyword candidates (activities, 
 | Posts | Embedded by a sweep every 5 minutes, 20 posts per round. A text up to 1500 characters is one vector; a longer one is packed paragraph by paragraph into chunks of at most 1500 characters with a 200-character overlap. A post scores by its best chunk |
 | Query | Check-in activities, plus the notes only when the user shares notes with AI. Never stored or logged |
 | Gate and score | A post passes on a condition match or a cosine of at least 0.30; its semantic score is the cosine rescaled from 0.30 to 1 |
-| Fallback | If the query embedding fails (3 s timeout), the keyword path runs as before |
+| Fallback | If the query embedding fails (3 s timeout), the keyword path runs as before. Each fallback is logged as a warning with the count of fallbacks and searches since the process started |
+| Ranking | A post with no vector yet gets a semantic score of 0, so it can pass only on a condition match and ranks below an embedded post of equal condition match |
+| Index | Search is an exact scan. Add an HNSW index when `findNearestPosts` is above 50 ms at p95 over a day of production check-ins, or the chunk table passes 100000 rows |
+| Sweeps | Run inside the server process. Two instances (a blue/green swap) may sweep the same post once each; writes are upserts, so the cost is a duplicate model call, never a wrong result |
 | Flag | `RAG_ENABLED`, default off |
 
-**Risk flag.** For a mood below 4 a post is recommended only when a model (`gemini-3.1-flash-lite`) cleared its current text as not showing a crisis. A sweep every 5 minutes classifies posts (batch 20, 10 s timeout, 5 tries per text, then an error log) and stores the verdict in `PostRiskAssessment`. Flagged, unclassified and edited-since posts are dropped, popular fallback posts included. A Hebrew and English phrase list stays as a backup. Flag `RISK_FLAG_ENABLED`, default off, independent of `RAG_ENABLED`. Before enabling: check Google's data terms and the privacy page text.
+**Risk flag.** For a mood below 4 a post is recommended only when a model (`gemini-3.1-flash-lite`) cleared its current text as not showing a crisis. A sweep every 5 minutes classifies posts (batch 20, 10 s timeout, 5 tries per text, then an error log; a post that used its tries is tried again after 24 hours, and every pass logs an error with the number of posts still unclassified) and stores the verdict in `PostRiskAssessment`. Flagged, unclassified and edited-since posts are dropped, popular fallback posts included. A Hebrew and English phrase list stays as a backup. Flag `RISK_FLAG_ENABLED`, default off, independent of `RAG_ENABLED`. Before enabling: check Google's data terms and the privacy page text.
 
 ---
 

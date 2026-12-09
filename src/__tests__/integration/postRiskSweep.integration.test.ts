@@ -6,7 +6,9 @@ import Prisma from '../../utils/prismaClient'
 
 jest.mock('../../lib/recommendations/riskClassifier')
 
-const { modelId, maxAttempts } = riskFlagConfig
+const { modelId, maxAttempts, retryAfterMs } = riskFlagConfig
+
+const retryCutoff = () => new Date(Date.now() - retryAfterMs)
 
 const createPost = async (body: string) => {
     const user = await Prisma.user.create({
@@ -49,7 +51,7 @@ describe('sweepPostRisk', () => {
 
         expect((await assessmentOf(post.id))?.flagged).toBe(false)
         expect(classifyPosts).toHaveBeenCalledTimes(1)
-        expect(await countPendingPosts(modelId, maxAttempts)).toBe(0)
+        expect(await countPendingPosts(modelId, maxAttempts, retryCutoff())).toBe(0)
     })
 
     it('classifies again after the text changed', async () => {
@@ -82,7 +84,7 @@ describe('sweepPostRisk', () => {
         await sweepPostRisk()
 
         expect(classifyPosts).toHaveBeenCalledTimes(1)
-        expect(await countPendingPosts(modelId, maxAttempts)).toBe(0)
+        expect(await countPendingPosts(modelId, maxAttempts, retryCutoff())).toBe(0)
     })
 
     it('retries a failing post until it has used its attempts, then stops', async () => {
@@ -99,6 +101,6 @@ describe('sweepPostRisk', () => {
             flagged: null,
             attempts: maxAttempts
         })
-        expect(await countPendingPosts(modelId, maxAttempts)).toBe(0)
+        expect(await countPendingPosts(modelId, maxAttempts, retryCutoff())).toBe(0)
     })
 })

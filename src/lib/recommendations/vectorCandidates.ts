@@ -30,6 +30,12 @@ export const buildQueryText = (
     ...shareNotes && checkIn.notes ? [checkIn.notes] : []
 ].join('\n').trim()
 
+// Since this process started: searches by meaning tried, and how many fell back
+// to keyword matching. Logged with every fallback so the rate can be read from
+// the logs
+let searchCount = 0
+let fallbackCount = 0
+
 // Searches by meaning. Returns undefined when RAG is off, there is nothing to
 // search with, or Bedrock fails: the caller then runs today's keyword path
 export const findMeaningMatches = async (
@@ -38,6 +44,8 @@ export const findMeaningMatches = async (
     keywordPosts: PostType[]
 ): Promise<MeaningMatches | undefined> => {
     if (!appConfig.ragEnabled) return undefined
+
+    searchCount += 1
 
     try {
         const query = buildQueryText(
@@ -68,7 +76,12 @@ export const findMeaningMatches = async (
             )
         }
     } catch (error) {
-        logger.warn('Search by meaning failed, using keyword matching', toLoggableError(error))
+        fallbackCount += 1
+        logger.warn('Search by meaning failed, using keyword matching', {
+            ...toLoggableError(error),
+            fallbacks: fallbackCount,
+            searches: searchCount
+        })
 
         return undefined
     }
