@@ -617,7 +617,7 @@ Posts shown after a check-in. The server scores keyword candidates (activities, 
 | Fallback | If the query embedding fails (3 s timeout), the keyword path runs as before |
 | Flag | `RAG_ENABLED`, default off |
 
-**Risk flag.** For a mood below 4 a post is recommended only when a model (`gemini-3.1-flash-lite`) cleared its current text as not showing a crisis. A sweep every 5 minutes classifies posts (batch 20, 10 s timeout, 5 tries per text, then an error log) and stores the verdict in `PostRiskAssessment`. Flagged, unclassified and edited-since posts are dropped, popular fallback posts included. A Hebrew and English phrase list stays as a backup. Flag `RISK_FLAG_ENABLED`, default off, independent of `RAG_ENABLED`. Before enabling: check Google's data terms and the privacy page text. Design: `docs/plans/2026-12-03-rag-forum-recommendations-design.md`; model choice: `docs/EMBEDDING-MODEL-AUDIT.md`.
+**Risk flag.** For a mood below 4 a post is recommended only when a model (`gemini-3.1-flash-lite`) cleared its current text as not showing a crisis. A sweep every 5 minutes classifies posts (batch 20, 10 s timeout, 5 tries per text, then an error log) and stores the verdict in `PostRiskAssessment`. Flagged, unclassified and edited-since posts are dropped, popular fallback posts included. A Hebrew and English phrase list stays as a backup. Flag `RISK_FLAG_ENABLED`, default off, independent of `RAG_ENABLED`. Before enabling: check Google's data terms and the privacy page text.
 
 ---
 
