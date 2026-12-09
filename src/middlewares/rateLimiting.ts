@@ -236,3 +236,13 @@ export const supportReaderRateLimiter = rateLimit({
     keyGenerator: () => supportReaderRateLimitKey,
     handler: createTooManyRequestsHandler(supportReaderRateLimitMessage)
 })
+
+// Public, unauthenticated read that calls the chat service: caps load per IP
+export const aiModelRateLimiter = rateLimit({
+    store: createRateLimitStore('aiModelRateLimiter'),
+    windowMs: minuteInMs,
+    limit: isDev ? 100 : 30,
+    handler: createTooManyRequestsHandler(
+        'Too many requests from this IP, please try again in a minute'
+    )
+})

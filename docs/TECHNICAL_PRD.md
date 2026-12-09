@@ -508,6 +508,10 @@ Cached 10 minutes per time window. Falls back to static template if AI fails.
 
 Retention: a daily in-process job deletes `CLOSED` tickets 6 months after `closedAt` and never-closed tickets 24 months after creation. Purging an account keeps its tickets (`userId` null, email kept) until then; deleting the ticket removes the email and replies.
 
+### AI Model Endpoint — /api/{version}/ai
+
+**GET /model** — Public for now (to be locked to the admin dashboard), 30 req/min/IP → 200 `{ checkIn: { chain: [{ provider, model }] }, chat: { status: "ok" | "disabled" | "unavailable", primary?, fallback? } }`. `checkIn.chain` comes from `buildProviderChain` plus the model id of each provider; `chat` is read from the chat service `GET /chat/model` (internal key, 3 s timeout). Names only.
+
 ### Launch Funnel Endpoints — /api/{version}/launch-funnel
 
 Attribution for the Launch Mailer (preflight). Stores only the opaque `lm` token from the email link in `LaunchFunnelToken` (`openedAt`, `guestAt`, `registeredAt`), with no link to `User`.

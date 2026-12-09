@@ -548,6 +548,24 @@ Emails become `[email]`, phone-like and 9+ digit runs become `[number]`. A link 
 
 ---
 
+## AI Model — `/api/{version}/ai`
+
+### `GET /model`
+> Public for now (to be locked to the admin dashboard). Rate limited: 30 requests per minute per IP (prod)
+
+Returns the models running now. Names only, never keys. Always `200`.
+
+```json
+{
+  "checkIn": { "chain": [{ "provider": "openai", "model": "gpt-6.2-sol" }, { "provider": "google", "model": "gemini-3.1-flash-lite" }] },
+  "chat": { "status": "ok", "primary": { "provider": "openai", "model": "gpt-6.2-sol" }, "fallback": { "provider": "google", "model": "gemini-3.1-flash-lite" } }
+}
+```
+
+`checkIn.chain` is the order the server tries providers (primary first, providers without an API key are left out). `chat.status` is `ok`, `disabled` (chat service not configured) or `unavailable` (no answer within 3 seconds); `primary` and `fallback` (`null` when none) exist only with `ok`.
+
+---
+
 ## Launch Funnel — `/api/{version}/launch-funnel`
 
 Attribution for the Launch Mailer (preflight) emails. Launch email links to the app carry `?lm=<token>`, an opaque random per-subscriber id. The table stores only that token, never a user id or email.

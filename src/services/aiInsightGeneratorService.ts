@@ -149,7 +149,7 @@ const generateFromChain = async (
 const hasApiKeyForProvider = (providerType: ProviderType): boolean =>
     Boolean(getApiKeyForProvider(providerType))
 
-const buildProviderChain = (): ProviderType[] => {
+export const buildProviderChain = (): ProviderType[] => {
     // Render forces NODE_ENV=production on preview builds, which also
     // merges in config/production.ts (provider: openai + fallbackOrder).
     // isProd is resolved from APP_ENV, so preview correctly falls back to
