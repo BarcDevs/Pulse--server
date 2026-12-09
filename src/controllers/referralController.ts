@@ -9,10 +9,14 @@ import {
 import { successResponse } from '../responses/success'
 import type { CaptureReferralType } from '../schemas/referral/captureReferralSchema'
 import { captureReferralSchema } from '../schemas/referral/captureReferralSchema'
+import type { ReferralEventType } from '../schemas/referral/referralEventSchema'
+import { referralEventSchema } from '../schemas/referral/referralEventSchema'
 import type { ReferralStatsQueryType } from '../schemas/referral/referralStatsQuerySchema'
 import { referralStatsQuerySchema } from '../schemas/referral/referralStatsQuerySchema'
 import * as referralService from '../services/referralService'
 import { validateAndExtract } from '../utils/controllerHelpers'
+import { toLoggableError } from '../utils/loggableError'
+import logger from '../utils/logger'
 
 export const captureReferral = (
     req: Request,
@@ -30,6 +34,32 @@ export const captureReferral = (
         secure: !isDev,
         maxAge: referralCookieMaxAgeMs
     })
+
+    // A visit is counted even when no user ever follows. A failure here must
+    // not stop the cookie, which is what attributes the later user
+    referralService.recordVisit(referral).catch((error: unknown) => {
+        logger.warn(
+            'Referral visit not recorded',
+            toLoggableError(error)
+        )
+    })
+
+    res.status(HttpStatusCodes.NO_CONTENT).end()
+}
+
+export const recordReferralEvent = async (
+    req: Request,
+    res: Response
+) => {
+    const { type } = validateAndExtract<ReferralEventType>(
+        referralEventSchema,
+        req.body
+    )
+
+    await referralService.markStep(
+        req.userId as string,
+        type
+    )
 
     res.status(HttpStatusCodes.NO_CONTENT).end()
 }

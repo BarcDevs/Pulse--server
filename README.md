@@ -497,7 +497,8 @@ Login keeps the older rule (8+ characters, a letter and a digit) so existing acc
 | `GET` | `/api/{version}/support/claude/tickets/:ticketId` | Bearer `SUPPORT_READER_SECRET` | same as the list | One ticket for the Claude reader with the full message redacted (emails, phones, long numbers; links cut to domain and the first path segment when it reads as a page name), masked sender email, no replies, no user id |
 | `POST` | `/api/{version}/launch-funnel/open` | None (no CSRF) | 30/hour | Record a Launch Mailer `lm` token as opened and set the `launch_token` cookie; signup (email or Google) then records it as registered; `POST /auth/guest` records it as a guest |
 | `GET` | `/api/{version}/launch-funnel` | Bearer `LAUNCH_FUNNEL_SECRET` | - | `{ opened, guests, registered }` distinct tokens for preflight; 401 without the secret |
-| `POST` | `/api/{version}/referral` | None (no CSRF) | 30/hour | Set the `referral_source` cookie from a shared link's `ref`, `utm_source` and `utm_campaign` (each optional, at least one); the first user created afterwards (guest, signup, Google) is stored with them in `UserReferral` |
+| `POST` | `/api/{version}/referral` | None (no CSRF) | 30/hour | Set the `referral_source` cookie from a shared link's `ref`, `utm_source` and `utm_campaign` (each optional, at least one); the first user created afterwards (guest, signup, Google) is stored with them in `UserReferral`; each call also stores one `ReferralVisit` row (source only, no visitor id) |
+| `POST` | `/api/{version}/referral/events` | Cookie (guest or user) | 60/hour | Report a funnel step, `saveDialog` or `dashboard`; stores the first time on the user's `UserReferral` row, ignored when the user has no referral |
 | `GET` | `/api/{version}/referral/stats` | Cookie, `ADMIN` | - | Users per `source`/`utmSource`/`utmCampaign` with `guests`, `registered`, `verified`, `deleted` counts; optional `from`/`to` |
 
 ### Chat *(protected, registered users only)*
@@ -510,6 +511,7 @@ Front door to the Python chat service (contract: `pulse--chat/docs/chat-contract
 | `GET` | `/api/{version}/chat/conversations` | Cookie | - | The user's conversations, newest first (`?cursor=`, `?limit=` max 50) |
 | `GET` | `/api/{version}/chat/conversations/:conversationId/messages` | Cookie | - | Messages of one conversation; also the way to recover after a missed WebSocket event |
 | `PATCH` | `/api/{version}/chat/conversations/:conversationId` | Cookie + CSRF | - | Rename a conversation (`title`, 1 to 60 characters) |
+| `POST` | `/api/{version}/chat/conversations/:conversationId/continue` | Cookie + CSRF | shares the message limit | Body `{ locale: he\|en }`. 201 with a new conversation that opens with a summary (`isSummary`); 502 when no summary could be made |
 | `DELETE` | `/api/{version}/chat/conversations/:conversationId` | Cookie + CSRF | - | Hard-delete a conversation and its messages |
 | `WS` | `/api/{version}/chat/ws` | Cookie (`accessToken`), allowed `Origin` | max 5 sockets/user | Server to browser only. Events `message.delta`, `message.complete`, `message.failed`, `message.blocked`, JSON as in the contract. Needs `REDIS_HOST` (Python publishes to Redis channel `chat:user:{userId}`) |
 

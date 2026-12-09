@@ -13,9 +13,18 @@ export const CHAT_MESSAGE_MAX_LENGTH = 2000
 // Must match TITLE_MAX_LENGTH in the chat service
 export const CHAT_TITLE_MAX_LENGTH = 60
 
+// The chat service rejects a profile value longer than this with 422, so the
+// server cuts it instead of failing the whole message
+export const CHAT_PROFILE_VALUE_MAX_LENGTH = 100
+
 export const CHAT_IDEMPOTENCY_KEY_MAX_LENGTH = 64
 
 export const CHAT_LOCALES = ['he', 'en'] as const
+// Conversations from before the language was stored are Hebrew
+export const CHAT_DEFAULT_LOCALE = 'he'
+// Continuing in another language waits for a summary from the model, up to
+// 20 seconds per provider with two providers
+export const CHAT_CONTINUE_TIMEOUT_MS = 45000
 
 export const CHAT_PAGE_LIMIT_MAX = 50
 

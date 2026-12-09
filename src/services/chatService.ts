@@ -1,8 +1,16 @@
+import {
+    CHAT_CONTINUE_TIMEOUT_MS,
+    CHAT_DEFAULT_LOCALE,
+    CHAT_PROFILE_VALUE_MAX_LENGTH
+} from '../constants/chat/chat'
 import type { ChatCallContext } from '../lib/chat/chatClient'
 import { callChat } from '../lib/chat/chatClient'
 import { buildCheckinSummary } from '../lib/chat/checkinSummaryBuilder'
 import { calculateDateWindows } from '../lib/progressInsights/dateWindowCalculator'
-import { getUserShareNotesWithAI } from '../models/authModel'
+import {
+    getUserFirstName,
+    getUserShareNotesWithAI
+} from '../models/authModel'
 import {
     getCheckInsForDateRange,
     getProfileIdForUser
@@ -13,6 +21,7 @@ import type { SendMessageType } from '../schemas/chat/sendMessageSchema'
 import type {
     ChatAcceptedType,
     ChatConversationType,
+    ChatLocale,
     ChatMessageType,
     ChatPageType
 } from '../types/data/ChatType'
@@ -33,6 +42,7 @@ type UpstreamConversation = {
     id: string
     title: string
     updated_at: string
+    locale?: ChatLocale
 }
 
 type UpstreamMessage = {
@@ -43,6 +53,7 @@ type UpstreamMessage = {
     created_at: string
     suggestions?: string[] | null
     fallback_used?: boolean
+    is_summary?: boolean
 }
 
 const toPage = <From, To>(
@@ -76,6 +87,24 @@ const getCheckinSummary = async (userId: string): Promise<string | null> => {
     }
 }
 
+// Only the first name, so the reply uses the right grammatical form (Bar,
+// 2026-12-03). The rest of the profile waits for a consent setting.
+const getChatProfile = async (
+    userId: string
+): Promise<{ first_name: string } | null> => {
+    try {
+        const firstName = await getUserFirstName(userId)
+
+        return firstName
+            ? { first_name: firstName.slice(0, CHAT_PROFILE_VALUE_MAX_LENGTH) }
+            : null
+    } catch (error) {
+        logger.warn(`Chat profile skipped: ${(error as Error).message}`)
+
+        return null
+    }
+}
+
 export const sendMessage = async (
     context: ChatCallContext,
     data: SendMessageType
@@ -92,7 +121,8 @@ export const sendMessage = async (
                 locale: data.locale,
                 // Free text as the user wrote it; the chat service decides
                 // the country and which hotlines apply (Bar, 2026-11-24)
-                location: await findProfileLocation(context.userId)
+                location: await findProfileLocation(context.userId),
+                profile: await getChatProfile(context.userId)
             }
         }
     }) as UpstreamAccepted
@@ -109,7 +139,8 @@ const toConversation = (
 ): ChatConversationType => ({
     id: item.id,
     title: item.title,
-    updatedAt: item.updated_at
+    updatedAt: item.updated_at,
+    locale: item.locale ?? CHAT_DEFAULT_LOCALE
 })
 
 export const renameConversation = async (
@@ -123,6 +154,21 @@ export const renameConversation = async (
             path: `/conversations/${conversationId}`,
             context,
             body: { title }
+        }) as UpstreamConversation
+    )
+
+export const continueConversation = async (
+    context: ChatCallContext,
+    conversationId: string,
+    locale: ChatLocale
+): Promise<ChatConversationType> =>
+    toConversation(
+        await callChat<UpstreamConversation>({
+            method: 'POST',
+            path: `/conversations/${conversationId}/continue`,
+            context,
+            body: { locale },
+            timeoutMs: CHAT_CONTINUE_TIMEOUT_MS
         }) as UpstreamConversation
     )
 
@@ -159,6 +205,7 @@ export const getMessages = async (
             status: item.status,
             createdAt: item.created_at,
             fallbackUsed: item.fallback_used ?? false,
+            isSummary: item.is_summary ?? false,
             // Optional quick-reply chips; the key stays absent when there are none
             ...(item.suggestions?.length ? { suggestions: item.suggestions } : {})
         })
