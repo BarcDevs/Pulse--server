@@ -14,10 +14,15 @@ export type ChatCallContext = {
     idempotencyKey?: string
 }
 
+// A service-level call (for example the model lookup) is not about a user
+export type ChatServiceCallContext = Omit<ChatCallContext, 'userId'> & {
+    userId?: string
+}
+
 type ChatCallOptions = {
     method: 'GET' | 'POST' | 'PATCH' | 'DELETE'
     path: string
-    context: ChatCallContext
+    context: ChatServiceCallContext
     query?: Record<string, string | number | undefined>
     body?: unknown
     timeoutMs?: number
@@ -43,11 +48,13 @@ const buildUrl = (
 }
 
 const buildHeaders = (
-    context: ChatCallContext,
+    context: ChatServiceCallContext,
     hasBody: boolean
 ): Record<string, string> => ({
     [CHAT_HEADERS.API_KEY]: chatConfig.internalApiKey,
-    [CHAT_HEADERS.USER_ID]: context.userId,
+    ...(context.userId
+        ? { [CHAT_HEADERS.USER_ID]: context.userId }
+        : {}),
     [CHAT_HEADERS.REQUEST_ID]: context.requestId,
     ...(context.traceparent
         ? { [CHAT_HEADERS.TRACEPARENT]: context.traceparent }
