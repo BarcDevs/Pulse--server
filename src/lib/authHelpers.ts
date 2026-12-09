@@ -17,6 +17,7 @@ import { hourInMs } from '../constants/time'
 import { AuthError } from '../errors/AuthError'
 import * as authModel from '../models/authModel'
 import type {
+    NewUserType,
     ServerUserType,
     UserType
 } from '../types/data/UserType'
@@ -97,6 +98,19 @@ export const generateRandomUsername = () => {
 
     return `user${timestamp}${random}`
 }
+
+// The time comes from the server, never from the client. Without a tick
+// nothing is recorded
+export const buildTermsAcceptance = (
+    acceptTerms?: boolean,
+    termsVersion?: string
+): Pick<NewUserType, 'termsAcceptedAt' | 'termsVersion'> =>
+    acceptTerms
+        ? {
+            termsAcceptedAt: new Date(),
+            termsVersion
+        }
+        : {}
 
 export const sanitizeUserData = (
     user: ServerUserType

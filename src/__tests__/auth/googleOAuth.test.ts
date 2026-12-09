@@ -9,6 +9,7 @@ import { AuthError } from '../../errors/AuthError'
 import { trackLaunchRegistration } from '../../lib/launchFunnelTracking'
 import { trackReferral } from '../../lib/referralTracking'
 import { getSessionState } from '../../models/sessionModel'
+import * as authService from '../../services/authService'
 import * as googleOAuthService from '../../services/googleOAuthService'
 import {
     createAuthToken,
@@ -245,6 +246,28 @@ describe('Google OAuth', () => {
     describe(
         `GET /api/${serverConfig.apiVersion}/auth/google`,
         () => {
+            it('stores the terms version in a cookie when the signup page sends it', async () => {
+                mockBuildAuthUrl.mockReturnValue('https://accounts.google.com/o/oauth2/v2/auth?state=abc')
+
+                const response = await supertest(App)
+                    .get(googleSignInEndpoint)
+                    .query({ terms: '2026-12-09' })
+
+                expect([response.headers['set-cookie']].flat().join(';'))
+                    .toContain('oauth_terms=2026-12-09')
+            })
+
+            it('ignores a terms version that is too long', async () => {
+                mockBuildAuthUrl.mockReturnValue('https://accounts.google.com/o/oauth2/v2/auth?state=abc')
+
+                const response = await supertest(App)
+                    .get(googleSignInEndpoint)
+                    .query({ terms: 'x'.repeat(200) })
+
+                expect([response.headers['set-cookie']].flat().join(';'))
+                    .not.toContain('oauth_terms')
+            })
+
             it(
                 'should redirect to Google authorization URL',
                 async () => {
@@ -596,6 +619,46 @@ describe('Google OAuth', () => {
 
                     expect(trackLaunchRegistration).toHaveBeenCalledTimes(1)
                     expect(trackReferral).toHaveBeenCalledTimes(1)
+                })
+
+                it('records the terms the signup page sent when the guest becomes the account', async () => {
+                    const spy = jest
+                        .spyOn(authService, 'recordTermsAcceptance')
+                        .mockResolvedValue(undefined)
+
+                    await callbackAs(
+                        createGoogleUser({
+                            id: 'guest-id',
+                            createdAt: new Date('2026-01-01')
+                        }),
+                        [
+                            `accessToken=${createAuthToken(guest)}`,
+                            'oauth_terms=2026-12-09'
+                        ]
+                    )
+
+                    expect(spy).toHaveBeenCalledWith('guest-id', '2026-12-09')
+                    spy.mockRestore()
+                })
+
+                it('never records terms for a login to an existing account', async () => {
+                    const spy = jest
+                        .spyOn(authService, 'recordTermsAcceptance')
+                        .mockResolvedValue(undefined)
+
+                    await callbackAs(
+                        createGoogleUser({
+                            id: 'other-user',
+                            createdAt: new Date('2026-01-01')
+                        }),
+                        [
+                            `accessToken=${createAuthToken(guest)}`,
+                            'oauth_terms=2026-12-09'
+                        ]
+                    )
+
+                    expect(spy).not.toHaveBeenCalled()
+                    spy.mockRestore()
                 })
 
                 it('does not count a login to another account as a registration', async () => {

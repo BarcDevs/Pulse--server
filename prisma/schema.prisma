@@ -28,6 +28,10 @@ model User {
   passwordUpdatedAt       DateTime  @default(now())
   deletedAt               DateTime?
   emailVerifiedAt         DateTime?
+  // When the user accepted the terms and privacy policy at signup, and which
+  // version of them. Null for accounts made before this was recorded.
+  termsAcceptedAt         DateTime?
+  termsVersion            String?
 
   confirmEmailOTP        Int?
   confirmEmailExpiration DateTime?

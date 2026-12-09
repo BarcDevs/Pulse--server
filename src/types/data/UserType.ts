@@ -64,6 +64,8 @@ export type ServerUserType = Prettify<
         deleteAccountOTP?: number | null
         deleteAccountExpiration?: Date | null
         deleteAccountAttempts: number
+        termsAcceptedAt?: Date | null
+        termsVersion?: string | null
     }
 >
 
@@ -74,4 +76,6 @@ export type NewUserType = {
     email: string
     password: string
     isGuest?: boolean
+    termsAcceptedAt?: Date
+    termsVersion?: string
 }

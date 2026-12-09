@@ -18,5 +18,7 @@ export const excludedUserFields: (keyof ServerUserType)[] = [
     'deleteAccountExpiration',
     'deleteAccountAttempts',
     'googleId',
-    'active'
+    'active',
+    'termsAcceptedAt',
+    'termsVersion'
 ]

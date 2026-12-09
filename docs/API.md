@@ -63,6 +63,10 @@ Sets `accessToken` and `_csrf` cookies.
 | `username`  | string | no       | Auto-generated if omitted   |
 | `email`     | string | yes      | Valid `.com` / `.net` email |
 | `password`  | string | yes      | Min 8 chars, letter + digit |
+| `acceptTerms` | boolean | no     | `true` when the user ticked the terms and privacy policy box. Stores `termsAcceptedAt` (server time) on the user |
+| `termsVersion` | string | no    | Which version of the terms and privacy policy was shown (max 60 chars). Stored with `termsAcceptedAt`, ignored when `acceptTerms` is not `true` |
+
+Both consent fields are optional so older clients keep working; neither is returned in any user response.
 
 **Response `201`**
 ```json
@@ -148,6 +152,12 @@ Turns the current guest into a real account on the **same user row**, so check-i
 
 Initiates the Google OAuth sign-in flow. Generates a state parameter, stores it in an httpOnly cookie (10-minute expiry), and redirects to Google's authorization page.
 
+**Query Parameters**
+| Param      | Type   | Notes                                                                                   |
+|------------|--------|-----------------------------------------------------------------------------------------|
+| `redirect` | string | Path to open after sign-in                                                              |
+| `terms`    | string | Terms and privacy version the user accepted on the signup page (max 60 chars). Kept in an httpOnly `oauth_terms` cookie and written to `termsAcceptedAt`/`termsVersion` only if the callback creates a new account (or turns a guest into one). A login to an existing account never changes them |
+
 **Response `302`** - Redirects to Google OAuth consent screen
 
 ---
@@ -163,7 +173,7 @@ Validates the state parameter against the stored cookie, exchanges the authoriza
 3. An unverified account has the Google email: `409`, as for a visitor without a guest session.
 4. Otherwise the guest row **becomes** the Google account: same user row (check-ins kept), `isGuest: false`, Google name, email, `googleId` and picture, email verified, a random unusable password, a generated username. New cookies replace the guest ones, and Launch Mailer attribution (`registered`) is recorded.
 
-A guest row that vanished or was already converted during the round trip is ignored and a new user is created. No client change or extra parameter is needed.
+A guest row that vanished or was already converted during the round trip is ignored and a new user is created. No client change is needed for the guest flow; the optional `terms` parameter on `GET /google` is how the terms acceptance is recorded.
 
 **Query Parameters**
 | Param   | Type   | Notes                              |

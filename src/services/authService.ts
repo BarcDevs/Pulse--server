@@ -38,6 +38,19 @@ import type {
     ServerUserType
 } from '../types/data/UserType'
 
+export type UpgradeAccountType =
+    Omit<UpgradeGuestType, 'acceptTerms' | 'termsVersion'>
+    & Pick<NewUserType, 'termsAcceptedAt' | 'termsVersion'>
+
+export const recordTermsAcceptance = (
+    userId: string,
+    termsVersion: string
+): Promise<void> =>
+    authModel.recordTermsAcceptance(
+        userId,
+        termsVersion
+    )
+
 export const getUser = async (
     by: 'email' | 'id',
     value: string
@@ -300,7 +313,7 @@ const toUpgradeConflict = async (
 
 export const upgradeGuest = async (
     userId: string,
-    upgrade: UpgradeGuestType
+    upgrade: UpgradeAccountType
 ): Promise<ServerUserType> => {
     await assertEmailAndUsernameFree(
         upgrade.email,

@@ -66,6 +66,19 @@ export const getUserByUsername = async (
         }
     }) as ServerUserType | null
 
+export const recordTermsAcceptance = async (
+    userId: string,
+    termsVersion: string
+): Promise<void> => {
+    await Prisma.user.update({
+        where: { id: userId },
+        data: {
+            termsAcceptedAt: new Date(),
+            termsVersion
+        }
+    })
+}
+
 export const createUser = async (
     newUser: NewUserType,
     timezone?: string

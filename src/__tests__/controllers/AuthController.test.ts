@@ -185,6 +185,66 @@ describe('AuthController', () => {
             )
         })
 
+        it('should record the terms acceptance with its version', async () => {
+            ;(authServices.signup as jest.Mock)
+                .mockResolvedValue(createMockUser())
+
+            const req = createMockRequest({
+                body: {
+                    firstName: 'John',
+                    lastName: 'Doe',
+                    email: 'john@test.com',
+                    password: 'Password123!',
+                    acceptTerms: true,
+                    termsVersion: '2026-12-09'
+                }
+            }) as Request
+
+            await authController.signup(
+                req,
+                createMockResponse() as unknown as Response
+            )
+
+            expect(authServices.signup).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    termsAcceptedAt: expect.any(Date),
+                    termsVersion: '2026-12-09'
+                })
+            )
+            expect(authServices.signup).toHaveBeenCalledWith(
+                expect.not.objectContaining({
+                    acceptTerms: expect.anything()
+                })
+            )
+        })
+
+        it('should not record acceptance when the box was not ticked', async () => {
+            ;(authServices.signup as jest.Mock)
+                .mockResolvedValue(createMockUser())
+            ;(authServices.signup as jest.Mock).mockClear()
+
+            const req = createMockRequest({
+                body: {
+                    firstName: 'John',
+                    lastName: 'Doe',
+                    email: 'john@test.com',
+                    password: 'Password123!',
+                    termsVersion: '2026-12-09'
+                }
+            }) as Request
+
+            await authController.signup(
+                req,
+                createMockResponse() as unknown as Response
+            )
+
+            expect(authServices.signup).toHaveBeenCalledWith(
+                expect.not.objectContaining({
+                    termsAcceptedAt: expect.anything()
+                })
+            )
+        })
+
         it(
             'should use provided username if given',
             async () => {
@@ -728,6 +788,37 @@ describe('AuthController', () => {
                         user: expect.objectContaining({ isGuest: false }),
                         _csrf: expect.any(String)
                     })
+                })
+            )
+        })
+
+        it('upgradeGuest records the terms acceptance and keeps the raw flag out of the update', async () => {
+            ;(authServices.upgradeGuest as jest.Mock)
+                .mockResolvedValue(createMockUser({ isGuest: false }))
+            const req = createMockRequest({
+                userId: guest.id,
+                isGuest: true,
+                body: {
+                    email: 'new@test.com',
+                    password: 'Mango-Kite-Plum-7!',
+                    acceptTerms: true,
+                    termsVersion: '2026-12-09'
+                }
+            }) as unknown as Request
+
+            await authController.upgradeGuest(req, mockRes())
+
+            expect(authServices.upgradeGuest).toHaveBeenCalledWith(
+                guest.id,
+                expect.objectContaining({
+                    termsAcceptedAt: expect.any(Date),
+                    termsVersion: '2026-12-09'
+                })
+            )
+            expect(authServices.upgradeGuest).toHaveBeenCalledWith(
+                guest.id,
+                expect.not.objectContaining({
+                    acceptTerms: expect.anything()
                 })
             )
         })

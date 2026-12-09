@@ -5,7 +5,10 @@ import {
     googleOAuthConfig,
     isDev
 } from '../../config'
-import { GUEST_ONLY_UPGRADE_MESSAGE } from '../constants/auth/authRules'
+import {
+    GUEST_ONLY_UPGRADE_MESSAGE,
+    TERMS_VERSION_MAX_LENGTH
+} from '../constants/auth/authRules'
 import { ACCESS_TOKEN_COOKIE_NAME } from '../constants/auth/cookieNames'
 import { HttpStatusCodes } from '../constants/httpStatusCodes'
 import { minuteInMs } from '../constants/time'
@@ -15,6 +18,7 @@ import {
     createToken
 } from '../lib/authCrypto'
 import {
+    buildTermsAcceptance,
     generateRandomUsername,
     sanitizeUserData,
     setCsrfCookie,
@@ -110,9 +114,19 @@ export const signup = async (
         req.body
     )
 
+    const {
+        acceptTerms,
+        termsVersion,
+        ...accountData
+    } = userData
+
     const newUserCreated: ServerUserType =
         await authServices.signup({
-            ...userData,
+            ...accountData,
+            ...buildTermsAcceptance(
+                acceptTerms,
+                termsVersion
+            ),
             username:
                 userData.username
                 || generateRandomUsername()
@@ -211,9 +225,21 @@ export const upgradeGuest = async (
         req.body
     )
 
+    const {
+        acceptTerms,
+        termsVersion,
+        ...accountData
+    } = upgrade
+
     const user = await authServices.upgradeGuest(
         req.userId,
-        upgrade
+        {
+            ...accountData,
+            ...buildTermsAcceptance(
+                acceptTerms,
+                termsVersion
+            )
+        }
     )
 
     await trackLaunchRegistration(req, res)
@@ -561,6 +587,20 @@ export const googleSignIn = async (
 
     res.cookie('oauth_state', state, oauthCookieOptions)
 
+    // The signup page sends the terms version only after the box is ticked
+    const termsVersion =
+        typeof req.query.terms === 'string'
+        && req.query.terms.length <= TERMS_VERSION_MAX_LENGTH
+            ? req.query.terms
+            : null
+
+    if (termsVersion)
+        res.cookie(
+            'oauth_terms',
+            termsVersion,
+            oauthCookieOptions
+        )
+
     if (redirect)
         res.cookie(
             'oauth_redirect',
@@ -582,8 +622,10 @@ export const googleCallback = async (
     const storedState = req.cookies?.oauth_state
 
     const storedRedirect = req.cookies?.oauth_redirect
+    const storedTerms = req.cookies?.oauth_terms
     res.clearCookie('oauth_state')
     res.clearCookie('oauth_redirect')
+    res.clearCookie('oauth_terms')
 
     if (
         !state
@@ -620,6 +662,11 @@ export const googleCallback = async (
     const isRegistration = user.id === guestId
         || Date.now() - user.createdAt.getTime() < newGoogleUserWindowMs
     if (isRegistration) {
+        if (typeof storedTerms === 'string')
+            await authServices.recordTermsAcceptance(
+                user.id,
+                storedTerms
+            )
         await trackLaunchRegistration(req, res)
         await trackReferral(req, res, user.id, true)
     }
