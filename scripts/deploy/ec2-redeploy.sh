@@ -325,7 +325,6 @@ fi
 
 JWT_SECRET=$(aws secretsmanager get-secret-value --region "$REGION" --secret-id pulse/app/jwt-secret --query SecretString --output text)
 GOOGLE_AI_API_KEY=$(aws secretsmanager get-secret-value --region "$REGION" --secret-id pulse/app/GOOGLE_AI_API_KEY --query SecretString --output text)
-GOOGLE_FREE_AI_API_KEY=$(aws secretsmanager get-secret-value --region "$REGION" --secret-id pulse/app/GOOGLE_FREE_AI_API_KEY --query SecretString --output text)
 OPENAI_API_KEY=$(aws secretsmanager get-secret-value --region "$REGION" --secret-id pulse/app/OPENAI_API_KEY --query SecretString --output text)
 GOOGLE_CLIENT_ID=$(aws secretsmanager get-secret-value --region "$REGION" --secret-id pulse/app/GOOGLE_CLIENT_ID --query SecretString --output text)
 GOOGLE_CLIENT_SECRET=$(aws secretsmanager get-secret-value --region "$REGION" --secret-id pulse/app/GOOGLE_CLIENT_SECRET --query SecretString --output text)
@@ -402,7 +401,6 @@ RUN_ARGS=(
     -e DATABASE_URL="$APP_DATABASE_URL"
     -e JWT_SECRET="$JWT_SECRET"
     -e GOOGLE_AI_API_KEY="$GOOGLE_AI_API_KEY"
-    -e GOOGLE_FREE_AI_API_KEY="$GOOGLE_FREE_AI_API_KEY"
     -e OPENAI_API_KEY="$OPENAI_API_KEY"
     -e GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID"
     -e GOOGLE_CLIENT_SECRET="$GOOGLE_CLIENT_SECRET"
