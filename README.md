@@ -515,7 +515,8 @@ Front door to the Python chat service (contract: `pulse--chat/docs/chat-contract
 
 Context sent with each message: the profile `location` (raw text; the chat service resolves the country and hotlines) and a plain-data summary of the last 7 days of check-ins (count, average mood and pain, latest check-in, most common activities). Check-in notes are included only when the profile has `shareNotesWithAI` on. If the summary cannot be built the message is still sent without it.
 
-Optional quick-reply chips: an assistant reply may carry `suggestions: string[]` (about 3 short strings, same language as the reply), in `data.suggestions` of the `message.complete` event and as `suggestions` on stored assistant messages from the messages route. Node forwards the WebSocket event untouched and copies `suggestions` through the messages route (key absent when null or empty); the chat service decides whether to produce them (contract: `pulse--chat/docs/chat-contract.md`). Clients must treat the field as absent-safe. `message.complete` can arrive a few seconds later when suggestions are on (second model call). Every message item also carries `fallbackUsed: boolean` (`true` when the fallback model wrote the reply because the main one failed); on the WebSocket the same flag arrives as `data.fallback_used` on `message.complete`.
+Optional quick-reply chips: an assistant reply may carry `suggestions: string[]` (about 3 short strings, same language as the reply), in `data.suggestions` of the `message.complete` event and as `suggestions` on stored assistant messages from the messages route. Node forwards the WebSocket event untouched and copies `suggestions` through the messages route (key absent when null or empty); the chat service decides whether to produce them (contract: `pulse--chat/docs/chat-contract.md`). Clients must treat the field as absent-safe. `message.complete` can arrive a few seconds later when suggestions are on (second model call).
+ Every message item also carries `fallbackUsed: boolean` (`true` when the fallback model wrote the reply because the main one failed); on the WebSocket the same flag arrives as `data.fallback_used` on `message.complete`.
 
 Upstream errors: 404, 422 and 429 pass through; a 401 or 400 from the chat service is our config bug and answers 502; an unreachable service answers 503.
 
@@ -603,6 +604,21 @@ Compares the last 7 days against the previous 7 days and returns a narrative tre
 | Trend labels | `improving` · `declining` · `stable` · `mixed` |
 | Fallback | Deterministic summary if AI fails |
 
+### Forum Recommendations (`GET /api/{version}/recommendations`)
+
+Posts shown after a check-in. The server scores keyword candidates (activities, tags, words) and, with `RAG_ENABLED`, also posts close in meaning to the check-in, in Hebrew and English.
+
+| Property | Detail |
+|---|---|
+| Embeddings | Bedrock `cohere.embed-multilingual-v3` (eu-central-1), 1024 dimensions, stored in pgvector (`PostEmbedding`) |
+| Posts | Embedded by a sweep every 5 minutes, 20 posts per round. A text up to 1500 characters is one vector; a longer one is packed paragraph by paragraph into chunks of at most 1500 characters with a 200-character overlap. A post scores by its best chunk |
+| Query | Check-in activities, plus the notes only when the user shares notes with AI. Never stored or logged |
+| Gate and score | A post passes on a condition match or a cosine of at least 0.30; its semantic score is the cosine rescaled from 0.30 to 1 |
+| Fallback | If the query embedding fails (3 s timeout), the keyword path runs as before |
+| Flag | `RAG_ENABLED`, default off |
+
+**Risk flag.** For a mood below 4 a post is recommended only when a model (`gemini-3.1-flash-lite`) cleared its current text as not showing a crisis. A sweep every 5 minutes classifies posts (batch 20, 10 s timeout, 5 tries per text, then an error log) and stores the verdict in `PostRiskAssessment`. Flagged, unclassified and edited-since posts are dropped, popular fallback posts included. A Hebrew and English phrase list stays as a backup. Flag `RISK_FLAG_ENABLED`, default off, independent of `RAG_ENABLED`. Before enabling: check Google's data terms and the privacy page text. Design: `docs/plans/2026-12-03-rag-forum-recommendations-design.md`; model choice: `docs/EMBEDDING-MODEL-AUDIT.md`.
+
 ---
 
 ## Scripts
@@ -677,6 +693,8 @@ DATABASE_URL
 JWT_SECRET
 ANTHROPIC_API_KEY / GOOGLE_AI_API_KEY / GOOGLE_FREE_AI_API_KEY / OPENAI_API_KEY
 ```
+
+Optional flags, both default off: `RAG_ENABLED` (post embeddings and search by meaning; needs the Bedrock permission for the embedding model) and `RISK_FLAG_ENABLED` (model risk flag for low-mood recommendations).
 
 Required: `SERVER_API_VERSION` (no default). Optional chat: `CHAT_SERVICE_URL` (for example `http://chat:8080`), `CHAT_SERVICE_API_VERSION` (the chat service's own API version, same value as its `CHAT_API_VERSION`; both URL and version must be set for chat to be on) and `CHAT_INTERNAL_API_KEY` (same value as the chat service). Chat events also need `REDIS_HOST`.
 
