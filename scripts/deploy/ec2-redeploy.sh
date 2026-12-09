@@ -324,7 +324,6 @@ else
 fi
 
 JWT_SECRET=$(aws secretsmanager get-secret-value --region "$REGION" --secret-id pulse/app/jwt-secret --query SecretString --output text)
-ANTHROPIC_API_KEY=$(aws secretsmanager get-secret-value --region "$REGION" --secret-id pulse/app/ANTHROPIC_API_KEY --query SecretString --output text)
 GOOGLE_AI_API_KEY=$(aws secretsmanager get-secret-value --region "$REGION" --secret-id pulse/app/GOOGLE_AI_API_KEY --query SecretString --output text)
 GOOGLE_FREE_AI_API_KEY=$(aws secretsmanager get-secret-value --region "$REGION" --secret-id pulse/app/GOOGLE_FREE_AI_API_KEY --query SecretString --output text)
 OPENAI_API_KEY=$(aws secretsmanager get-secret-value --region "$REGION" --secret-id pulse/app/OPENAI_API_KEY --query SecretString --output text)
@@ -402,7 +401,6 @@ RUN_ARGS=(
     -e ORIGIN=https://pulserehab.app
     -e DATABASE_URL="$APP_DATABASE_URL"
     -e JWT_SECRET="$JWT_SECRET"
-    -e ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY"
     -e GOOGLE_AI_API_KEY="$GOOGLE_AI_API_KEY"
     -e GOOGLE_FREE_AI_API_KEY="$GOOGLE_FREE_AI_API_KEY"
     -e OPENAI_API_KEY="$OPENAI_API_KEY"

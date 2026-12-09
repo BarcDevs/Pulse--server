@@ -671,7 +671,7 @@ SERVER_API_VERSION
 ORIGIN
 DATABASE_URL
 JWT_SECRET
-ANTHROPIC_API_KEY / GOOGLE_AI_API_KEY / GOOGLE_FREE_AI_API_KEY / OPENAI_API_KEY
+GOOGLE_AI_API_KEY / GOOGLE_FREE_AI_API_KEY / OPENAI_API_KEY (ANTHROPIC_API_KEY only if the `anthropic` provider is used; the prod chain is OpenAI then Google, and the deploy script no longer reads an Anthropic secret)
 ```
 
 Required: `SERVER_API_VERSION` (no default). Optional chat: `CHAT_SERVICE_URL` (for example `http://chat:8080`), `CHAT_SERVICE_API_VERSION` (the chat service's own API version, same value as its `CHAT_API_VERSION`; both URL and version must be set for chat to be on) and `CHAT_INTERNAL_API_KEY` (same value as the chat service). Chat events also need `REDIS_HOST`.
