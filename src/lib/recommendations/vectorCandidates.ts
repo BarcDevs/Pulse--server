@@ -1,7 +1,10 @@
 import { appConfig } from '../../../config'
 import { embeddingConfig } from '../../constants/recommendations/embeddings'
 import { getUserShareNotesWithAI } from '../../models/authModel'
-import { findNearestPosts } from '../../models/postEmbeddingModel'
+import {
+    findCosines,
+    findNearestPosts
+} from '../../models/postEmbeddingModel'
 import { getPostsByIds } from '../../models/recommendationsModel'
 import type { CheckInType } from '../../types/data/CheckInType'
 import type { PostType } from '../../types/data/PostType'
@@ -9,6 +12,13 @@ import { toLoggableError } from '../../utils/loggableError'
 import logger from '../../utils/logger'
 
 import { embedTexts } from './embeddingClient'
+
+export type MeaningMatches = {
+    // The posts nearest in meaning, nearest first
+    posts: PostType[]
+    // Cosine similarity per post id, for the nearest posts and the keyword ones
+    cosines: Map<string, number>
+}
 
 // The activities, plus the notes when the user agreed to share notes with AI.
 // The query is user content: it is never stored or logged
@@ -20,14 +30,14 @@ export const buildQueryText = (
     ...shareNotes && checkIn.notes ? [checkIn.notes] : []
 ].join('\n').trim()
 
-// Posts close in meaning to the check-in, nearest first. Empty when RAG is off,
-// there is nothing to search with, or Bedrock fails: the caller then runs on
-// keyword candidates alone, as before
-export const findVectorCandidates = async (
+// Searches by meaning. Returns undefined when RAG is off, there is nothing to
+// search with, or Bedrock fails: the caller then runs today's keyword path
+export const findMeaningMatches = async (
     userId: string,
-    checkIn: CheckInType
-): Promise<PostType[]> => {
-    if (!appConfig.ragEnabled) return []
+    checkIn: CheckInType,
+    keywordPosts: PostType[]
+): Promise<MeaningMatches | undefined> => {
+    if (!appConfig.ragEnabled) return undefined
 
     try {
         const query = buildQueryText(
@@ -35,7 +45,7 @@ export const findVectorCandidates = async (
             await getUserShareNotesWithAI(userId)
         )
 
-        if (!query) return []
+        if (!query) return undefined
 
         const [vector] = await embedTexts([query], 'search_query')
         const nearest = await findNearestPosts(
@@ -43,13 +53,23 @@ export const findVectorCandidates = async (
             vector,
             embeddingConfig.candidateLimit
         )
+        const keywordCosines = await findCosines(
+            embeddingConfig.modelId,
+            vector,
+            keywordPosts.map(({ id }) => id)
+        )
         const posts = await getPostsByIds(nearest.map(({ postId }) => postId))
         const order = new Map(nearest.map(({ postId }, i) => [postId, i]))
 
-        return posts.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
+        return {
+            posts: posts.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0)),
+            cosines: new Map(
+                [...keywordCosines, ...nearest].map(({ postId, cosine }) => [postId, cosine])
+            )
+        }
     } catch (error) {
-        logger.warn('Vector candidates failed, using keyword candidates only', toLoggableError(error))
+        logger.warn('Search by meaning failed, using keyword matching', toLoggableError(error))
 
-        return []
+        return undefined
     }
 }

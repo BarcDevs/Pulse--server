@@ -10,10 +10,11 @@ import { postContentHash } from '../lib/recommendations/postContentHash'
 import {
     adaptWeights,
     computeConditionMatch,
+    computeMeaningScore,
     computeSemanticSimilarity,
     scorePost
 } from '../lib/recommendations/scoring'
-import { findVectorCandidates } from '../lib/recommendations/vectorCandidates'
+import { findMeaningMatches } from '../lib/recommendations/vectorCandidates'
 import * as checkInModel from '../models/checkInModel'
 import * as forumModel from '../models/forumModel'
 import { findAssessments } from '../models/postRiskAssessmentModel'
@@ -63,15 +64,24 @@ const mapPostToRecommendation = (post: PostType): RecommendationResponseItem => 
     timestamp: post.createdAt.toISOString()
 })
 
+// With cosines (search by meaning ran) a post passes by meaning; without them
+// by word overlap, as before. A post with no vector passes only by condition
 const filterByGating = (
     candidates: PostType[],
-    state: CheckInState
+    state: CheckInState,
+    cosines?: Map<string, number>
 ): PostType[] => {
     return candidates.filter((post) => {
         const condMatch = computeConditionMatch(
             state.keyIssueTags,
             post
         )
+
+        if (cosines) {
+            return condMatch > 0
+                || (cosines.get(post.id) ?? -1) >= recConfig.meaningThreshold
+        }
+
         const semanticMatch = computeSemanticSimilarity(
             state.keyIssueTags,
             post
@@ -235,17 +245,18 @@ export const generateRecommendations = async (
             50
         )
 
-        const vectorCandidates = await findVectorCandidates(
+        const meaning = await findMeaningMatches(
             userId,
-            currentCheckIn
+            currentCheckIn,
+            candidates
         )
 
         candidates = filterByGating([
             ...candidates,
-            ...vectorCandidates.filter(
+            ...(meaning?.posts ?? []).filter(
                 (post) => !candidates.some(({ id }) => id === post.id)
             )
-        ], state)
+        ], state, meaning?.cosines)
 
         candidates = await filterForMood(candidates, currentCheckIn)
 
@@ -281,7 +292,8 @@ export const generateRecommendations = async (
                 post,
                 state,
                 weights,
-                engagementRange
+                engagementRange,
+                meaning && computeMeaningScore(meaning.cosines.get(post.id))
             )
             if (post.authorId && recentAuthorIds.has(post.authorId)) {
                 scoredPost.score *= recConfig.authorFatigueMultiplier

@@ -107,3 +107,15 @@ export const findNearestPosts = (
     GROUP BY e."postId"
     ORDER BY MIN(e."embedding" <=> ${vectorLiteral(queryVector)}::vector)
     LIMIT ${limit}`
+
+// Cosine similarity of the given posts to the query vector, each by its best
+// chunk. A post with no vector is missing from the result
+export const findCosines = (
+    model: string,
+    queryVector: number[],
+    postIds: string[]
+) => Prisma.$queryRaw<NearPost[]>`
+    SELECT e."postId", 1 - MIN(e."embedding" <=> ${vectorLiteral(queryVector)}::vector) AS cosine
+    FROM "PostEmbedding" e
+    WHERE e."model" = ${model} AND e."postId" = ANY(${postIds})
+    GROUP BY e."postId"`

@@ -2,10 +2,13 @@ import { appConfig } from '../../../../config'
 import { embedTexts } from '../../../lib/recommendations/embeddingClient'
 import {
     buildQueryText,
-    findVectorCandidates
+    findMeaningMatches
 } from '../../../lib/recommendations/vectorCandidates'
 import { getUserShareNotesWithAI } from '../../../models/authModel'
-import { findNearestPosts } from '../../../models/postEmbeddingModel'
+import {
+    findCosines,
+    findNearestPosts
+} from '../../../models/postEmbeddingModel'
 import { getPostsByIds } from '../../../models/recommendationsModel'
 import type { CheckInType } from '../../../types/data/CheckInType'
 
@@ -30,7 +33,7 @@ describe('buildQueryText', () => {
     })
 })
 
-describe('findVectorCandidates', () => {
+describe('findMeaningMatches', () => {
     beforeEach(() => {
         jest.replaceProperty(appConfig, 'ragEnabled', true)
         jest.mocked(getUserShareNotesWithAI).mockResolvedValue(false)
@@ -45,6 +48,12 @@ describe('findVectorCandidates', () => {
                 cosine: 0.5
             }
         ])
+        jest.mocked(findCosines).mockResolvedValue([
+            {
+                postId: 'k',
+                cosine: 0.2
+            }
+        ])
         jest.mocked(getPostsByIds).mockResolvedValue([{ id: 'a' }, { id: 'b' }] as never)
     })
 
@@ -53,23 +62,24 @@ describe('findVectorCandidates', () => {
         jest.resetAllMocks()
     })
 
-    it('returns the nearest posts in order', async () => {
-        const posts = await findVectorCandidates('u1', checkIn)
+    it('returns the nearest posts in order, with cosines for them and the keyword posts', async () => {
+        const found = await findMeaningMatches('u1', checkIn, [{ id: 'k' }] as never)
 
-        expect(posts.map(({ id }) => id)).toEqual(['b', 'a'])
+        expect(found?.posts.map(({ id }) => id)).toEqual(['b', 'a'])
+        expect(found?.cosines).toEqual(new Map([['k', 0.2], ['b', 0.6], ['a', 0.5]]))
         expect(embedTexts).toHaveBeenCalledWith(['walking\nyoga'], 'search_query')
     })
 
     it('does nothing when RAG is off', async () => {
         jest.replaceProperty(appConfig, 'ragEnabled', false)
 
-        await expect(findVectorCandidates('u1', checkIn)).resolves.toEqual([])
+        await expect(findMeaningMatches('u1', checkIn, [])).resolves.toBeUndefined()
         expect(embedTexts).not.toHaveBeenCalled()
     })
 
-    it('returns nothing when Bedrock fails', async () => {
+    it('returns nothing when Bedrock fails, so the keyword path runs', async () => {
         jest.mocked(embedTexts).mockRejectedValue(new Error('timeout'))
 
-        await expect(findVectorCandidates('u1', checkIn)).resolves.toEqual([])
+        await expect(findMeaningMatches('u1', checkIn, [])).resolves.toBeUndefined()
     })
 })

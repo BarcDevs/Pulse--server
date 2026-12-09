@@ -1,6 +1,7 @@
 import { appConfig } from '../../../config'
 import { recommendationsConfig } from '../../constants/recommendations'
 import { postContentHash } from '../../lib/recommendations/postContentHash'
+import { findMeaningMatches } from '../../lib/recommendations/vectorCandidates'
 import * as checkInModel from '../../models/checkInModel'
 import * as forumModel from '../../models/forumModel'
 import * as riskModel from '../../models/postRiskAssessmentModel'
@@ -16,6 +17,7 @@ import { prismaMock } from '../setup/jestSetup'
 jest.mock('../../models/checkInModel')
 jest.mock('../../models/forumModel')
 jest.mock('../../models/postRiskAssessmentModel')
+jest.mock('../../lib/recommendations/vectorCandidates')
 jest.mock('../../models/queries/postQuery', () => ({
     postInclude: jest.fn(() => ({})),
     anonymizeAuthor: jest.fn((author) => author),
@@ -226,5 +228,65 @@ describe('the model risk flag for a low mood', () => {
 
         expect(ids).toHaveLength(4)
         expect(riskModel.findAssessments).not.toHaveBeenCalled()
+    })
+})
+
+describe('gating and scoring by meaning', () => {
+    // No activity of the check-in appears in these posts, so only meaning can pass them
+    const unrelated = (id: string, authorId: string) => ({
+        ...makePost(id, authorId),
+        title: 'knee exercises',
+        category: 'general'
+    }) as PostType
+    const byMeaning = unrelated('post-meaning', 'author-1')
+    const offTopic = unrelated('post-off-topic', 'author-2')
+    const unembedded = unrelated('post-unembedded', 'author-3')
+    const weak = unrelated('post-weak', 'author-4')
+
+    const savedItems = async () => {
+        ;(checkInModel.findCheckInById as jest.Mock).mockResolvedValue(checkIn)
+        ;(checkInModel.getCheckIns as jest.Mock).mockResolvedValue([checkIn])
+        ;(forumModel.getPosts as jest.Mock).mockResolvedValue([])
+        prismaMock.postRecommendation.findFirst.mockResolvedValue(null as never)
+        jest.spyOn(recommendationsModel, 'getCandidatePosts').mockResolvedValue([offTopic, unembedded, weak])
+        const saveSpy = jest.spyOn(recommendationsModel, 'saveSnapshot').mockResolvedValue(undefined)
+
+        await generateRecommendations(USER_ID, CHECKIN_ID)
+
+        return saveSpy.mock.calls.at(-1)![2]
+    }
+
+    afterEach(() => {
+        jest.restoreAllMocks()
+        jest.mocked(findMeaningMatches).mockReset()
+    })
+
+    it('passes a post by cosine, drops one under the threshold or without a vector, and scores by cosine', async () => {
+        jest.mocked(findMeaningMatches).mockResolvedValue({
+            posts: [byMeaning],
+            cosines: new Map([
+                ['post-meaning', 0.65],
+                ['post-off-topic', 0.1],
+                ['post-weak', 0.3]
+            ])
+        })
+
+        const items = await savedItems()
+        const ids = items.map((i) => i.postId)
+
+        expect(ids).toEqual(expect.arrayContaining(['post-meaning', 'post-weak']))
+        expect(ids).not.toContain('post-off-topic')
+        expect(ids).not.toContain('post-unembedded')
+        expect(items.find((i) => i.postId === 'post-meaning')!.breakdown.semantic).toBeCloseTo(0.5)
+        expect(items.find((i) => i.postId === 'post-weak')!.breakdown.semantic).toBe(0)
+    })
+
+    it('runs word matching as before when search by meaning gives nothing', async () => {
+        jest.mocked(findMeaningMatches).mockResolvedValue(undefined)
+
+        const items = await savedItems()
+
+        // Word overlap finds nothing in these unrelated posts, as before
+        expect(items).toEqual([])
     })
 })

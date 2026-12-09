@@ -2,6 +2,9 @@ import { minuteInMs } from '../time'
 
 export const recommendationsConfig = {
     semanticGatingThreshold: 0.15,
+    // Cosine similarity a post needs to pass the gate by meaning; chosen in the
+    // embedding evaluation (docs/EMBEDDING-MODEL-AUDIT.md)
+    meaningThreshold: 0.30,
     generationPendingTimeoutMs: minuteInMs,
     maxRecommendationsPerUser: 5,
     candidatePoolLimit: 50,

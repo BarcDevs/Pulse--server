@@ -2,6 +2,7 @@ import { embeddingConfig } from '../../constants/recommendations/embeddings'
 import { embedTexts } from '../../lib/recommendations/embeddingClient'
 import {
     countPendingPosts,
+    findCosines,
     findNearestPosts,
     replacePostEmbeddings
 } from '../../models/postEmbeddingModel'
@@ -122,5 +123,23 @@ describe('findNearestPosts', () => {
         expect(ids.indexOf(near.id)).toBeLessThan(ids.indexOf(far.id))
         expect(ids).not.toContain(inactive.id)
         expect(found.find(({ postId }) => postId === near.id)?.cosine).toBeCloseTo(1)
+    })
+})
+
+describe('findCosines', () => {
+    it('gives the best-chunk cosine of the asked posts and skips posts with no vector', async () => {
+        const embedded = await createPost('embedded')
+        const bare = await createPost('bare')
+        const unit = (index: number) => Array.from(
+            { length: embeddingConfig.dimensions },
+            (_, i) => i === index ? 1 : 0
+        )
+
+        await replacePostEmbeddings(embedded.id, modelId, 'h', [unit(1), unit(2)])
+
+        const found = await findCosines(modelId, unit(2), [embedded.id, bare.id])
+
+        expect(found).toHaveLength(1)
+        expect(found[0].cosine).toBeCloseTo(1)
     })
 })
