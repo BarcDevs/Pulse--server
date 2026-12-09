@@ -58,7 +58,8 @@ export const HOLD_CATEGORIES: HoldCategory[] = [
             /^src\/services\/aiProviders\//,
             /^src\/services\/aiInsightGeneratorService\.ts$/,
             /^src\/services\/feedback\//,
-            /^src\/services\/(insightGeneration|dailyObservation|progressInsights|recommendations|checkInAiQueue|checkInAiWorker)Service\.ts$/,
+            /^src\/services\/(insightGeneration|dailyObservation|progressInsights|recommendations|checkInAiQueue|checkInAiWorker|aiModel)Service\.ts$/,
+            /^src\/types\/aiModel\.ts$/,
             /^src\/lib\/(prompts|aiInsight|dailyObservation|progressInsights|recommendations|queue)\//
         ]
     },
