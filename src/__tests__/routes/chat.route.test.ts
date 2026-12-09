@@ -146,6 +146,24 @@ describe('chat routes', () => {
             })
         })
 
+        it('cuts a first name longer than the chat service accepts', async () => {
+            prismaMock.user.findUnique.mockResolvedValue({
+                ...mockUser,
+                firstName: 'א'.repeat(150)
+            } as never)
+            fetchMock.mockResolvedValue(jsonResponse(202, {
+                conversation_id: conversationId,
+                message_id: 'm-1',
+                status: 'accepted'
+            }))
+
+            await send(body)
+
+            const sent = JSON.parse(lastCall().init.body as string)
+
+            expect(sent.context.profile.first_name).toHaveLength(100)
+        })
+
         it('sends a check-in summary, without notes when notes are not shared', async () => {
             prismaMock.profile.findUnique.mockImplementation(((args: {
                 select?: { shareNotesWithAI?: boolean, location?: boolean }

@@ -1,6 +1,7 @@
 import {
     CHAT_CONTINUE_TIMEOUT_MS,
-    CHAT_DEFAULT_LOCALE
+    CHAT_DEFAULT_LOCALE,
+    CHAT_PROFILE_VALUE_MAX_LENGTH
 } from '../constants/chat/chat'
 import type { ChatCallContext } from '../lib/chat/chatClient'
 import { callChat } from '../lib/chat/chatClient'
@@ -94,7 +95,9 @@ const getChatProfile = async (
     try {
         const firstName = await getUserFirstName(userId)
 
-        return firstName ? { first_name: firstName } : null
+        return firstName
+            ? { first_name: firstName.slice(0, CHAT_PROFILE_VALUE_MAX_LENGTH) }
+            : null
     } catch (error) {
         logger.warn(`Chat profile skipped: ${(error as Error).message}`)
 
