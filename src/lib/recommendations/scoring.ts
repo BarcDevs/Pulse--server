@@ -1,3 +1,4 @@
+import { recommendationsConfig } from '../../constants/recommendations'
 import { dayInMs } from '../../constants/time'
 import type { PostType } from '../../types/data/PostType'
 import type {
@@ -58,6 +59,16 @@ export const computeSemanticSimilarity = (
 
     const similarity = jaccardSimilarity(keyIssueTags, postTokens)
     return normalizeScore(similarity)
+}
+
+// Cosine similarity mapped so the gate threshold is 0 and a perfect match is 1.
+// A post with no vector scores 0
+export const computeMeaningScore = (cosine: number | undefined): number => {
+    if (cosine === undefined) return 0
+
+    const threshold = recommendationsConfig.meaningThreshold
+
+    return normalizeScore((cosine - threshold) / (1 - threshold))
 }
 
 export const computeConditionMatch = (
@@ -146,11 +157,13 @@ export const scorePost = (
     post: PostType,
     state: CheckInState,
     weights: ScoringWeights,
-    engagementNormRange: [number, number]
+    engagementNormRange: [number, number],
+    // Meaning score when vector search ran; otherwise word overlap is used
+    meaningScore?: number
 ): ScoredPost => {
     const [minEng, maxEng] = engagementNormRange
 
-    const semanticScore = computeSemanticSimilarity(
+    const semanticScore = meaningScore ?? computeSemanticSimilarity(
         state.keyIssueTags,
         post
     )

@@ -54,13 +54,14 @@ export class GoogleAIProvider extends AIProvider {
                 ],
                 generationConfig: {
                     maxOutputTokens:
-                    aiGenerationConfig.maxOutputTokens,
+                    input.maxOutputTokens
+                    ?? aiGenerationConfig.maxOutputTokens,
                     temperature:
                     aiGenerationConfig.temperature
                 }
             }),
             signal: AbortSignal.timeout(
-                aiGenerationConfig.timeoutMs
+                input.timeoutMs ?? aiGenerationConfig.timeoutMs
             )
         })
 

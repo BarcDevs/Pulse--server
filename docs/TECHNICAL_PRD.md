@@ -686,7 +686,7 @@ Detection types (priority order): activity_consistency, pain_improvement,
 
 **GET /tags/unknown** — Auth + Admin — All unknown tag attempts sorted by count → 200
 
-**GET /recommendations** — Auth — Pre-computed post recommendations based on latest check-in → 200 `{ status, isStale, posts[], generatedAt, basedOnCheckInId }`
+**GET /recommendations** — Auth — Pre-computed post recommendations based on latest check-in → 200 `{ status, isStale, posts[], generatedAt, basedOnCheckInId }`. Candidates come from keyword matching and, with `RAG_ENABLED`, from posts close in meaning (pgvector, Bedrock `cohere.embed-multilingual-v3`; the query is activities plus notes only when `shareNotesWithAI`; a post passes the gate at cosine 0.30 or on a condition match; Bedrock failure runs the keyword path). For a mood below 4, with `RISK_FLAG_ENABLED`, only posts a model cleared for their current text are shown (`PostRiskAssessment`); flagged, unclassified and edited-since posts are dropped. Both flags default off.
 
 ---
 

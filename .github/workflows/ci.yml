@@ -73,7 +73,7 @@ jobs:
       - name: Start Postgres
         run: |
           pulled=
-          for image in public.ecr.aws/docker/library/postgres:16-alpine mirror.gcr.io/library/postgres:16-alpine postgres:16-alpine; do
+          for image in mirror.gcr.io/pgvector/pgvector:0.8.2-pg16 pgvector/pgvector:0.8.2-pg16; do
             for attempt in 1 2 3; do
               if docker pull "$image"; then pulled=$image; break 2; fi
               sleep $((attempt * 10))

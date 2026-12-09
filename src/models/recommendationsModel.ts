@@ -168,3 +168,15 @@ export const getCandidatePosts = async (
         author: anonymizeAuthor(post.author, post.isAnonymous)
     })) as unknown as PostType[]
 }
+
+export const getPostsByIds = async (ids: string[]): Promise<PostType[]> => {
+    const posts = await Prisma.post.findMany({
+        where: { id: { in: ids } },
+        include: postInclude('multiple')
+    })
+
+    return posts.map((post) => ({
+        ...withReplyCount(post),
+        author: anonymizeAuthor(post.author, post.isAnonymous)
+    })) as unknown as PostType[]
+}

@@ -4,6 +4,14 @@ export default {
         workersEnabled: {
             __name: 'WORKERS_ENABLED',
             __format: 'json'
+        },
+        ragEnabled: {
+            __name: 'RAG_ENABLED',
+            __format: 'json'
+        },
+        riskFlagEnabled: {
+            __name: 'RISK_FLAG_ENABLED',
+            __format: 'json'
         }
     },
     server: {

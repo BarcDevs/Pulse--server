@@ -1,6 +1,7 @@
 import {
     createProviderByType,
-    getApiKeyForProvider
+    getApiKeyForProvider,
+    hasPaidGoogleKey
 } from '../ProviderFactory'
 
 jest.mock('../../../../config', () => ({
@@ -131,5 +132,35 @@ describe('createProviderByType', () => {
                     .toBe('test-google-key')
             }
         )
+    })
+
+    describe('hasPaidGoogleKey', () => {
+        it('is true in prod with a paid key different from the free one', () => {
+            configModule.isProd = true
+            configModule.aiConfig.googleFreeApiKey = 'free-tier-key'
+
+            expect(hasPaidGoogleKey()).toBe(true)
+        })
+
+        it('is false in prod when the paid key is missing', () => {
+            configModule.isProd = true
+            configModule.aiConfig.googleApiKey = ''
+
+            expect(hasPaidGoogleKey()).toBe(false)
+        })
+
+        it('is false in prod when the paid key is the free key', () => {
+            configModule.isProd = true
+            configModule.aiConfig.googleFreeApiKey = 'test-google-key'
+
+            expect(hasPaidGoogleKey()).toBe(false)
+        })
+
+        it('is true outside prod whatever the keys are', () => {
+            configModule.isProd = false
+            configModule.aiConfig.googleApiKey = ''
+
+            expect(hasPaidGoogleKey()).toBe(true)
+        })
     })
 })

@@ -606,6 +606,24 @@ Compares the last 7 days against the previous 7 days and returns a narrative tre
 | Trend labels | `improving` · `declining` · `stable` · `mixed` |
 | Fallback | Deterministic summary if AI fails |
 
+### Forum Recommendations (`GET /api/{version}/recommendations`)
+
+Posts shown after a check-in. The server scores keyword candidates (activities, tags, words) and, with `RAG_ENABLED`, also posts close in meaning to the check-in, in Hebrew and English.
+
+| Property | Detail |
+|---|---|
+| Embeddings | Bedrock `cohere.embed-multilingual-v3` (eu-central-1), 1024 dimensions, stored in pgvector (`PostEmbedding`) |
+| Posts | Embedded by a sweep every 5 minutes, 20 posts per round. A text up to 1500 characters is one vector; a longer one is packed paragraph by paragraph into chunks of at most 1500 characters with a 200-character overlap. A post scores by its best chunk |
+| Query | Check-in activities, plus the notes only when the user shares notes with AI. Never stored or logged |
+| Gate and score | A post passes on a condition match or a cosine of at least 0.30; its semantic score is the cosine rescaled from 0.30 to 1 |
+| Fallback | If the query embedding fails (3 s timeout), the keyword path runs as before. Each fallback is logged as a warning with the count of fallbacks and searches since the process started |
+| Ranking | A post with no vector yet gets a semantic score of 0, so it can pass only on a condition match and ranks below an embedded post of equal condition match |
+| Index | Search is an exact scan. Add an HNSW index when `findNearestPosts` is above 50 ms at p95 over a day of production check-ins, or the chunk table passes 100000 rows |
+| Sweeps | Run inside the server process. Two instances (a blue/green swap) may sweep the same post once each; writes are upserts, so the cost is a duplicate model call, never a wrong result |
+| Flag | `RAG_ENABLED`, default off |
+
+**Risk flag.** For a mood below 4 a post is recommended only when a model (`gemini-3.1-flash-lite`) cleared its current text as not showing a crisis. A sweep every 5 minutes classifies posts (batch 20, 10 s timeout, 5 tries per text, then an error log; a post that used its tries is tried again after 24 hours, and every pass logs an error with the number of posts still unclassified) and stores the verdict in `PostRiskAssessment`. Flagged, unclassified and edited-since posts are dropped, popular fallback posts included. A Hebrew and English phrase list stays as a backup. Flag `RISK_FLAG_ENABLED`, default off, independent of `RAG_ENABLED`. Before enabling: check Google's data terms and the privacy page text.
+
 ---
 
 ## Scripts
@@ -674,6 +692,8 @@ DATABASE_URL
 JWT_SECRET
 GOOGLE_AI_API_KEY / OPENAI_API_KEY (ANTHROPIC_API_KEY only if the `anthropic` provider is used; the prod chain is OpenAI then Google, and the deploy script no longer reads an Anthropic secret). `GOOGLE_FREE_AI_API_KEY` is for local development only: production ignores it and the deploy script does not read it.
 ```
+
+Optional flags, both default off: `RAG_ENABLED` (post embeddings and search by meaning; needs the Bedrock permission for the embedding model) and `RISK_FLAG_ENABLED` (model risk flag for low-mood recommendations).
 
 Required: `SERVER_API_VERSION` (no default). Optional chat: `CHAT_SERVICE_URL` (for example `http://chat:8080`), `CHAT_SERVICE_API_VERSION` (the chat service's own API version, same value as its `CHAT_API_VERSION`; both URL and version must be set for chat to be on) and `CHAT_INTERNAL_API_KEY` (same value as the chat service). Chat events also need `REDIS_HOST`.
 
