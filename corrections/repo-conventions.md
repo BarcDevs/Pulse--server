@@ -242,3 +242,11 @@ The TODO pass reached "Real email verification at signup", which sat in a leftov
 **Correction:** "You should always cleanup after u"
 
 **How to apply:** before the final report of any run, check and remove what the run created: worktrees (`git worktree list`, then remove, `git branch -d` once `git cherry` is clean, delete the folder if removal left it), the test Postgres compose project (`docker-compose -p <worktree-name> -f docker-compose.test.yml down`), temp scripts and logs, and the `records.lock` if it was written. Then list what is left and say so in the report.
+
+## 09/12/2026 — Remove every leftover when a model or provider leaves prod
+
+**Correct fact:** When a provider or model is taken out of production, grep all three Pulse repos, the deploy script, docs and the pulse-deploy skill for it and remove every reference in the same change. Do not leave unused secret reads, env vars or docs behind.
+
+**Lesson:** Anthropic left the prod chain on 10/10/2026 but ec2-redeploy.sh still fetched pulse/app/ANTHROPIC_API_KEY under set -e, so deleting the secret (which costs money) would have failed every deploy. Found only when Bar scheduled the secret for deletion.
+
+**Source:** Bar, 2026-12-09

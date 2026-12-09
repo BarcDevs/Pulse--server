@@ -148,3 +148,13 @@ either without that comparison.
 **Rejected:** Bedrock Knowledge Bases with OpenSearch Serverless ($0.339 per OCU-hour); a dedicated graph database.
 
 **Source:** Terminal and artifact comments, 17 Nov 2026
+
+## 09/12/2026 — Prod primary model: gpt-6.2-sol replaces gpt-6.1-sol
+
+**Decision:** openaiModel default in config/default.ts is gpt-6.2-sol; the fallback gemini-3.1-flash-lite is unchanged; aiGeneration.timeoutMs goes from 15000 to 20000. Audit sol62 (8 reps x 11 scenarios, 3 judges): cross-vendor mean 7.39 vs 7.23 (tie), composite 88.7 vs 83.0, about half the cost per request.
+
+**Why over alternatives:** Bar said to switch after the audit showed no quality loss and far fewer output tokens; 50% discount until 15/01/2027. Risk: 5 of 88 calls over 15 s (slowest 18.9 s), hence the longer timeout. generateFromChain retries the primary once, so two timeouts in a row can pass the 30 s proxy cut.
+
+**Rejected:** Moving to AWS Bedrock (no advantage, global inference profiles only, more complexity); staying on 6.1.
+
+**Source:** Bar, interactive session, 2026-12-09

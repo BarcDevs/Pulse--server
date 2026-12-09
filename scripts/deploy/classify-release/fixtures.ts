@@ -37,6 +37,8 @@ export const HELD_FIXTURES: Record<string, string[]> = {
     ai: [
         'src/services/aiProviders/OpenAIProvider.ts',
         'src/services/aiInsightGeneratorService.ts',
+        'src/services/aiModelService.ts',
+        'src/types/aiModel.ts',
         'src/lib/prompts/anything.ts',
         'src/lib/dailyObservation/observationAiGenerator.ts',
         'src/lib/progressInsights/summaryResolver.ts',

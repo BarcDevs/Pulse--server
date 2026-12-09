@@ -10,6 +10,7 @@ jest.mock('../../controllers/swaggerController', () => ({
 jest.mock('../../middlewares/errorHandler', () => ({
     errorHandler: jest.fn()
 }))
+jest.mock('../../routes/aiModelRoute', () => 'aiModelRoute')
 jest.mock('../../routes/authRoute', () => 'authRoute')
 jest.mock('../../routes/checkInRoute', () => 'checkInRoute')
 jest.mock('../../routes/devRoute', () => 'devRoute')

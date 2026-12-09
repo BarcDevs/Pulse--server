@@ -495,6 +495,7 @@ Login keeps the older rule (8+ characters, a letter and a digit) so existing acc
 | `GET` | `/api/{version}/support/tickets/:ticketId` | Cookie, `ADMIN` | - | One ticket with its replies |
 | `GET` | `/api/{version}/support/claude/tickets` | Bearer `SUPPORT_READER_SECRET` | 30 valid reads/15min in total, 10 failed (401) attempts/15min/IP | Ticket summaries for the Claude reader: id, topic, createdAt, status, short redacted excerpt, masked sender email, no user id |
 | `GET` | `/api/{version}/support/claude/tickets/:ticketId` | Bearer `SUPPORT_READER_SECRET` | same as the list | One ticket for the Claude reader with the full message redacted (emails, phones, long numbers; links cut to domain and the first path segment when it reads as a page name), masked sender email, no replies, no user id |
+| `GET` | `/api/{version}/ai/model` | None (open for now, to be locked to the admin dashboard) | 30/min/IP | The AI models running now: `checkIn.chain` (provider and model, primary first, from the server config) and `chat` (`status` `ok` with `primary` and `fallback` read from the chat service, `disabled` when chat is not configured, `unavailable` when it does not answer in 3 s). Always 200, names only |
 | `POST` | `/api/{version}/launch-funnel/open` | None (no CSRF) | 30/hour | Record a Launch Mailer `lm` token as opened and set the `launch_token` cookie; signup (email or Google) then records it as registered; `POST /auth/guest` records it as a guest |
 | `GET` | `/api/{version}/launch-funnel` | Bearer `LAUNCH_FUNNEL_SECRET` | - | `{ opened, guests, registered }` distinct tokens for preflight; 401 without the secret |
 | `POST` | `/api/{version}/referral` | None (no CSRF) | 30/hour | Set the `referral_source` cookie from a shared link's `ref`, `utm_source` and `utm_campaign` (each optional, at least one); the first user created afterwards (guest, signup, Google) is stored with them in `UserReferral`; each call also stores one `ReferralVisit` row (source only, no visitor id) |
@@ -671,7 +672,7 @@ SERVER_API_VERSION
 ORIGIN
 DATABASE_URL
 JWT_SECRET
-GOOGLE_AI_API_KEY / GOOGLE_FREE_AI_API_KEY / OPENAI_API_KEY (ANTHROPIC_API_KEY only if the `anthropic` provider is used; the prod chain is OpenAI then Google, and the deploy script no longer reads an Anthropic secret)
+GOOGLE_AI_API_KEY / OPENAI_API_KEY (ANTHROPIC_API_KEY only if the `anthropic` provider is used; the prod chain is OpenAI then Google, and the deploy script no longer reads an Anthropic secret). `GOOGLE_FREE_AI_API_KEY` is for local development only: production ignores it and the deploy script does not read it.
 ```
 
 Required: `SERVER_API_VERSION` (no default). Optional chat: `CHAT_SERVICE_URL` (for example `http://chat:8080`), `CHAT_SERVICE_API_VERSION` (the chat service's own API version, same value as its `CHAT_API_VERSION`; both URL and version must be set for chat to be on) and `CHAT_INTERNAL_API_KEY` (same value as the chat service). Chat events also need `REDIS_HOST`.

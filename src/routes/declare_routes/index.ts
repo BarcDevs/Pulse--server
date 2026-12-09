@@ -10,6 +10,7 @@ import { swagger } from '../../controllers/swaggerController'
 import { errorFactory } from '../../errors/factory/ErrorFactory'
 import { errorHandler } from '../../middlewares/errorHandler'
 import { swaggerSpec } from '../../utils/swagger'
+import aiModelRoute from '../aiModelRoute'
 import authRoute from '../authRoute'
 import chatRoute from '../chatRoute'
 import checkInRoute from '../checkInRoute'
@@ -66,6 +67,7 @@ export const declareRoutes = (app: Express) => {
     }
 
 
+    app.use(baseRoute('ai'), aiModelRoute)
     app.use(baseRoute('auth'), authRoute)
     app.use(baseRoute('chat'), chatRoute)
     app.use(baseRoute('check-in'), checkInRoute)
