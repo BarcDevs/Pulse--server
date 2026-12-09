@@ -268,3 +268,18 @@ The playoff outputs above merged with `gemini-3.1-flash-lite` (8 reps, same prom
   - (Fixed 12/10/2026.) There was no shared prompt-rules builder: `languageInstruction` existed as two copies and the progress and check-in feedback prompts had none; the progress prompt had no language directive. All prompts now live in `src/lib/prompts/` and share `sharedInstructions.ts`.
 
 **Decision (10/10/2026, owner):** primary `gpt-6.1-sol`, single fallback `gemini-3.1-flash-lite`, Anthropic out of the prod chain until a new audit brings it back (the fallback was chosen over sonnet-5-5 for speed: a slow fallback inside a check-in request that the Next.js proxy cuts at 30 s is the larger risk). Recorded in `decisions/ai-and-rag.md`.
+
+### Update 09/12/2026: gpt-6.2-sol vs gpt-6.1-sol (check-in, run id `sol62`)
+
+8 reps x 11 scenarios per model (176 calls), three blind judges (claude-sonnet-5-5 as a subagent because the Anthropic API key returned 401, gpt-6.1-sol and gemini-3.8-flash through the API). 50% discount on 6.2 until 15/01/2027 is not in the cost column.
+
+| Model | Composite | Cross-vendor mean | claude-sonnet-5-5 | gpt-6.1-sol | gemini-3.8-flash | Rule pass | Errors | >15s | p95 | Out / reasoning tok | $/1k req (list) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| gpt-6.2-sol | 88.7 | 7.39 | 6.64 | 8.00 | 8.14 | 100% | 0 | 5 | 15.1 s | 63 / 12 | $1.615 |
+| gpt-6.1-sol | 83.0 | 7.23 | 6.00 | (self) | 8.45 | 100% | 0 | 3 | 14.1 s | 256 / 201 | $3.544 |
+
+- **Quality is a tie** (cross-vendor gap 0.16, under the 0.5 threshold). The report's plain "judge mean" (8.07 vs 8.45) is not comparable: 6.1 skips its own judge, so its mean is the Gemini score alone. Judge by judge, Claude prefers 6.2 and Gemini prefers 6.1 slightly.
+- **Cost:** 6.2 writes about a quarter of the tokens, so it is about half the price per request at the same list price, before the discount.
+- **Risk:** 6.2 had 5 calls over 15 s (slowest 18.9 s) against the 15 s `aiGeneration.timeoutMs`; those fall to the fallback.
+
+**Decision (09/12/2026, owner):** primary `gpt-6.2-sol`, fallback unchanged. `openaiModel` default in `config/default.ts` changed to `gpt-6.2-sol`, and `aiGeneration.timeoutMs` raised from 15000 to 20000 so the 5 slow calls (slowest 18.9 s) finish on the primary instead of timing out. Note: `generateFromChain` retries the primary once (1 s delay) before the fallback, so two timeouts in a row can take about 41 s plus the fallback, past the 30 s Next.js proxy cut (it was about 31 s at 15 s). Rare (both calls slow), not changed. `pulse--chat` default `OPENAI_MODEL` also moved to `gpt-6.2-sol` until its own audit.
