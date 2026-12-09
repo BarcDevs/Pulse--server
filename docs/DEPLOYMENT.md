@@ -11,7 +11,7 @@ Full history of the ASG/fixed-IP migration (why, and how each step was done/veri
 | Resource | Value |
 |---|---|
 | AWS account | `110015905368` (Bardevs) |
-| Server ASG | `pulse-server-asg` (min=max=1, `subnet-0efbb5ecf1bd12185`), launch template `pulse-server-lt` (`lt-02283631f77464afa`), `t3.micro`. Replaces a standalone instance — the ASG re-launches automatically on failure. |
+| Server ASG | `pulse-server-asg` (min=max=1, `subnet-0efbb5ecf1bd12185`), launch template `pulse-server-lt` (`lt-02283631f77464afa`), `t3.small` (verified 07/12/2026; runs client, server and chat). Replaces a standalone instance — the ASG re-launches automatically on failure. |
 | Server fixed private IP | `172.31.16.100` — a dedicated secondary ENI (`eni-0a923c09357bb745b`) the ASG instance attaches to itself at boot (`scripts/deploy/asg-boot.sh`), so this address survives instance replacement. The client's `/api` proxy is baked to this IP. |
 | RDS instance | `pulse-db` — `pulse-db.cpwwgeuy62ph.eu-central-1.rds.amazonaws.com:5432`, Postgres 17.10, `db.t4g.micro` (moved from `db.t3.micro` on 19 Nov 2026), encrypted, deletion-protected, not publicly accessible |
 | Domain | `pulserehab.app` (Cloudflare, proxied) → Cloudflare Tunnel → client EC2 (`cloudflared` container, outbound-only; token in `pulse/client/CLOUDFLARE_TUNNEL_TOKEN`). The client SG has no public 80/443 ingress. The client's Elastic IP `52.58.214.220` (`eipalloc-000be881665f41959`) is no longer on the request path. Client is the public front door, proxying `/api/:path*` to the server's fixed private IP over the private VPC. |
