@@ -2,12 +2,14 @@ import { riskFlagConfig } from '../../constants/recommendations/riskFlag'
 import { postContentHash } from '../../lib/recommendations/postContentHash'
 import { classifyPosts } from '../../lib/recommendations/riskClassifier'
 import * as model from '../../models/postRiskAssessmentModel'
+import { hasPaidGoogleKey } from '../../services/aiProviders/ProviderFactory'
 import { sweepPostRisk } from '../../services/postRiskSweepService'
 import logger from '../../utils/logger'
 
 jest.mock('../../lib/recommendations/riskClassifier')
 jest.mock('../../models/postRiskAssessmentModel')
 jest.mock('../../utils/logger')
+jest.mock('../../services/aiProviders/ProviderFactory')
 
 const { modelId, maxAttempts, retryAfterMs } = riskFlagConfig
 
@@ -40,6 +42,7 @@ const onePendingRound = (...posts: ReturnType<typeof post>[]) => {
 describe('sweepPostRisk', () => {
     beforeEach(() => {
         jest.mocked(model.findAssessments).mockResolvedValue([])
+        jest.mocked(hasPaidGoogleKey).mockReturnValue(true)
     })
 
     afterEach(() => {
@@ -210,6 +213,18 @@ describe('sweepPostRisk', () => {
 
         expect(logger.error).toHaveBeenCalledWith(
             expect.stringContaining('3 posts unclassified')
+        )
+    })
+
+    it('does not send posts to Google without a paid key in production', async () => {
+        jest.mocked(hasPaidGoogleKey).mockReturnValue(false)
+
+        await expect(sweepPostRisk()).resolves.toBe(0)
+
+        expect(classifyPosts).not.toHaveBeenCalled()
+        expect(model.countPendingPosts).not.toHaveBeenCalled()
+        expect(logger.error).toHaveBeenCalledWith(
+            expect.stringContaining('paid GOOGLE_AI_API_KEY')
         )
     })
 })

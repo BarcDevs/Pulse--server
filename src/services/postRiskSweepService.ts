@@ -13,6 +13,8 @@ import {
 import { toLoggableError } from '../utils/loggableError'
 import logger from '../utils/logger'
 
+import { hasPaidGoogleKey } from './aiProviders/ProviderFactory'
+
 const {
     modelId,
     maxAttempts,
@@ -137,6 +139,12 @@ const sweepRound = async (
 // One pass over every pending post, in rounds of batchSize. A round that fails
 // is logged and its posts wait for the next pass
 export const sweepPostRisk = async (): Promise<number> => {
+    if (!hasPaidGoogleKey()) {
+        logger.error('Risk sweep skipped: production needs a paid GOOGLE_AI_API_KEY, different from the free key')
+
+        return 0
+    }
+
     const stuck = await countStuckPosts(modelId, maxAttempts)
 
     if (stuck) {
