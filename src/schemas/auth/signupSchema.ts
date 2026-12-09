@@ -27,6 +27,9 @@ export const signupSchema = z.object({
     acceptTerms: z.boolean().optional(),
     termsVersion: z.string()
         .max(TERMS_VERSION_MAX_LENGTH)
+        .optional(),
+    privacyVersion: z.string()
+        .max(TERMS_VERSION_MAX_LENGTH)
         .optional()
 })
 

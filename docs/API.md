@@ -64,7 +64,8 @@ Sets `accessToken` and `_csrf` cookies.
 | `email`     | string | yes      | Valid `.com` / `.net` email |
 | `password`  | string | yes      | Min 8 chars, letter + digit |
 | `acceptTerms` | boolean | no     | `true` when the user ticked the terms and privacy policy box. Stores `termsAcceptedAt` (server time) on the user |
-| `termsVersion` | string | no    | Which version of the terms and privacy policy was shown (max 60 chars). Stored with `termsAcceptedAt`, ignored when `acceptTerms` is not `true` |
+| `termsVersion` | string | no    | Version (date) of the terms that was shown, max 60 chars. Stored with `termsAcceptedAt`, ignored when `acceptTerms` is not `true` |
+| `privacyVersion` | string | no  | Version (date) of the privacy policy that was shown, max 60 chars. Stored in its own column next to `termsVersion`, same rules |
 
 Both consent fields are optional so older clients keep working; neither is returned in any user response.
 
@@ -156,7 +157,7 @@ Initiates the Google OAuth sign-in flow. Generates a state parameter, stores it 
 | Param      | Type   | Notes                                                                                   |
 |------------|--------|-----------------------------------------------------------------------------------------|
 | `redirect` | string | Path to open after sign-in                                                              |
-| `terms`    | string | Terms and privacy version the user accepted on the signup page (max 60 chars). Kept in an httpOnly `oauth_terms` cookie and written to `termsAcceptedAt`/`termsVersion` only if the callback creates a new account (or turns a guest into one). A login to an existing account never changes them |
+| `terms`, `privacy` | string | Terms version and privacy policy version the user accepted on the signup page (max 60 chars each, both needed). Kept in httpOnly `oauth_terms` and `oauth_privacy` cookies and written to `termsAcceptedAt`/`termsVersion`/`privacyVersion` only if the callback creates a new account (or turns a guest into one). A login to an existing account never changes them |
 
 **Response `302`** - Redirects to Google OAuth consent screen
 

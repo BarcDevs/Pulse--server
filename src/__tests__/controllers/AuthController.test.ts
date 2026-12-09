@@ -196,7 +196,8 @@ describe('AuthController', () => {
                     email: 'john@test.com',
                     password: 'Password123!',
                     acceptTerms: true,
-                    termsVersion: '2026-12-09'
+                    termsVersion: '2026-12-09',
+                    privacyVersion: '2026-12-10'
                 }
             }) as Request
 
@@ -208,7 +209,8 @@ describe('AuthController', () => {
             expect(authServices.signup).toHaveBeenCalledWith(
                 expect.objectContaining({
                     termsAcceptedAt: expect.any(Date),
-                    termsVersion: '2026-12-09'
+                    termsVersion: '2026-12-09',
+                    privacyVersion: '2026-12-10'
                 })
             )
             expect(authServices.signup).toHaveBeenCalledWith(
@@ -229,7 +231,8 @@ describe('AuthController', () => {
                     lastName: 'Doe',
                     email: 'john@test.com',
                     password: 'Password123!',
-                    termsVersion: '2026-12-09'
+                    termsVersion: '2026-12-09',
+                    privacyVersion: '2026-12-10'
                 }
             }) as Request
 
@@ -802,7 +805,8 @@ describe('AuthController', () => {
                     email: 'new@test.com',
                     password: 'Mango-Kite-Plum-7!',
                     acceptTerms: true,
-                    termsVersion: '2026-12-09'
+                    termsVersion: '2026-12-09',
+                    privacyVersion: '2026-12-10'
                 }
             }) as unknown as Request
 
@@ -812,7 +816,8 @@ describe('AuthController', () => {
                 guest.id,
                 expect.objectContaining({
                     termsAcceptedAt: expect.any(Date),
-                    termsVersion: '2026-12-09'
+                    termsVersion: '2026-12-09',
+                    privacyVersion: '2026-12-10'
                 })
             )
             expect(authServices.upgradeGuest).toHaveBeenCalledWith(

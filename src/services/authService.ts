@@ -39,16 +39,24 @@ import type {
 } from '../types/data/UserType'
 
 export type UpgradeAccountType =
-    Omit<UpgradeGuestType, 'acceptTerms' | 'termsVersion'>
-    & Pick<NewUserType, 'termsAcceptedAt' | 'termsVersion'>
+    Omit<
+        UpgradeGuestType,
+        'acceptTerms' | 'termsVersion' | 'privacyVersion'
+    >
+    & Pick<
+        NewUserType,
+        'termsAcceptedAt' | 'termsVersion' | 'privacyVersion'
+    >
 
 export const recordTermsAcceptance = (
     userId: string,
-    termsVersion: string
+    termsVersion: string,
+    privacyVersion: string
 ): Promise<void> =>
     authModel.recordTermsAcceptance(
         userId,
-        termsVersion
+        termsVersion,
+        privacyVersion
     )
 
 export const getUser = async (

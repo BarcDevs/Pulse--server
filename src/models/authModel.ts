@@ -68,13 +68,15 @@ export const getUserByUsername = async (
 
 export const recordTermsAcceptance = async (
     userId: string,
-    termsVersion: string
+    termsVersion: string,
+    privacyVersion: string
 ): Promise<void> => {
     await Prisma.user.update({
         where: { id: userId },
         data: {
             termsAcceptedAt: new Date(),
-            termsVersion
+            termsVersion,
+            privacyVersion
         }
     })
 }

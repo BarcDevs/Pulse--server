@@ -66,6 +66,7 @@ export type ServerUserType = Prettify<
         deleteAccountAttempts: number
         termsAcceptedAt?: Date | null
         termsVersion?: string | null
+        privacyVersion?: string | null
     }
 >
 
@@ -78,4 +79,5 @@ export type NewUserType = {
     isGuest?: boolean
     termsAcceptedAt?: Date
     termsVersion?: string
+    privacyVersion?: string
 }

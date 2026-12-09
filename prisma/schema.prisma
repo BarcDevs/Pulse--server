@@ -29,9 +29,10 @@ model User {
   deletedAt               DateTime?
   emailVerifiedAt         DateTime?
   // When the user accepted the terms and privacy policy at signup, and which
-  // version of them. Null for accounts made before this was recorded.
+  // version of each (the two documents are dated separately). Null for accounts made before this was recorded.
   termsAcceptedAt         DateTime?
   termsVersion            String?
+  privacyVersion          String?
 
   confirmEmailOTP        Int?
   confirmEmailExpiration DateTime?

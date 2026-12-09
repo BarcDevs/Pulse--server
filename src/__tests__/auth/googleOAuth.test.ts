@@ -251,10 +251,11 @@ describe('Google OAuth', () => {
 
                 const response = await supertest(App)
                     .get(googleSignInEndpoint)
-                    .query({ terms: '2026-12-09' })
+                    .query({ terms: '2026-12-09', privacy: '2026-12-10' })
 
-                expect([response.headers['set-cookie']].flat().join(';'))
-                    .toContain('oauth_terms=2026-12-09')
+                const cookies = [response.headers['set-cookie']].flat().join(';')
+                expect(cookies).toContain('oauth_terms=2026-12-09')
+                expect(cookies).toContain('oauth_privacy=2026-12-10')
             })
 
             it('ignores a terms version that is too long', async () => {
@@ -262,10 +263,10 @@ describe('Google OAuth', () => {
 
                 const response = await supertest(App)
                     .get(googleSignInEndpoint)
-                    .query({ terms: 'x'.repeat(200) })
+                    .query({ terms: 'x'.repeat(200), privacy: '2026-12-10' })
 
                 expect([response.headers['set-cookie']].flat().join(';'))
-                    .not.toContain('oauth_terms')
+                    .not.toContain('oauth_privacy')
             })
 
             it(
@@ -633,11 +634,12 @@ describe('Google OAuth', () => {
                         }),
                         [
                             `accessToken=${createAuthToken(guest)}`,
-                            'oauth_terms=2026-12-09'
+                            'oauth_terms=2026-12-09',
+                            'oauth_privacy=2026-12-10'
                         ]
                     )
 
-                    expect(spy).toHaveBeenCalledWith('guest-id', '2026-12-09')
+                    expect(spy).toHaveBeenCalledWith('guest-id', '2026-12-09', '2026-12-10')
                     spy.mockRestore()
                 })
 
@@ -653,7 +655,8 @@ describe('Google OAuth', () => {
                         }),
                         [
                             `accessToken=${createAuthToken(guest)}`,
-                            'oauth_terms=2026-12-09'
+                            'oauth_terms=2026-12-09',
+                            'oauth_privacy=2026-12-10'
                         ]
                     )
 

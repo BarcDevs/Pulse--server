@@ -20,5 +20,6 @@ export const excludedUserFields: (keyof ServerUserType)[] = [
     'googleId',
     'active',
     'termsAcceptedAt',
-    'termsVersion'
+    'termsVersion',
+    'privacyVersion'
 ]

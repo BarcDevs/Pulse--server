@@ -103,12 +103,17 @@ export const generateRandomUsername = () => {
 // nothing is recorded
 export const buildTermsAcceptance = (
     acceptTerms?: boolean,
-    termsVersion?: string
-): Pick<NewUserType, 'termsAcceptedAt' | 'termsVersion'> =>
+    termsVersion?: string,
+    privacyVersion?: string
+): Pick<
+    NewUserType,
+    'termsAcceptedAt' | 'termsVersion' | 'privacyVersion'
+> =>
     acceptTerms
         ? {
             termsAcceptedAt: new Date(),
-            termsVersion
+            termsVersion,
+            privacyVersion
         }
         : {}
 

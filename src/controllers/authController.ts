@@ -117,6 +117,7 @@ export const signup = async (
     const {
         acceptTerms,
         termsVersion,
+        privacyVersion,
         ...accountData
     } = userData
 
@@ -125,7 +126,8 @@ export const signup = async (
             ...accountData,
             ...buildTermsAcceptance(
                 acceptTerms,
-                termsVersion
+                termsVersion,
+                privacyVersion
             ),
             username:
                 userData.username
@@ -228,6 +230,7 @@ export const upgradeGuest = async (
     const {
         acceptTerms,
         termsVersion,
+        privacyVersion,
         ...accountData
     } = upgrade
 
@@ -237,7 +240,8 @@ export const upgradeGuest = async (
             ...accountData,
             ...buildTermsAcceptance(
                 acceptTerms,
-                termsVersion
+                termsVersion,
+                privacyVersion
             )
         }
     )
@@ -587,19 +591,28 @@ export const googleSignIn = async (
 
     res.cookie('oauth_state', state, oauthCookieOptions)
 
-    // The signup page sends the terms version only after the box is ticked
-    const termsVersion =
-        typeof req.query.terms === 'string'
-        && req.query.terms.length <= TERMS_VERSION_MAX_LENGTH
-            ? req.query.terms
+    // The signup page sends both versions only after the box is ticked
+    const readVersion = (value: unknown) =>
+        typeof value === 'string'
+        && value.length <= TERMS_VERSION_MAX_LENGTH
+            ? value
             : null
 
-    if (termsVersion)
+    const termsVersion = readVersion(req.query.terms)
+    const privacyVersion = readVersion(req.query.privacy)
+
+    if (termsVersion && privacyVersion) {
         res.cookie(
             'oauth_terms',
             termsVersion,
             oauthCookieOptions
         )
+        res.cookie(
+            'oauth_privacy',
+            privacyVersion,
+            oauthCookieOptions
+        )
+    }
 
     if (redirect)
         res.cookie(
@@ -623,9 +636,11 @@ export const googleCallback = async (
 
     const storedRedirect = req.cookies?.oauth_redirect
     const storedTerms = req.cookies?.oauth_terms
+    const storedPrivacy = req.cookies?.oauth_privacy
     res.clearCookie('oauth_state')
     res.clearCookie('oauth_redirect')
     res.clearCookie('oauth_terms')
+    res.clearCookie('oauth_privacy')
 
     if (
         !state
@@ -662,10 +677,14 @@ export const googleCallback = async (
     const isRegistration = user.id === guestId
         || Date.now() - user.createdAt.getTime() < newGoogleUserWindowMs
     if (isRegistration) {
-        if (typeof storedTerms === 'string')
+        if (
+            typeof storedTerms === 'string'
+            && typeof storedPrivacy === 'string'
+        )
             await authServices.recordTermsAcceptance(
                 user.id,
-                storedTerms
+                storedTerms,
+                storedPrivacy
             )
         await trackLaunchRegistration(req, res)
         await trackReferral(req, res, user.id, true)
