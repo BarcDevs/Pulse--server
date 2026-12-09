@@ -63,9 +63,9 @@ Done (branch `fix/ai-prompt-quality`, merged into `development`):
 
 Sanitising and output validation: done 13/10/2026 (see DONE).
 
-## AI MODEL AUDIT: GPT-6.2-SOL (added 02/12/2026, not urgent)
+## AI MODEL AUDIT: GPT-6.2-SOL (added 02/12/2026; audit done 09/12/2026, default switched to 6.2, deploy pending; still open: check `cached_tokens`, and that prod has no `OPENAI_MODEL` override)
 
-Rerun the check-in audit (`docs/AI-MODEL-AUDIT.md`) comparing `gpt-6.2-sol` with the current primary `gpt-6.1-sol`. Why: 6.2 is a point release at the same list price, and OpenAI's mail to the owner says it is 50% off until 15/01/2027 (standard-tier text through the Responses or Chat Completions API, Codex excluded; not confirmed on OpenAI's public pages). Not covered by any source: Hebrew quality, instruction following, tone, latency. Also check `cached_tokens` on our Chat Completions calls (one vendor test found the top-level `instructions` field of the Responses API not cached on 6.2). The chat audit (today or tomorrow) already includes 6.2; this one for check-in can wait.
+Result in `docs/AI-MODEL-AUDIT.md` (update 09/12/2026). Original note: rerun the check-in audit (`docs/AI-MODEL-AUDIT.md`) comparing `gpt-6.2-sol` with the current primary `gpt-6.1-sol`. Why: 6.2 is a point release at the same list price, and OpenAI's mail to the owner says it is 50% off until 15/01/2027 (standard-tier text through the Responses or Chat Completions API, Codex excluded; not confirmed on OpenAI's public pages). Not covered by any source: Hebrew quality, instruction following, tone, latency. Also check `cached_tokens` on our Chat Completions calls (one vendor test found the top-level `instructions` field of the Responses API not cached on 6.2). The chat audit (today or tomorrow) already includes 6.2; this one for check-in can wait.
 
 ---
 

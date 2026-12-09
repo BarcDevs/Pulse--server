@@ -90,7 +90,7 @@ export default {
         anthropicModel: 'claude-sonnet-5',
         googleFreeModel: 'gemini-3.1-flash-lite',
         googleModel: 'gemini-3.1-pro-preview',
-        openaiModel: 'gpt-6.1-sol',
+        openaiModel: 'gpt-6.2-sol',
         openaiApiKey: '',
         // Chat completions endpoint. Only the load test changes it, to point at the fake model server
         openaiBaseUrl: 'https://api.openai.com/v1',
@@ -102,7 +102,7 @@ export default {
     aiGeneration: {
         maxOutputTokens: 1000,
         temperature: 0.7,
-        timeoutMs: 15000
+        timeoutMs: 20000
     },
     logging: {
         dir: 'logs',
