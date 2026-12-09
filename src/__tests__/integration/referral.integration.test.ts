@@ -1,6 +1,9 @@
 import {
     getReferralStats,
-    recordReferral
+    markRegistered,
+    markStep,
+    recordReferral,
+    recordVisit
 } from '../../services/referralService'
 import Prisma from '../../utils/prismaClient'
 
@@ -68,5 +71,43 @@ describe('Referral rows — Integration', () => {
             verified: 0,
             deleted: 1
         }])
+    })
+
+    it('stores a visit with no user', async () => {
+        await recordVisit({
+            source: 'reddit-post1',
+            utmSource: 'reddit'
+        })
+
+        const rows = await Prisma.referralVisit.findMany()
+        expect(rows).toHaveLength(1)
+        expect(rows[0]).toMatchObject({
+            source: 'reddit-post1',
+            utmSource: 'reddit'
+        })
+    })
+
+    it('keeps the first time of each funnel step', async () => {
+        const user = await makeUser('stepper', true)
+        await recordReferral(user.id, { source: 'reddit-post1' })
+
+        await markStep(user.id, 'saveDialog')
+        const first = await Prisma.userReferral.findFirstOrThrow()
+        await markStep(user.id, 'saveDialog')
+        await markRegistered(user.id)
+        const after = await Prisma.userReferral.findFirstOrThrow()
+
+        expect(first.saveDialogAt).not.toBeNull()
+        expect(after.saveDialogAt).toEqual(first.saveDialogAt)
+        expect(after.registeredAt).not.toBeNull()
+        expect(after.dashboardAt).toBeNull()
+    })
+
+    it('ignores a step of a user with no referral', async () => {
+        const user = await makeUser('no-referral', true)
+
+        await expect(markStep(user.id, 'dashboard'))
+            .resolves.toBeUndefined()
+        expect(await Prisma.userReferral.count()).toBe(0)
     })
 })

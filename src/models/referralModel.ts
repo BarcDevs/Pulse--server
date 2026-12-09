@@ -32,6 +32,27 @@ export const createIfAbsent = async (
     })
 }
 
+export const createVisit = async (
+    data: ReferralData
+): Promise<void> => {
+    await Prisma.referralVisit.create({ data })
+}
+
+// First time wins: only a row that has no time for the step yet is touched.
+// A user with no referral has no row, so nothing happens for them
+export const markStep = async (
+    userId: string,
+    step: 'registeredAt' | 'saveDialogAt' | 'dashboardAt'
+): Promise<void> => {
+    await Prisma.userReferral.updateMany({
+        where: {
+            userId,
+            [step]: null
+        },
+        data: { [step]: new Date() }
+    })
+}
+
 // A referral row is never deleted: when its user is purged the row stays with
 // userId null, so the LEFT JOIN keeps it and counts it as `deleted`
 export const getStats = (
