@@ -42,6 +42,16 @@ collaborator/agent can read, each shaped `index.md` + `<topic>.md` files + `arch
 **The `decision-recorder` mod records most entries; if it misses one, write it by hand, same turn.** Either way, commit the record right away as its own `docs` commit (records exception under Git & Commits).
 **Supersession = move, not append-in-place** — moved to `archive/<topic>.md`, not edited in place. The archived entry keeps its original heading and full text verbatim, plus a one-line "archived <date> — why" tag; never replace the content with just a reason.
 
+## Review Suggestions Log
+
+Every non-blocking finding from a review agent (`review-agents`, `/code-review`, any other review pass: LOW, MEDIUM and INFO suggestions that do not block the change) that is **not fixed in the same change** is written to `docs/review-suggestions.md`. It never disappears with the conversation: the log is what a later focused cleanup pass works from.
+- One row per finding: date, severity, file, one-line suggestion, what was reviewed, status (`open` / `done`).
+- Blocking findings (HIGH/CRITICAL, any ESCALATE) are fixed or stop the change. They are never logged instead.
+- Skip pure taste and anything the review itself calls acceptable. Check for a duplicate row (same file and suggestion) first.
+- Write the rows in the same turn the review finishes. Short summaries only: the repo may be public, so no exploit paths, secrets or log data.
+- The fixer routine (`prod-error-fixer`, step 5) already files its LOW/MEDIUM findings as `[review]` GitHub issues: such an issue is the record, do not duplicate it here.
+- A cleanup pass takes the `open` rows, fixes them, and flips each to `done` with the commit hash.
+
 ## File Structure
 See `docs/STRUCTURE.md` for the full directory layout and subdirectory rules.
 
