@@ -1,6 +1,9 @@
+import { appConfig } from '../../../config'
 import { recommendationsConfig } from '../../constants/recommendations'
+import { postContentHash } from '../../lib/recommendations/postContentHash'
 import * as checkInModel from '../../models/checkInModel'
 import * as forumModel from '../../models/forumModel'
+import * as riskModel from '../../models/postRiskAssessmentModel'
 import * as recommendationsModel from '../../models/recommendationsModel'
 import {
     generateRecommendations,
@@ -12,6 +15,7 @@ import { prismaMock } from '../setup/jestSetup'
 
 jest.mock('../../models/checkInModel')
 jest.mock('../../models/forumModel')
+jest.mock('../../models/postRiskAssessmentModel')
 jest.mock('../../models/queries/postQuery', () => ({
     postInclude: jest.fn(() => ({})),
     anonymizeAuthor: jest.fn((author) => author),
@@ -152,5 +156,75 @@ describe('popular fallback posts and the risk filter', () => {
         const result = await getRecommendations(USER_ID)
 
         expect(result.posts).toHaveLength(1)
+    })
+})
+
+describe('the model risk flag for a low mood', () => {
+    const lowMoodCheckIn = { ...checkIn, moodScore: 2 } as CheckInType
+    const clearedPost = makePost('post-cleared', 'author-1')
+    const flaggedPost = makePost('post-flagged', 'author-2')
+    const unclassifiedPost = makePost('post-unclassified', 'author-3')
+    const editedPost = makePost('post-edited', 'author-4')
+    const assessment = (post: PostType, flagged: boolean | null, hash?: string) => ({
+        postId: post.id,
+        contentHash: hash ?? postContentHash(post.title, post.body),
+        flagged,
+        model: 'm',
+        attempts: 0
+    })
+
+    const savedPostIds = async (mood: CheckInType) => {
+        ;(checkInModel.findCheckInById as jest.Mock).mockResolvedValue(mood)
+        ;(checkInModel.getCheckIns as jest.Mock).mockResolvedValue([mood])
+        ;(forumModel.getPosts as jest.Mock).mockResolvedValue([])
+        prismaMock.postRecommendation.findFirst.mockResolvedValue(null as never)
+        jest.spyOn(recommendationsModel, 'getCandidatePosts').mockResolvedValue([
+            clearedPost,
+            flaggedPost,
+            unclassifiedPost,
+            editedPost
+        ])
+        const saveSpy = jest.spyOn(recommendationsModel, 'saveSnapshot').mockResolvedValue(undefined)
+
+        await generateRecommendations(USER_ID, CHECKIN_ID)
+
+        return saveSpy.mock.calls.at(-1)![2].map((i) => i.postId)
+    }
+
+    beforeEach(() => {
+        jest.mocked(riskModel.findAssessments).mockResolvedValue([
+            assessment(clearedPost, false),
+            assessment(flaggedPost, true),
+            assessment(unclassifiedPost, null),
+            assessment(editedPost, false, 'hash of an older text')
+        ])
+    })
+
+    afterEach(() => {
+        jest.restoreAllMocks()
+    })
+
+    it('keeps only posts the model cleared for the text they have now', async () => {
+        jest.replaceProperty(appConfig, 'riskFlagEnabled', true)
+
+        await expect(savedPostIds(lowMoodCheckIn)).resolves.toEqual(['post-cleared'])
+    })
+
+    it('does not ask for verdicts when the flag is off', async () => {
+        jest.replaceProperty(appConfig, 'riskFlagEnabled', false)
+
+        const ids = await savedPostIds(lowMoodCheckIn)
+
+        expect(ids).toHaveLength(4)
+        expect(riskModel.findAssessments).not.toHaveBeenCalled()
+    })
+
+    it('does not apply to a mood of 4 or more', async () => {
+        jest.replaceProperty(appConfig, 'riskFlagEnabled', true)
+
+        const ids = await savedPostIds({ ...checkIn, moodScore: 5 } as CheckInType)
+
+        expect(ids).toHaveLength(4)
+        expect(riskModel.findAssessments).not.toHaveBeenCalled()
     })
 })

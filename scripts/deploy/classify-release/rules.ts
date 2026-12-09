@@ -27,8 +27,8 @@ export const HOLD_CATEGORIES: HoldCategory[] = [
         patterns: [
             /^src\/lib\/backgroundWorkers\.ts$/,
             /^src\/utils\/scheduleDailyJob\.ts$/,
-            /^src\/services\/(guestRetention|supportTicketRetention|accountDeletion|postEmbeddingSweep)Service\.ts$/,
-            /^src\/models\/(authModel|supportTicketModel|accountDeletionModel|checkInAiJobModel|aiInsightModel|checkInModel|profileModel|forumModel|recommendationsModel|postEmbeddingModel)\.ts$/,
+            /^src\/services\/(guestRetention|supportTicketRetention|accountDeletion|postEmbeddingSweep|postRiskSweep)Service\.ts$/,
+            /^src\/models\/(authModel|supportTicketModel|accountDeletionModel|checkInAiJobModel|aiInsightModel|checkInModel|profileModel|forumModel|recommendationsModel|postEmbeddingModel|postRiskAssessmentModel)\.ts$/,
             /^src\/constants\/time\.ts$/
         ]
     },

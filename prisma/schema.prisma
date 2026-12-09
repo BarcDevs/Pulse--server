@@ -113,6 +113,7 @@ model Post {
   viewedBy    PostView[]
   savedBy     SavedPost[]
   embeddings  PostEmbedding[]
+  riskAssessment PostRiskAssessment?
 
   @@index([authorId])
   @@index([category])
@@ -136,6 +137,18 @@ model PostEmbedding {
   embedding   Unsupported("vector(1024)")
 
   @@id([postId, model, chunkIndex])
+}
+
+// The model verdict on whether a post may show a crisis. flagged stays null
+// until a verdict arrives; attempts counts failed tries for this contentHash
+model PostRiskAssessment {
+  postId      String   @id
+  post        Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  contentHash String
+  flagged     Boolean?
+  model       String
+  attempts    Int      @default(0)
+  checkedAt   DateTime
 }
 
 model Reply {

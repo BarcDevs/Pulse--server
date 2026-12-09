@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto'
-
 import { appConfig } from '../../config'
 import {
     embeddingConfig,
@@ -7,6 +5,7 @@ import {
 } from '../constants/recommendations/embeddings'
 import { chunkText } from '../lib/recommendations/chunkText'
 import { embedTexts } from '../lib/recommendations/embeddingClient'
+import { postContentHash } from '../lib/recommendations/postContentHash'
 import {
     countPendingPosts,
     findPendingPosts,
@@ -18,9 +17,6 @@ import { toLoggableError } from '../utils/loggableError'
 import logger from '../utils/logger'
 
 const { modelId } = embeddingConfig
-
-const hashOf = (text: string) =>
-    createHash('sha256').update(text).digest('hex')
 
 type Post = {
     id: string
@@ -35,7 +31,7 @@ const embedPost = async ({
     body
 }: Post) => {
     const text = `${title}\n${body}`
-    const hash = hashOf(text)
+    const hash = postContentHash(title, body)
 
     if (await findStoredHash(id, modelId) === hash) {
         await markChecked(id, modelId)

@@ -6,7 +6,8 @@ export default {
     app: {
         start: 'Server is running on {0}',
         workersEnabled: true,
-        ragEnabled: false
+        ragEnabled: false,
+        riskFlagEnabled: false
     },
     server: {
         port: 3000,

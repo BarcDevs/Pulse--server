@@ -1,3 +1,4 @@
+import { appConfig } from '../../config'
 import {
     highRiskTags,
     recommendationsConfig as recConfig
@@ -5,6 +6,7 @@ import {
 import { dayInMs } from '../constants/time'
 import { selectDiversePosts } from '../lib/recommendations/diversitySelector'
 import { buildCheckInState } from '../lib/recommendations/inputModeling'
+import { postContentHash } from '../lib/recommendations/postContentHash'
 import {
     adaptWeights,
     computeConditionMatch,
@@ -13,6 +15,7 @@ import {
 } from '../lib/recommendations/scoring'
 import * as checkInModel from '../models/checkInModel'
 import * as forumModel from '../models/forumModel'
+import { findAssessments } from '../models/postRiskAssessmentModel'
 import * as recommendationsModel from '../models/recommendationsModel'
 import type { CheckInType } from '../types/data/CheckInType'
 import type { PostType } from '../types/data/PostType'
@@ -104,17 +107,39 @@ const applyEmotionalFiltering = (
     })
 }
 
+// With the risk flag on, a post is shown to a low mood only when the model
+// cleared the text it has now: flagged, unclassified and edited-since posts go
+const dropUnclearedPosts = async (
+    posts: PostType[]
+): Promise<PostType[]> => {
+    if (!appConfig.riskFlagEnabled || !posts.length) return posts
+
+    const assessments = new Map(
+        (await findAssessments(posts.map(({ id }) => id)))
+            .map((row) => [row.postId, row])
+    )
+
+    return posts.filter((post) => {
+        const assessment = assessments.get(post.id)
+
+        return assessment?.flagged === false
+            && assessment.contentHash === postContentHash(post.title, post.body)
+    })
+}
+
 // Every candidate source goes through here, popular fallbacks included
-const filterForMood = (
+const filterForMood = async (
     posts: PostType[],
     checkIn?: CheckInType
-): PostType[] => {
+): Promise<PostType[]> => {
     if (!checkIn || checkIn.moodScore > 5) return posts
 
-    return applyEmotionalFiltering(
-        posts,
-        buildCheckInState(checkIn).emotionalState
-    )
+    const { emotionalState } = buildCheckInState(checkIn)
+    const kept = applyEmotionalFiltering(posts, emotionalState)
+
+    return emotionalState === 'negative'
+        ? dropUnclearedPosts(kept)
+        : kept
 }
 
 const getRecentAuthorIds = (
@@ -211,7 +236,7 @@ export const generateRecommendations = async (
 
         candidates = filterByGating(candidates, state)
 
-        candidates = filterForMood(candidates, currentCheckIn)
+        candidates = await filterForMood(candidates, currentCheckIn)
 
         const recentAuthorIds = getRecentAuthorIds(
             candidates,
@@ -223,9 +248,13 @@ export const generateRecommendations = async (
                 filter: PostFilter.POPULAR,
                 limit: 10 - candidates.length
             })
+            const popularForMood = await filterForMood(
+                topEngagement,
+                currentCheckIn
+            )
             candidates = [
                 ...candidates,
-                ...filterForMood(topEngagement, currentCheckIn).filter(
+                ...popularForMood.filter(
                     (p) => !candidates.some(
                         (c) => c.id === p.id
                     )
@@ -329,7 +358,8 @@ const getFallbackPosts = async (
         filter: PostFilter.POPULAR,
         limit: 5
     })
-    return filterForMood(fallback, checkIn).map(mapPostToRecommendation)
+    return (await filterForMood(fallback, checkIn))
+        .map(mapPostToRecommendation)
 }
 
 export const getRecommendations = async (

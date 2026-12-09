@@ -1,0 +1,166 @@
+import { riskFlagConfig } from '../../constants/recommendations/riskFlag'
+import { postContentHash } from '../../lib/recommendations/postContentHash'
+import { classifyPosts } from '../../lib/recommendations/riskClassifier'
+import * as model from '../../models/postRiskAssessmentModel'
+import { sweepPostRisk } from '../../services/postRiskSweepService'
+import logger from '../../utils/logger'
+
+jest.mock('../../lib/recommendations/riskClassifier')
+jest.mock('../../models/postRiskAssessmentModel')
+jest.mock('../../utils/logger')
+
+const { modelId, maxAttempts } = riskFlagConfig
+
+const post = (id: string) => ({
+    id,
+    title: 'title',
+    body: `body ${id}`
+})
+
+const stored = (
+    id: string,
+    fields: Partial<Awaited<ReturnType<typeof model.findAssessments>>[number]>
+) => ({
+    postId: id,
+    contentHash: postContentHash('title', `body ${id}`),
+    flagged: false,
+    model: modelId,
+    attempts: 0,
+    ...fields
+})
+
+const onePendingRound = (...posts: ReturnType<typeof post>[]) => {
+    jest.mocked(model.countPendingPosts).mockResolvedValue(posts.length)
+    jest.mocked(model.findPendingPosts)
+        .mockResolvedValueOnce(posts)
+        .mockResolvedValueOnce([])
+}
+
+describe('sweepPostRisk', () => {
+    beforeEach(() => {
+        jest.mocked(model.findAssessments).mockResolvedValue([])
+    })
+
+    afterEach(() => {
+        jest.resetAllMocks()
+    })
+
+    it('does nothing when no post is pending', async () => {
+        jest.mocked(model.countPendingPosts).mockResolvedValue(0)
+
+        await expect(sweepPostRisk()).resolves.toBe(0)
+        expect(model.findPendingPosts).not.toHaveBeenCalled()
+    })
+
+    it('saves a verdict per post from one model call', async () => {
+        onePendingRound(post('a'), post('b'))
+        jest.mocked(classifyPosts).mockResolvedValue(
+            new Map([['a', true], ['b', false]])
+        )
+
+        await expect(sweepPostRisk()).resolves.toBe(2)
+
+        expect(classifyPosts).toHaveBeenCalledTimes(1)
+        expect(model.saveAssessment).toHaveBeenCalledWith({
+            postId: 'a',
+            contentHash: postContentHash('title', 'body a'),
+            flagged: true,
+            model: modelId,
+            attempts: 0
+        })
+        expect(model.saveAssessment).toHaveBeenCalledWith(
+            expect.objectContaining({
+                postId: 'b',
+                flagged: false
+            })
+        )
+    })
+
+    it('only moves checkedAt for a post whose text already has a verdict', async () => {
+        onePendingRound(post('a'))
+        jest.mocked(model.findAssessments).mockResolvedValue([stored('a', {})])
+
+        await sweepPostRisk()
+
+        expect(model.markChecked).toHaveBeenCalledWith('a')
+        expect(classifyPosts).not.toHaveBeenCalled()
+    })
+
+    it('counts a failed call as a try for every post of the round', async () => {
+        onePendingRound(post('a'), post('b'))
+        jest.mocked(model.findAssessments).mockResolvedValue([
+            stored('b', {
+                flagged: null,
+                attempts: 2
+            })
+        ])
+        jest.mocked(classifyPosts).mockRejectedValue(new Error('timeout'))
+
+        await expect(sweepPostRisk()).resolves.toBe(0)
+
+        expect(model.saveAssessment).toHaveBeenCalledWith(
+            expect.objectContaining({
+                postId: 'a',
+                flagged: null,
+                attempts: 1
+            })
+        )
+        expect(model.saveAssessment).toHaveBeenCalledWith(
+            expect.objectContaining({
+                postId: 'b',
+                flagged: null,
+                attempts: 3
+            })
+        )
+    })
+
+    it('starts counting again when the text changed', async () => {
+        onePendingRound(post('a'))
+        jest.mocked(model.findAssessments).mockResolvedValue([
+            stored('a', {
+                contentHash: 'older text',
+                flagged: null,
+                attempts: maxAttempts
+            })
+        ])
+        jest.mocked(classifyPosts).mockResolvedValue(new Map())
+
+        await sweepPostRisk()
+
+        expect(model.saveAssessment).toHaveBeenCalledWith(
+            expect.objectContaining({ attempts: 1 })
+        )
+    })
+
+    it('alerts when the last attempt fails', async () => {
+        onePendingRound(post('a'))
+        jest.mocked(model.findAssessments).mockResolvedValue([
+            stored('a', {
+                flagged: null,
+                attempts: maxAttempts - 1
+            })
+        ])
+        jest.mocked(classifyPosts).mockResolvedValue(new Map())
+
+        await sweepPostRisk()
+
+        expect(logger.error).toHaveBeenCalledWith(
+            expect.stringContaining('gave up on post a')
+        )
+    })
+
+    it('does not try again a post that used all attempts on this text', async () => {
+        onePendingRound(post('a'))
+        jest.mocked(model.findAssessments).mockResolvedValue([
+            stored('a', {
+                flagged: null,
+                attempts: maxAttempts
+            })
+        ])
+
+        await sweepPostRisk()
+
+        expect(classifyPosts).not.toHaveBeenCalled()
+        expect(model.markChecked).toHaveBeenCalledWith('a')
+    })
+})
