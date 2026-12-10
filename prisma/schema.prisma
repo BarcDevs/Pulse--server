@@ -38,6 +38,9 @@ model User {
   reminderEmailsConsentAt DateTime?
   reminderEmailsUnsubAt   DateTime?
   reminderUnsubToken      String?   @unique
+  // Sort key of the newest changelog entry the user closed in the "what's new"
+  // popup. Null means none yet; entries published before the account was made are never shown.
+  lastSeenChangelogKey    Int?
 
   confirmEmailOTP        Int?
   confirmEmailExpiration DateTime?
@@ -466,4 +469,14 @@ enum ProfileVisibility {
   onlyMe
   friends
   public
+}
+
+// One "what's new" entry per client version that has changes users can see.
+// Synced at server boot from src/constants/changelog.ts, which is the source of truth.
+model ChangelogEntry {
+  version     String   @id
+  sortKey     Int      @unique
+  itemsHe     String[]
+  itemsEn     String[]
+  publishedAt DateTime @default(now())
 }
