@@ -100,7 +100,7 @@ Local dev DB is Neon only (`DEV_DATABASE_URL` in `.env`). The local app and loca
 [Pulse Roadmap](https://www.notion.so/Pulse-Development-Timeline-3129e15469d28100be18df6e1ce0a984?source=copy_link)
 
 ## Code Style
-Rules in `CORE_RULES.md`. Follow them exactly.
+Rules in `CORE_RULES.md` and `CLEAN_CODE.md`. Follow them exactly.
 
 ### Quick Checklist
 Arrow functions | Single quotes | 4-space indent | PascalCase classes/types, camelCase everything else
