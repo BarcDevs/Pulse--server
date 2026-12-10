@@ -216,6 +216,8 @@ graph TD
 | createdAt | DateTime | |
 | active | Boolean | Account status |
 | isGuest | Boolean | `true` for an anonymous guest session (placeholder name/email/username); `false` after `POST /auth/guest/upgrade` or for any normal signup. Guests older than the guest token lifetime plus one day (8 days in production) are deleted |
+| termsAcceptedAt, termsVersion, privacyVersion | DateTime, String, String | When and on which dated versions of the terms and the privacy policy the user accepted. Null for accounts made before this was recorded; those users must accept again (`needsTermsAcceptance` in user responses). Never returned in an API response |
+| reminderEmailsConsentAt, reminderEmailsUnsubAt, reminderUnsubToken | DateTime, DateTime, String (unique) | Separate opt-in for reminder emails and the unsubscribe link secret. No reminder is sent without consent or after an unsubscribe |
 | deleted_at | DateTime | Set on account deletion (confirmed with a code emailed to the account); hard-deleted 30 days later unless the user logs back in |
 
 ### Profile
@@ -416,6 +418,8 @@ added server-side. Full list (`src/constants/errorCodes.ts`):
 |---|---|---|---|---|
 | `POST` | `/api/{version}/auth/login` | — | — | Login and receive JWT cookie |
 | `POST` | `/api/{version}/auth/signup` | — | 5/hour | Register new user |
+| `POST` | `/api/{version}/auth/accept-terms` | Cookie + CSRF | — | Record terms and privacy acceptance (and the optional reminder opt-in) for an account with `needsTermsAcceptance` |
+| `POST` | `/api/{version}/auth/reminders/unsubscribe` | — (no CSRF) | — | Unsubscribe from reminder emails with the token from the email link |
 | `POST` | `/api/{version}/auth/guest` | — (no CSRF) | 10/hour | Start or reuse an anonymous guest session (check-in and result only); returns `{ user, _csrf }` |
 | `POST` | `/api/{version}/auth/guest/upgrade` | Guest cookie + CSRF | 5/hour | Convert the guest to a real account on the same row (`{ email, password }`, names optional); re-issues cookies, sends no email |
 | `GET` | `/api/{version}/auth/google/callback` | Guest cookie (optional) | — | With a guest cookie and a new Google identity, the guest row becomes the Google account (check-ins kept); an existing Google or verified-email account wins |

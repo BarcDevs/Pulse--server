@@ -66,6 +66,50 @@ export const getUserByUsername = async (
         }
     }) as ServerUserType | null
 
+export const recordTermsAcceptance = async (
+    userId: string,
+    termsVersion: string,
+    privacyVersion: string,
+    reminderConsent: Pick<
+        NewUserType,
+        'reminderEmailsConsentAt' | 'reminderUnsubToken'
+    > = {}
+): Promise<void> => {
+    await Prisma.user.update({
+        where: { id: userId },
+        data: {
+            termsAcceptedAt: new Date(),
+            termsVersion,
+            privacyVersion,
+            ...reminderConsent,
+            // A new opt-in after an unsubscribe starts reminders again
+            ...(reminderConsent.reminderEmailsConsentAt
+                ? { reminderEmailsUnsubAt: null }
+                : {})
+        }
+    })
+}
+
+// Idempotent: a second click keeps the first unsubscribe time
+export const unsubscribeReminders = async (
+    token: string
+): Promise<boolean> => {
+    const user = await Prisma.user.findUnique({
+        where: { reminderUnsubToken: token },
+        select: { id: true, reminderEmailsUnsubAt: true }
+    })
+
+    if (!user) return false
+
+    if (!user.reminderEmailsUnsubAt)
+        await Prisma.user.update({
+            where: { id: user.id },
+            data: { reminderEmailsUnsubAt: new Date() }
+        })
+
+    return true
+}
+
 export const createUser = async (
     newUser: NewUserType,
     timezone?: string
