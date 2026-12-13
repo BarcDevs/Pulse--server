@@ -700,7 +700,7 @@ JWT_SECRET
 GOOGLE_AI_API_KEY / OPENAI_API_KEY (ANTHROPIC_API_KEY only if the `anthropic` provider is used; the prod chain is OpenAI then Google, and the deploy script no longer reads an Anthropic secret). `GOOGLE_FREE_AI_API_KEY` is for local development only: production ignores it and the deploy script does not read it.
 ```
 
-Optional flags, both default off: `RAG_ENABLED` (post embeddings and search by meaning; needs the Bedrock permission for the embedding model) and `RISK_FLAG_ENABLED` (model risk flag for low-mood recommendations).
+Optional flags, both default off: `RAG_ENABLED` (post embeddings and search by meaning; needs the Bedrock permission for the embedding model) and `RISK_FLAG_ENABLED` (model risk flag for low-mood recommendations). Production sets `RAG_ENABLED=true` in `scripts/deploy/ec2-redeploy.sh`.
 
 Required: `SERVER_API_VERSION` (no default). Optional chat: `CHAT_SERVICE_URL` (for example `http://chat:8080`), `CHAT_SERVICE_API_VERSION` (the chat service's own API version, same value as its `CHAT_API_VERSION`; both URL and version must be set for chat to be on) and `CHAT_INTERNAL_API_KEY` (same value as the chat service). Chat events also need `REDIS_HOST`.
 
