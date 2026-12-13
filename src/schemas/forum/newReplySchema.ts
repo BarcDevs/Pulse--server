@@ -1,11 +1,10 @@
 import { z } from 'zod'
 
-import { POST_LIMITS } from '../../constants/forum/postLimits'
+import { bodyField } from '../utils/fields'
 
 export const newReplySchema = z.object({
-    body: z.string('Body is required')
-        .min(1)
-        .max(POST_LIMITS.MAX_BODY_LENGTH),
+    body: bodyField('Body is required')
+        .refine((body) => body.length > 0),
     isAnonymous: z.boolean().optional()
 })
 

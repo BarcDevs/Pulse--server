@@ -22,6 +22,20 @@ export const cursorField = z.string()
     .max(100)
     .optional()
 
+const visibleText = (html: string) =>
+    html.replace(/<[^>]*>/g, '')
+        .replace(/&(amp|lt|gt|quot|#39);/g, '_')
+        .trim()
+
+// A post or reply body: HTML from the editor, limited by the text it shows
+export const bodyField = (requiredMessage?: string) => z
+    .string(requiredMessage)
+    .max(POST_LIMITS.MAX_BODY_HTML_LENGTH)
+    .refine(
+        (html) => visibleText(html).length <= POST_LIMITS.MAX_BODY_LENGTH,
+        `Body must be ${POST_LIMITS.MAX_BODY_LENGTH} characters or fewer`
+    )
+
 export const tagNameField = z.string()
     .min(1)
     .max(100)
