@@ -98,6 +98,7 @@ AWS EC2/RDS architecture, cost/capacity decisions, and infra-migration root-caus
 | 23/11/2026 | J5-J7 move to a separate goal after the migration |
 | 23/11/2026 | Issue #81 is separate work; snapshot deletions are Claude's job |
 | 01/12/2026 | The ship rules are the only deploy gate: no required reviewer on `aws-production` |
+| 13/12/2026 | Re-bake the AMI after deploy script changes; delete two unused secrets only after the bake |
 
 ## Database & Performance — [[decisions/database-and-performance]]
 Indexing, pool/timeout and counter decisions for the Postgres layer, what was rejected, and the follow-ups chosen.
