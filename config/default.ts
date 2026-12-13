@@ -112,7 +112,8 @@ export default {
         cloudWatchRegion: 'eu-central-1'
     },
     launchFunnel: {
-        secret: ''
+        secret: '',
+        issuedCodesUrl: 'https://launch.bardevs.com/api/funnel-codes'
     },
     supportReader: {
         secret: ''

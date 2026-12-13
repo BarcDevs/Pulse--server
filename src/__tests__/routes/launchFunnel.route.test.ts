@@ -111,6 +111,54 @@ describe(`POST ${baseUrl}/open`, () => {
         expect(prismaMock.launchFunnelToken.upsert).not.toHaveBeenCalled()
     })
 
+    const originalSecret = launchFunnelConfig.secret
+    const originalFetch = global.fetch
+    const fetchMock = jest.fn()
+
+    beforeEach(() => {
+        launchFunnelConfig.secret = secret
+        global.fetch = fetchMock
+        fetchMock.mockResolvedValue({
+            status: HttpStatusCodes.OK,
+            json: async () => ({ issued: true })
+        })
+    })
+
+    afterAll(() => {
+        launchFunnelConfig.secret = originalSecret
+        global.fetch = originalFetch
+    })
+
+    it.each([
+        ['a code the mailer never issued', HttpStatusCodes.OK],
+        ['a mailer without the route', HttpStatusCodes.NOT_FOUND],
+        ['a mailer that refuses the secret', HttpStatusCodes.UNAUTHORIZED]
+    ])('stores nothing but answers the same for %s', async (_name, status) => {
+        fetchMock.mockResolvedValue({
+            status,
+            json: async () => ({ issued: false })
+        })
+
+        const response = await supertest(App)
+            .post(`${baseUrl}/open`)
+            .send({ token })
+
+        expect(response.status).toBe(HttpStatusCodes.NO_CONTENT)
+        expect(prismaMock.launchFunnelToken.upsert).not.toHaveBeenCalled()
+    })
+
+    it('still sets the cookie when the mailer is unreachable', async () => {
+        fetchMock.mockRejectedValue(new Error('timeout'))
+
+        const response = await supertest(App)
+            .post(`${baseUrl}/open`)
+            .send({ token })
+
+        expect(response.status).toBe(HttpStatusCodes.NO_CONTENT)
+        expect(response.headers['set-cookie']).toBeDefined()
+        expect(prismaMock.launchFunnelToken.upsert).not.toHaveBeenCalled()
+    })
+
     it('records the token and sets the httpOnly cookie, without CSRF', async () => {
         prismaMock.launchFunnelToken.upsert.mockResolvedValue({} as never)
 

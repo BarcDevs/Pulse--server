@@ -611,6 +611,8 @@ Returns the models running now. Names only, never keys. Always `200`.
 
 ## Launch Funnel — `/api/{version}/launch-funnel`
 
+Before storing a code (on `/open`, and again from the cookie at guest creation and signup) the server asks the Launch Mailer whether it issued it (`GET https://launch.bardevs.com/api/funnel-codes/<code>` with `LAUNCH_FUNNEL_SECRET`, 3s timeout). A code it did not issue is dropped silently; `/open` still answers 204. If the Mailer cannot answer or the secret is unset, nothing is stored.
+
 Attribution for the Launch Mailer (preflight) emails. Launch email links to the app carry `?lm=<token>`, an opaque random per-subscriber id. The table stores only that token, never a user id or email.
 
 ---

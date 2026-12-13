@@ -94,6 +94,7 @@ type AIGenerationConfig = {
 
 type LaunchFunnelConfig = {
     secret: string
+    issuedCodesUrl: string
 }
 
 type SupportReaderConfig = {
