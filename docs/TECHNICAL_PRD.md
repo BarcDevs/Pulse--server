@@ -520,6 +520,14 @@ Attribution for the Launch Mailer (preflight). Stores only the opaque `lm` token
 
 **GET /** — Bearer `LAUNCH_FUNNEL_SECRET` (min 16 chars, timing-safe compare, 401 when unset) → 200 `{ opened: string[], guests: string[], registered: string[] }`, distinct tokens, each of `guests` and `registered` is a subset of opened.
 
+### Changelog Endpoints — /api/{version}/changelog
+
+"What's new" popup. `ChangelogEntry` (`version` PK, unique `sortKey` = major*1,000,000 + minor*1,000 + patch, `itemsHe` and `itemsEn` arrays, `publishedAt`), one row per client version with changes users can see. Written in `src/constants/changelogEntries.ts` (1-6 items, each up to 120 chars in both languages, checked by zod and a unit test) and synced at server boot: upsert by version, rows missing from the file are deleted, an invalid file is logged and skipped. Add an entry after the client `feat` commit bumps `package.json`, with that version. `User.lastSeenChangelogKey` (nullable) is the newest entry the user closed.
+
+**GET /unseen?clientVersion=x.y.z** — Auth (guest or registered) → entries with `sortKey` above the user's last seen key, at or below `clientVersion`, `publishedAt` after the user's `createdAt` (new accounts start clean), newest first, at most 5.
+
+**POST /seen** — Auth (guest or registered) — `{ version }` → 204. Sets `lastSeenChangelogKey` only when it is null or lower.
+
 ### Referral Endpoints — /api/{version}/referral
 
 Source attribution for shared links: `?ref=<source>`, `utm_source`, `utm_campaign`, each optional and any mix. Stored in `UserReferral` (`id` PK, nullable unique `userId` with `ON DELETE SET NULL`, nullable `source`, `utmSource`, `utmCampaign`, `createdAt`; indexes on `source` and on `utmSource, utmCampaign`; one row per user, first touch wins; never deleted: the row stays with `userId` null when the user is purged).

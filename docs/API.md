@@ -650,6 +650,42 @@ Rate limit error shape (every rate-limited endpoint): `{ "message": "...", "erro
 
 ---
 
+## Changelog — `/api/{version}/changelog`
+
+The "what's new" popup. One entry per client version with changes users can see, each item in Hebrew and English. Entries live in `src/constants/changelogEntries.ts` and are synced into `ChangelogEntry` at server boot (the file is the source of truth: a removed entry is deleted). Each user has `lastSeenChangelogKey`, the newest entry they closed. An entry published before the account was made is never shown, so new users start clean.
+
+---
+
+### `GET /unseen?clientVersion=1.47.0`
+> Guest or registered user.
+
+`clientVersion` is the client build (`major.minor.patch`, each part 0-999). Returns entries newer than the last one the user closed, published after the account was made, and no newer than `clientVersion` (the server ships before the client). Newest first, at most 5.
+
+**Response `200`**
+```json
+{
+  "message": "Unseen changelog fetched",
+  "data": [
+    {
+      "version": "1.47.0",
+      "publishedAt": "2026-12-10T12:00:00.000Z",
+      "items": [{ "he": "...", "en": "..." }]
+    }
+  ]
+}
+```
+
+**Errors:** `400` missing or invalid `clientVersion` · `401` not authenticated
+
+---
+
+### `POST /seen`
+> Guest or registered user. Returns 204.
+
+Body `{ "version": "1.47.0" }`, the newest version the popup showed. Moves `lastSeenChangelogKey` forward only: a repeat or an older version does nothing. `400` for an invalid version.
+
+---
+
 ## Referral — `/api/{version}/referral`
 
 Records where a user came from. A shared link may carry `?ref=<source>`, `utm_source` and `utm_campaign`: all three are optional, any mix (or none) is fine. The client sends what the link has, the server keeps it in a cookie, and the first user created afterwards is stored with it in `UserReferral` (one row per user, first touch wins). A referral row is never deleted: when its user is purged, it stays with no user.

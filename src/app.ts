@@ -14,7 +14,9 @@ import { isChatEventsEnabled } from './lib/chat/chatEventSubscriber'
 import { attachChatSocket } from './lib/chat/chatSocketServer'
 import exposeProductionApp from './middlewares/exposeProductionApp'
 import { declareRoutes } from './routes/declare_routes'
+import { syncChangelog } from './services/changelogService'
 import { verifyEmailTransport } from './utils/emailSender'
+import { toLoggableError } from './utils/loggableError'
 import logger from './utils/logger'
 import prisma from './utils/prismaClient'
 import { declareMiddlewares } from './middlewares'
@@ -54,6 +56,9 @@ if (env !== 'test') {
         logger.info(message)
 
         verifyEmailTransport()
+        syncChangelog().catch((error: unknown) => {
+            logger.error('Changelog sync failed', toLoggableError(error))
+        })
         stopCheckInAiWorker = startBackgroundWorkers()
 
         if (chatConfig.url && !chatConfig.apiVersion)
