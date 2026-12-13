@@ -415,3 +415,23 @@ describe('Forum Schemas', () => {
         })
     })
 })
+
+describe('post body length', () => {
+    const post = (body: string) => newPostSchema.safeParse({
+        title: 'A title',
+        body,
+        category: 'recovery'
+    }).success
+
+    it('counts the text a reader sees, not the HTML around it', () => {
+        const html = (length: number) =>
+            `<p><strong>&quot;</strong></p><p>${'א'.repeat(length - 1)}</p>`
+
+        expect(post(html(10000))).toBe(true)
+        expect(post(html(10001))).toBe(false)
+    })
+
+    it('rejects HTML past the request ceiling', () => {
+        expect(post(`${'<br />'.repeat(7000)}text`)).toBe(false)
+    })
+})

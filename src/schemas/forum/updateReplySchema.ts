@@ -1,9 +1,9 @@
 import { z } from 'zod'
 
-import { POST_LIMITS } from '../../constants/forum/postLimits'
+import { bodyField } from '../utils/fields'
 
 export const updateReplySchema = z.object({
-    body: z.string().max(POST_LIMITS.MAX_BODY_LENGTH).optional()
+    body: bodyField().optional()
 })
 
 export type UpdateReplyType = z.infer<typeof updateReplySchema>
