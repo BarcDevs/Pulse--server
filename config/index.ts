@@ -164,7 +164,8 @@ const loggingConfig: LoggingConfig = {
 }
 
 const launchFunnelConfig: LaunchFunnelConfig = {
-    secret: config.get<string>('launchFunnel.secret')
+    secret: config.get<string>('launchFunnel.secret'),
+    issuedCodesUrl: config.get<string>('launchFunnel.issuedCodesUrl')
 }
 
 const supportReaderConfig: SupportReaderConfig = {

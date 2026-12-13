@@ -520,6 +520,8 @@ Attribution for the Launch Mailer (preflight). Stores only the opaque `lm` token
 
 **GET /** — Bearer `LAUNCH_FUNNEL_SECRET` (min 16 chars, timing-safe compare, 401 when unset) → 200 `{ opened: string[], guests: string[], registered: string[] }`, distinct tokens, each of `guests` and `registered` is a subset of opened.
 
+Before storing a code (on `/open`, and again from the cookie at guest creation and signup) the server asks the Launch Mailer whether it issued it (`GET https://launch.bardevs.com/api/funnel-codes/<code>` with `LAUNCH_FUNNEL_SECRET`, 3s timeout). A code it did not issue is dropped silently; `/open` still answers 204. If the Mailer cannot answer or the secret is unset, nothing is stored.
+
 ### Changelog Endpoints — /api/{version}/changelog
 
 "What's new" popup. `ChangelogEntry` (`version` PK, unique `sortKey` = major*1,000,000 + minor*1,000 + patch, `itemsHe` and `itemsEn` arrays, `publishedAt`), one row per client version with changes users can see. Written in `src/constants/changelogEntries.ts` (1-6 items, each up to 120 chars in both languages, checked by zod and a unit test) and synced at server boot: upsert by version, rows missing from the file are deleted, an invalid file is logged and skipped. Add an entry after the client `feat` commit bumps `package.json`, with that version. `User.lastSeenChangelogKey` (nullable) is the newest entry the user closed.
