@@ -42,6 +42,7 @@ export type UserType = {
     createdAt: Date
     active: boolean
     isGuest: boolean
+    needsTermsAcceptance?: boolean
     profile?: Partial<ProfileType>
 }
 
@@ -64,6 +65,12 @@ export type ServerUserType = Prettify<
         deleteAccountOTP?: number | null
         deleteAccountExpiration?: Date | null
         deleteAccountAttempts: number
+        termsAcceptedAt?: Date | null
+        termsVersion?: string | null
+        privacyVersion?: string | null
+        reminderEmailsConsentAt?: Date | null
+        reminderEmailsUnsubAt?: Date | null
+        reminderUnsubToken?: string | null
     }
 >
 
@@ -74,4 +81,9 @@ export type NewUserType = {
     email: string
     password: string
     isGuest?: boolean
+    termsAcceptedAt?: Date
+    termsVersion?: string
+    privacyVersion?: string
+    reminderEmailsConsentAt?: Date
+    reminderUnsubToken?: string
 }

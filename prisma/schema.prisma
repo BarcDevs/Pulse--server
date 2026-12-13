@@ -28,6 +28,16 @@ model User {
   passwordUpdatedAt       DateTime  @default(now())
   deletedAt               DateTime?
   emailVerifiedAt         DateTime?
+  // When the user accepted the terms and privacy policy at signup, and which
+  // version of each (the two documents are dated separately). Null for accounts made before this was recorded.
+  termsAcceptedAt         DateTime?
+  termsVersion            String?
+  privacyVersion          String?
+  // Separate opt-in for reminder emails (Israeli spam law, amendment 40). The
+  // token is the unsubscribe link secret. Unset consent means no reminders.
+  reminderEmailsConsentAt DateTime?
+  reminderEmailsUnsubAt   DateTime?
+  reminderUnsubToken      String?   @unique
 
   confirmEmailOTP        Int?
   confirmEmailExpiration DateTime?

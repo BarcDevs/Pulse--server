@@ -38,6 +38,44 @@ import type {
     ServerUserType
 } from '../types/data/UserType'
 
+export type UpgradeAccountType =
+    Omit<
+        UpgradeGuestType,
+        | 'acceptTerms'
+        | 'termsVersion'
+        | 'privacyVersion'
+        | 'acceptReminderEmails'
+    >
+    & Pick<
+        NewUserType,
+        | 'termsAcceptedAt'
+        | 'termsVersion'
+        | 'privacyVersion'
+        | 'reminderEmailsConsentAt'
+        | 'reminderUnsubToken'
+    >
+
+export const recordTermsAcceptance = (
+    userId: string,
+    termsVersion: string,
+    privacyVersion: string,
+    reminderConsent: Pick<
+        NewUserType,
+        'reminderEmailsConsentAt' | 'reminderUnsubToken'
+    > = {}
+): Promise<void> =>
+    authModel.recordTermsAcceptance(
+        userId,
+        termsVersion,
+        privacyVersion,
+        reminderConsent
+    )
+
+export const unsubscribeReminders = (
+    token: string
+): Promise<boolean> =>
+    authModel.unsubscribeReminders(token)
+
 export const getUser = async (
     by: 'email' | 'id',
     value: string
@@ -300,7 +338,7 @@ const toUpgradeConflict = async (
 
 export const upgradeGuest = async (
     userId: string,
-    upgrade: UpgradeGuestType
+    upgrade: UpgradeAccountType
 ): Promise<ServerUserType> => {
     await assertEmailAndUsernameFree(
         upgrade.email,
