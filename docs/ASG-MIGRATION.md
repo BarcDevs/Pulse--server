@@ -27,7 +27,7 @@ Goal: server instance auto-replaces on failure without breaking the site. Cost ~
 ## Notes
 
 - ENI is a secondary interface (device index 1); AL2023 `amazon-ec2-net-utils` sets up policy routing.
-- `ec2-redeploy.sh` is baked into the AMI at `/opt/pulse/redeploy.sh`. Re-bake the AMI and add a launch-template version whenever it changes.
+- `ec2-redeploy.sh` is baked into the AMI at `/opt/pulse/redeploy.sh`. Re-bake the AMI and add a launch-template version whenever it changes: `bash scripts/deploy/rebake-ami.sh` (see "Re-bake after a script change" in `docs/DEPLOYMENT.md`; it covers `boot-stack.sh` and the client and chat scripts too).
 - `asg-boot.sh` waits for the ENI to free up (old instance terminating), force-detaches after 5 min.
 - Boot redeploy uses `runner-latest`/`migrate-latest`; deploy script already tolerates that tag.
 - Current server AMI is the ECS/neuron AMI (see 13/09/2026 decision) — the new AMI bakes docker + script only.
