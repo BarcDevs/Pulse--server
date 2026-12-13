@@ -398,6 +398,7 @@ RUN_ARGS=(
     -e NODE_ENV=production
     -e SERVER_API_VERSION="$API_VERSION"
     -e ORIGIN=https://pulserehab.app
+    -e RAG_ENABLED=true
     -e DATABASE_URL="$APP_DATABASE_URL"
     -e JWT_SECRET="$JWT_SECRET"
     -e GOOGLE_AI_API_KEY="$GOOGLE_AI_API_KEY"
