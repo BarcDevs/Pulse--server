@@ -125,6 +125,8 @@ model Post {
   likes       PostLike[]
   viewedBy    PostView[]
   savedBy     SavedPost[]
+  embeddings  PostEmbedding[]
+  riskAssessment PostRiskAssessment?
 
   @@index([authorId])
   @@index([category])
@@ -133,6 +135,33 @@ model Post {
   @@index([replyCount])
   @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "Post_title_trgm_idx")
   @@index([body(ops: raw("gin_trgm_ops"))], type: Gin, map: "Post_body_trgm_idx")
+}
+
+// One vector per chunk of a post and embedding model (a short post has one
+// chunk). contentHash tells whether title or body changed, checkedAt when the
+// sweep last looked at the post
+model PostEmbedding {
+  postId      String
+  post        Post                        @relation(fields: [postId], references: [id], onDelete: Cascade)
+  model       String
+  chunkIndex  Int
+  contentHash String
+  checkedAt   DateTime
+  embedding   Unsupported("vector(1024)")
+
+  @@id([postId, model, chunkIndex])
+}
+
+// The model verdict on whether a post may show a crisis. flagged stays null
+// until a verdict arrives; attempts counts failed tries for this contentHash
+model PostRiskAssessment {
+  postId      String   @id
+  post        Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  contentHash String
+  flagged     Boolean?
+  model       String
+  attempts    Int      @default(0)
+  checkedAt   DateTime
 }
 
 model Reply {

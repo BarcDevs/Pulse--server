@@ -11,6 +11,9 @@ export type AIProviderConfig = {
 
 export type GenerateContentInput = {
     prompt: string
+    // Override the shared generation limits for one call
+    timeoutMs?: number
+    maxOutputTokens?: number
 }
 
 export type GenerateContentOutput = {

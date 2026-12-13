@@ -5,7 +5,9 @@ export default {
     env: 'production',
     app: {
         start: 'Server is running on {0}',
-        workersEnabled: true
+        workersEnabled: true,
+        ragEnabled: false,
+        riskFlagEnabled: false
     },
     server: {
         port: 3000,

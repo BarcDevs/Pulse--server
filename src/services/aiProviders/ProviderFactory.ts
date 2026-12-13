@@ -62,3 +62,11 @@ export const getApiKeyForProvider = (
             )
     }
 }
+
+// In production the Google key must be the paid one: a missing key, or the same
+// key as the free one, would send post text to a service that may use it to
+// train. Outside production any key is fine
+export const hasPaidGoogleKey = (): boolean => !isProd || (
+    Boolean(aiConfig.googleApiKey)
+    && aiConfig.googleApiKey !== aiConfig.googleFreeApiKey
+)

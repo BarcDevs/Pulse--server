@@ -1,3 +1,4 @@
+import { appConfig } from '../../config'
 import {
     highRiskTags,
     recommendationsConfig as recConfig
@@ -5,15 +6,20 @@ import {
 import { dayInMs } from '../constants/time'
 import { selectDiversePosts } from '../lib/recommendations/diversitySelector'
 import { buildCheckInState } from '../lib/recommendations/inputModeling'
+import { postContentHash } from '../lib/recommendations/postContentHash'
 import {
     adaptWeights,
     computeConditionMatch,
+    computeMeaningScore,
     computeSemanticSimilarity,
     scorePost
 } from '../lib/recommendations/scoring'
+import { findMeaningMatches } from '../lib/recommendations/vectorCandidates'
 import * as checkInModel from '../models/checkInModel'
 import * as forumModel from '../models/forumModel'
+import { findAssessments } from '../models/postRiskAssessmentModel'
 import * as recommendationsModel from '../models/recommendationsModel'
+import type { CheckInType } from '../types/data/CheckInType'
 import type { PostType } from '../types/data/PostType'
 import type {
     RecommendationResponseItem,
@@ -58,15 +64,24 @@ const mapPostToRecommendation = (post: PostType): RecommendationResponseItem => 
     timestamp: post.createdAt.toISOString()
 })
 
+// With cosines (search by meaning ran) a post passes by meaning; without them
+// by word overlap, as before. A post with no vector passes only by condition
 const filterByGating = (
     candidates: PostType[],
-    state: CheckInState
+    state: CheckInState,
+    cosines?: Map<string, number>
 ): PostType[] => {
     return candidates.filter((post) => {
         const condMatch = computeConditionMatch(
             state.keyIssueTags,
             post
         )
+
+        if (cosines) {
+            return condMatch > 0
+                || (cosines.get(post.id) ?? -1) >= recConfig.meaningThreshold
+        }
+
         const semanticMatch = computeSemanticSimilarity(
             state.keyIssueTags,
             post
@@ -101,6 +116,41 @@ const applyEmotionalFiltering = (
 
         return true
     })
+}
+
+// With the risk flag on, a post is shown to a low mood only when the model
+// cleared the text it has now: flagged, unclassified and edited-since posts go
+const dropUnclearedPosts = async (
+    posts: PostType[]
+): Promise<PostType[]> => {
+    if (!appConfig.riskFlagEnabled || !posts.length) return posts
+
+    const assessments = new Map(
+        (await findAssessments(posts.map(({ id }) => id)))
+            .map((row) => [row.postId, row])
+    )
+
+    return posts.filter((post) => {
+        const assessment = assessments.get(post.id)
+
+        return assessment?.flagged === false
+            && assessment.contentHash === postContentHash(post.title, post.body)
+    })
+}
+
+// Every candidate source goes through here, popular fallbacks included
+const filterForMood = async (
+    posts: PostType[],
+    checkIn?: CheckInType
+): Promise<PostType[]> => {
+    if (!checkIn || checkIn.moodScore > 5) return posts
+
+    const { emotionalState } = buildCheckInState(checkIn)
+    const kept = applyEmotionalFiltering(posts, emotionalState)
+
+    return emotionalState === 'negative'
+        ? dropUnclearedPosts(kept)
+        : kept
 }
 
 const getRecentAuthorIds = (
@@ -195,14 +245,20 @@ export const generateRecommendations = async (
             50
         )
 
-        candidates = filterByGating(candidates, state)
+        const meaning = await findMeaningMatches(
+            userId,
+            currentCheckIn,
+            candidates
+        )
 
-        if (currentCheckIn.moodScore <= 5) {
-            candidates = applyEmotionalFiltering(
-                candidates,
-                state.emotionalState
+        candidates = filterByGating([
+            ...candidates,
+            ...(meaning?.posts ?? []).filter(
+                (post) => !candidates.some(({ id }) => id === post.id)
             )
-        }
+        ], state, meaning?.cosines)
+
+        candidates = await filterForMood(candidates, currentCheckIn)
 
         const recentAuthorIds = getRecentAuthorIds(
             candidates,
@@ -214,9 +270,13 @@ export const generateRecommendations = async (
                 filter: PostFilter.POPULAR,
                 limit: 10 - candidates.length
             })
+            const popularForMood = await filterForMood(
+                topEngagement,
+                currentCheckIn
+            )
             candidates = [
                 ...candidates,
-                ...topEngagement.filter(
+                ...popularForMood.filter(
                     (p) => !candidates.some(
                         (c) => c.id === p.id
                     )
@@ -232,7 +292,8 @@ export const generateRecommendations = async (
                 post,
                 state,
                 weights,
-                engagementRange
+                engagementRange,
+                meaning && computeMeaningScore(meaning.cosines.get(post.id))
             )
             if (post.authorId && recentAuthorIds.has(post.authorId)) {
                 scoredPost.score *= recConfig.authorFatigueMultiplier
@@ -313,21 +374,26 @@ export const generateRecommendationsSafely = async (
     }
 }
 
-const getFallbackPosts = async (): Promise<RecommendationResponseItem[]> => {
+const getFallbackPosts = async (
+    checkIn?: CheckInType
+): Promise<RecommendationResponseItem[]> => {
     const fallback = await forumModel.getPosts({
         filter: PostFilter.POPULAR,
         limit: 5
     })
-    return fallback.map(mapPostToRecommendation)
+    return (await filterForMood(fallback, checkIn))
+        .map(mapPostToRecommendation)
 }
 
 export const getRecommendations = async (
     userId: string
 ): Promise<RecommendationsResponse> => {
+    let latestCheckIn: CheckInType | undefined
+
     try {
         const profileId = await checkInModel.getProfileIdForUser(userId)
 
-        const latestCheckIn = (
+        latestCheckIn = (
             await checkInModel.getCheckIns(profileId, 1)
         )[0]
 
@@ -377,7 +443,7 @@ export const getRecommendations = async (
                     isStale: false,
                     posts: transformedPosts.length > 0
                         ? transformedPosts
-                        : await getFallbackPosts(),
+                        : await getFallbackPosts(latestCheckIn),
                     generatedAt: newSnapshot.generatedAt,
                     basedOnCheckInId: newSnapshot.basedOnCheckInId
                 }
@@ -387,7 +453,7 @@ export const getRecommendations = async (
                 // todo - make statuses enum
                 status: 'ready',
                 isStale: false,
-                posts: await getFallbackPosts()
+                posts: await getFallbackPosts(latestCheckIn)
             }
         }
 
@@ -395,7 +461,7 @@ export const getRecommendations = async (
             return {
                 status: 'processing',
                 isStale: false,
-                posts: await getFallbackPosts()
+                posts: await getFallbackPosts(latestCheckIn)
             }
         }
 
@@ -412,7 +478,7 @@ export const getRecommendations = async (
                 isStale: true,
                 posts: transformedStalePosts.length > 0
                     ? transformedStalePosts
-                    : await getFallbackPosts(),
+                    : await getFallbackPosts(latestCheckIn),
                 generatedAt: snapshot.generatedAt,
                 basedOnCheckInId: snapshot.basedOnCheckInId
             }
@@ -441,7 +507,7 @@ export const getRecommendations = async (
                 isStale: false,
                 posts: transformedPosts.length > 0
                     ? transformedPosts
-                    : await getFallbackPosts()
+                    : await getFallbackPosts(latestCheckIn)
             }
         }
 
@@ -462,7 +528,7 @@ export const getRecommendations = async (
             return {
                 status: 'processing',
                 isStale: false,
-                posts: await getFallbackPosts()
+                posts: await getFallbackPosts(latestCheckIn)
             }
         } catch (fallbackErr) {
             logger.error('Failed to fetch fallback recommendations', {
