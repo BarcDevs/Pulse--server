@@ -6,6 +6,19 @@ import type { ChangelogFileEntry } from '../schemas/changelog/changelogEntrySche
 // bumped package.json, using that version. Newest first.
 export const changelogEntries: ChangelogFileEntry[] = [
     {
+        version: '1.48.2',
+        items: [
+            {
+                he: 'אפשר לכתוב בפורום פוסטים ותגובות ארוכים, עד 10,000 תווים, עם מונה שמראה כמה נשאר.',
+                en: 'Forum posts and replies can now be long, up to 10,000 characters, with a counter showing what is left.'
+            },
+            {
+                he: 'תוקן שדה התגיות: יש רשימת הצעות, ו-Enter מוסיף את התגית שהקלדת.',
+                en: 'The tags field is fixed: it suggests tags, and Enter adds the one you typed.'
+            }
+        ]
+    },
+    {
         version: '1.47.0',
         items: [
             {
