@@ -92,7 +92,12 @@ image_name="pulse-app-base-$(date -u +%Y%m%d-%H%M)"
 image=$(aws ec2 create-image --region "$REGION" --instance-id "$instance" --no-reboot \
     --name "$image_name" --query ImageId --output text)
 echo "Baking $image ($image_name), this takes a few minutes"
-aws ec2 wait image-available --region "$REGION" --image-ids "$image"
+# The CLI waiter gives up after 10 minutes, and an image can take longer.
+until aws ec2 wait image-available --region "$REGION" --image-ids "$image"; do
+    state=$(aws ec2 describe-images --region "$REGION" --image-ids "$image" \
+        --query 'Images[0].State' --output text)
+    [ "$state" = "pending" ] || { echo "Image $image is $state, the default is unchanged."; exit 1; }
+done
 
 previous=$(aws ec2 describe-launch-template-versions --region "$REGION" \
     --launch-template-name "$LAUNCH_TEMPLATE" --versions '$Default' \
