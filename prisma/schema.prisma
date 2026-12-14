@@ -114,7 +114,8 @@ model Post {
   authorId    String
   author      Profile     @relation(fields: [authorId], references: [id], onDelete: Cascade)
   createdAt   DateTime    @default(now())
-  updatedAt   DateTime?   @updatedAt
+  // set only by an author edit: views, shares and reply counts must not move it
+  updatedAt   DateTime?
   views       Int         @default(0)
   shareCount  Int         @default(0)
   replyCount  Int         @default(0)
@@ -170,7 +171,7 @@ model Reply {
   authorId    String?
   author      Profile?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
   createdAt   DateTime    @default(now())
-  updatedAt   DateTime?   @updatedAt
+  updatedAt   DateTime?
   postId      String
   post        Post        @relation(fields: [postId], references: [id], onDelete: Cascade)
   isAnonymous Boolean     @default(true)

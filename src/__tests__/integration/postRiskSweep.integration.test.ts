@@ -62,7 +62,10 @@ describe('sweepPostRisk', () => {
 
         await Prisma.post.update({
             where: { id: post.id },
-            data: { body: 'Changed my mind about everything' }
+            data: {
+                body: 'Changed my mind about everything',
+                updatedAt: new Date()
+            }
         })
         jest.mocked(classifyPosts).mockResolvedValue(new Map([[post.id, true]]))
         await sweepPostRisk()

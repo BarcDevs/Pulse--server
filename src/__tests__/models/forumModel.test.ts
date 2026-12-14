@@ -1,5 +1,6 @@
 import { FORUM_PAGINATION } from '../../constants/forum/pagination'
 import * as forumModel from '../../models/forumModel'
+import { activeAuthorWhere } from '../../models/queries/postQuery'
 import { prismaMock } from '../setup/jestSetup'
 
 jest.mock('../../models/queries/postQuery', () => ({
@@ -433,6 +434,18 @@ describe('forumModel', () => {
 
             expect(prismaMock.tag.findMany).toHaveBeenCalledWith(
                 expect.objectContaining({ take: 10 })
+            )
+        })
+
+        it('leaves out tags without a visible post', async () => {
+            prismaMock.tag.findMany.mockResolvedValue([])
+
+            await forumModel.getPopularTags()
+
+            expect(prismaMock.tag.findMany).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    where: { posts: { some: activeAuthorWhere } }
+                })
             )
         })
 

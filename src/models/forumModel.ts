@@ -181,6 +181,7 @@ export const updatePost = async (
     const { tags } = post
 
     const data: PrismaTypes.PostUpdateInput = {
+        updatedAt: new Date(),
         ...(post.title !== undefined
             && { title: post.title }),
         ...(post.body !== undefined
@@ -309,7 +310,8 @@ export const updateReply = async (
             postId
         },
         data: {
-            ...reply
+            ...reply,
+            updatedAt: new Date()
         }
     })) as unknown as ReplyType
 
@@ -380,6 +382,7 @@ export const getPopularTags = async (
         PrismaTypes.TagOrderByWithRelationInput =
         { posts: { _count: 'desc' } }
     const rows = await Prisma.tag.findMany({
+        where: { posts: { some: activeAuthorWhere } },
         orderBy: orderByClause,
         take: limit,
         select: {

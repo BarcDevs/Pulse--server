@@ -76,7 +76,7 @@ describe('sweepPostEmbeddings', () => {
         await sweepPostEmbeddings()
         await Prisma.post.update({
             where: { id: post.id },
-            data: { body: 'short now' }
+            data: { body: 'short now', updatedAt: new Date() }
         })
         await sweepPostEmbeddings()
 
