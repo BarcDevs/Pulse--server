@@ -5,6 +5,7 @@ import {
     resolveTags,
     validateOwnerHelper
 } from '../lib/forumHelpers'
+import { buildTagConnections } from '../lib/forumTags'
 import * as forumModel from '../models/forumModel'
 import * as profileModel from '../models/profileModel'
 import type {
@@ -67,22 +68,20 @@ export const getPostsCount = async (
     query?: PostQuery
 ) => forumModel.getPostsCount(query)
 
-const resolveKnownTags = async (
-    tags: string[] | undefined
-): Promise<string[] | undefined> => {
-    if (!tags || tags.length === 0) return tags
+const toTagConnections = async (tags: string[] | undefined) =>
+    tags === undefined
+        ? undefined
+        : buildTagConnections(tags, await forumModel.getTagNames())
 
-    const known = await forumModel
-        .getExistingTagsByName(tags)
-    const unknown = tags.filter(
-        (t) => !known.includes(t)
-    )
-
-    if (unknown.length > 0) {
-        await forumModel.trackUnknownTagAttempts(unknown)
+// Two posts can create the same new tag at once: the loser hits the unique
+// slug, and on the second try finds the tag and connects to it
+const retryOnTagRace = async <T>(write: () => Promise<T>): Promise<T> => {
+    try {
+        return await write()
+    } catch (error) {
+        if ((error as { code?: string }).code !== 'P2002') throw error
+        return write()
     }
-
-    return known
 }
 
 // The chosen value is remembered on the profile as the next form default
@@ -115,37 +114,31 @@ export const createPost = async (
             .notFound('User profile')
     }
 
-    const knownTags = await resolveKnownTags(post.tags)
     const isAnonymous = await resolveAnonymity(
         userId,
         profile.anonymousParticipation,
         post.isAnonymous
     )
 
-    return forumModel.createPost({
+    return retryOnTagRace(async () => forumModel.createPost({
         ...post,
-        tags: knownTags,
+        tags: await toTagConnections(post.tags),
         authorId: profile.id,
         isAnonymous
-    })
+    }))
 }
 
 export const updatePost = async (
     id: string,
     post: UpdatePostType
 ) => {
-    const knownTags = await resolveKnownTags(post.tags)
-    const tagIds = knownTags
-        ? await forumModel.getTagIdsByNames(knownTags)
-        : undefined
-
-    return forumModel.updatePost(
+    return retryOnTagRace(async () => forumModel.updatePost(
         id,
         {
             ...post,
-            tags: tagIds as unknown as string[]
+            tags: await toTagConnections(post.tags)
         }
-    )
+    ))
 }
 
 export const deletePost = async (

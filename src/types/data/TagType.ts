@@ -17,3 +17,14 @@ export type PostTagType = {
     label: TagLabel
     slug: string
 }
+
+export type TagNamesType = {
+    name: string
+    nameHe: string
+    slug: string
+}
+
+export type TagConnectionType = {
+    where: { slug: string }
+    create: TagNamesType & { needsTranslation?: boolean }
+}

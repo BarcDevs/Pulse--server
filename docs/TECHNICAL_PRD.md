@@ -660,7 +660,7 @@ Detection types (priority order): activity_consistency, pain_improvement,
 
 **GET /posts** — Auth — `?limit&page&cursor&filter&search&tag&category` → 200 `{ items, pagination: { total, page, limit, hasMore, nextCursor } }` (`cursor` = id of the last item, replaces `page`)
 
-**POST /posts** — Auth + CSRF — `{ title, body, category, tags }` → 200 Post
+**POST /posts** — Auth + CSRF — `{ title, body, category, tags }` → 200 Post. A tag that matches no existing slug or name is created with `Tag.needsTranslation = true` (same on PUT). Translating those is a later task
 
 **GET /posts/categories** — Auth — Distinct categories with post counts → 200
 

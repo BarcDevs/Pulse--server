@@ -603,3 +603,51 @@ describe('Forum Routes — Integration', () => {
         })
     })
 })
+
+describe('Forum tags users create — Integration', () => {
+    const tagLabels = (res: { body: { data: { tags: { label: { en: string } }[] } } }) =>
+        res.body.data.tags.map((tag) => tag.label.en).sort()
+
+    beforeEach(async () => {
+        await Prisma.tag.upsert({
+            where: { slug: 'knee-rehab' },
+            update: {},
+            create: { name: 'Knee Rehab', nameHe: 'שיקום ברך', slug: 'knee-rehab' }
+        })
+    })
+
+    it('connects an existing tag by its Hebrew name and creates an unknown one', async () => {
+        const { token } = await setupUser()
+
+        const res = await createPost(token, { ...validPost, tags: ['שיקום ברך', 'Tennis Elbow'] } as typeof validPost)
+
+        expect(res.status).toBe(HttpStatusCodes.CREATED)
+        expect(tagLabels(res)).toEqual(['Knee Rehab', 'Tennis Elbow'])
+
+        const created = await Prisma.tag.findUnique({ where: { slug: 'tennis-elbow' } })
+        const existing = await Prisma.tag.findUnique({ where: { slug: 'knee-rehab' } })
+        expect(created?.needsTranslation).toBe(true)
+        expect(existing?.needsTranslation).toBe(false)
+        expect(await Prisma.tag.count({ where: { nameHe: 'שיקום ברך' } })).toBe(1)
+
+        const tags = await supertest(App)
+            .get(`${FORUM_URL}/tags`)
+            .set('Cookie', buildCsrfHeaders(token).cookies)
+        expect(tags.body.data.map((tag: { slug: string }) => tag.slug)).toContain('tennis-elbow')
+    })
+
+    it('replaces the tags of an edited post with the new set', async () => {
+        const { token } = await setupUser()
+        const post = await createPost(token, { ...validPost, tags: ['knee-rehab', 'Old One'] } as typeof validPost)
+        const { cookies, csrfToken } = buildCsrfHeaders(token)
+
+        const res = await supertest(App)
+            .put(`${POSTS_URL}/${post.body.data.id}`)
+            .set('Cookie', cookies)
+            .set('x-csrf-token', csrfToken)
+            .send({ tags: ['knee-rehab', 'כאב מרפק'] })
+
+        expect(res.status).toBe(HttpStatusCodes.OK)
+        expect(tagLabels(res)).toEqual(['Knee Rehab', 'כאב מרפק'])
+    })
+})

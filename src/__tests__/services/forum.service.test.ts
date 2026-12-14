@@ -247,7 +247,7 @@ describe('Forum Service', () => {
             ).rejects.toThrow('DB error')
         })
 
-        it('propagates DB error from resolveKnownTags', async () => {
+        it('propagates DB error from the tag lookup', async () => {
             prismaMock.profile.findUnique
                 .mockResolvedValue({ id: 'profile-id', userId: 'user-id' } as never)
             prismaMock.tag.findMany
@@ -314,14 +314,7 @@ describe('Forum Service', () => {
 
         it('should handle tag changes', async () => {
             const mockPost = createMockPost()
-            const existingTags = [
-                createMockTag({
-                    label: {
-                        en: 'old-tag',
-                        he: 'תג-ישן'
-                    }
-                })
-            ]
+            const existingTags = [{ name: 'old-tag', nameHe: 'תג-ישן', slug: 'old-tag' }]
             prismaMock.tag.findMany
                 .mockResolvedValue(existingTags as never)
             prismaMock.post.update

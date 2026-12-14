@@ -939,7 +939,7 @@ also returns `nextCursor`.
 | `title`    | string   | yes      |
 | `body`     | string   | yes      |
 | `category` | string   | yes      |
-| `tags`     | string[] | yes      | max 5 names, 1-100 chars each |
+| `tags`     | string[] | yes      | max 5 names, 1-20 chars each. A tag is matched by slug, English name or Hebrew name. One that matches none is created, flagged `needsTranslation` (its English and Hebrew names hold the typed text), and then listed by `GET /forum/tags` |
 | `isAnonymous` | boolean | no    | Post anonymously (author shown as `anonymous-<id>`). Omitted = the user's last choice (default `false`, i.e. named). Fixed at creation. Sending it also remembers it as the next default |
 
 **Response `200`**
@@ -1003,7 +1003,7 @@ also returns `nextCursor`.
 | `title`    | string   |
 | `body`     | string   |
 | `category` | string   |
-| `tags`     | string[] | max 5 names, 1-100 chars each |
+| `tags`     | string[] | max 5 names, 1-20 chars each. A tag is matched by slug, English name or Hebrew name. One that matches none is created, flagged `needsTranslation` (its English and Hebrew names hold the typed text), and then listed by `GET /forum/tags` |
 
 **Response `200`**
 ```json
@@ -1308,6 +1308,8 @@ Toggles like on a reply.
 ---
 
 ### `POST /tags/unknown`
+
+Not used by the client: unknown tags on a post are created instead.
 > Auth + CSRF required
 
 Reports a tag name the client could not find in the system. Server upserts the attempt — increments count on repeat.

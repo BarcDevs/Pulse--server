@@ -177,7 +177,7 @@ export const createMockTag = (
 })
 
 export const createRawMockTag = (
-    overrides?: Partial<{ id: string; name: string; nameHe: string; slug: string; description: string; createdAt: Date }>
+    overrides?: Partial<{ id: string; name: string; nameHe: string; slug: string; description: string; createdAt: Date; needsTranslation: boolean }>
 ) => ({
     id: 'test-tag-id-123',
     name: 'test-tag',
@@ -185,6 +185,7 @@ export const createRawMockTag = (
     slug: 'test-tag',
     description: 'A test tag',
     createdAt: new Date(),
+    needsTranslation: false,
     ...overrides
 })
 

@@ -472,7 +472,7 @@ Login keeps the older rule (8+ characters, a letter and a digit) so existing acc
 | `POST` | `/api/{version}/forum/replies` | Cookie + CSRF | Add reply to a post |
 | `PUT` | `/api/{version}/forum/replies/:replyId` | Cookie + CSRF | Update reply |
 | `DELETE` | `/api/{version}/forum/replies/:replyId` | Cookie + CSRF | Delete reply |
-| `GET` | `/api/{version}/forum/tags` | Cookie | List all tags |
+| `GET` | `/api/{version}/forum/tags` | Cookie | List all tags, including ones users created on posts (`needsTranslation`) |
 | `GET` | `/api/{version}/forum/votes` | Cookie + CSRF | Vote on a post or reply |
 
 ### Profile *(protected)*
