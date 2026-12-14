@@ -14,7 +14,11 @@ import type {
     ReplyType,
     UpdateReplyType
 } from '../types/data/ReplyType'
-import type { TagType } from '../types/data/TagType'
+import type {
+    TagConnectionType,
+    TagNamesType,
+    TagType
+} from '../types/data/TagType'
 import type { PostQuery } from '../types/query'
 import Prisma from '../utils/prismaClient'
 
@@ -23,7 +27,6 @@ import {
     activeReplyAuthorWhere,
     anonymizeAuthor,
     authorSelect,
-    connectTags,
     postInclude,
     postQueryBuilder,
     withReplyCount
@@ -149,7 +152,7 @@ export const getPost = async (
 }
 
 export const createPost = async (
-    post: NewPostType
+    post: Omit<NewPostType, 'tags'> & { tags?: TagConnectionType[] }
 ): Promise<PostType> => {
     const {
         authorId,
@@ -166,7 +169,7 @@ export const createPost = async (
                 }
             },
             tags: {
-                ...connectTags(tags || [])
+                connectOrCreate: tags || []
             }
         } as PrismaTypes.PostCreateInput,
         include: postInclude('single')
@@ -176,7 +179,7 @@ export const createPost = async (
 
 export const updatePost = async (
     id: string,
-    post: UpdatePostType
+    post: Omit<UpdatePostType, 'tags'> & { tags?: TagConnectionType[] }
 ): Promise<PostType> => {
     const { tags } = post
 
@@ -192,7 +195,8 @@ export const updatePost = async (
 
     if (tags !== undefined) {
         data.tags = {
-            set: tags.map((id) => ({ id }))
+            set: [],
+            connectOrCreate: tags
         }
     }
 
@@ -410,35 +414,14 @@ export const getTagsByPostId = async (
     return rows.map(mapTag)
 }
 
-export const getExistingTagsByName = async (
-    names: string[]
-): Promise<string[]> => {
-    const tags = await Prisma.tag.findMany({
-        where: {
-            OR: [
-                { slug: { in: names } },
-                { name: { in: names } }
-            ]
-        },
-        select: { name: true }
+export const getTagNames = async (): Promise<TagNamesType[]> =>
+    Prisma.tag.findMany({
+        select: {
+            name: true,
+            nameHe: true,
+            slug: true
+        }
     })
-    return tags.map((t) => t.name)
-}
-
-export const getTagIdsByNames = async (
-    names: string[]
-): Promise<string[]> => {
-    const tags = await Prisma.tag.findMany({
-        where: {
-            OR: [
-                { name: { in: names } },
-                { slug: { in: names } }
-            ]
-        },
-        select: { id: true }
-    })
-    return tags.map((t) => t.id)
-}
 
 export const trackUnknownTagAttempts = async (
     tagNames: string[]

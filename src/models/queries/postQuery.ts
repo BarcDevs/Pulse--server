@@ -127,10 +127,6 @@ export const anonymizeAuthor = <T extends RawAuthor>(
     }
 }
 
-export const connectTags = (tags: string[]) => ({
-    connect: tags.map((tag) => ({ name: tag }))
-})
-
 export const postQueryBuilder = (
     query?: PostQuery,
     options?: {

@@ -40,7 +40,7 @@ export const tagNameField = z.string()
     .min(1)
     .max(100)
 
-export const tagsField = z.array(tagNameField)
+export const tagsField = z.array(tagNameField.max(POST_LIMITS.MAX_TAG_LENGTH))
     .max(POST_LIMITS.MAX_TAGS)
     .optional()
 

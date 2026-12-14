@@ -255,6 +255,8 @@ model Tag {
   description String?
   createdAt   DateTime       @default(now())
   slug        String         @unique
+  // A tag a user typed: name and nameHe hold the same text until it is translated
+  needsTranslation Boolean     @default(false)
   posts       Post[]         @relation("PostToTag")
   profiles    ProfileToTag[]
 }

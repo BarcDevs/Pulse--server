@@ -8,8 +8,7 @@ jest.mock('../../models/queries/postQuery', () => ({
     postInclude: jest.fn(() => ({})),
     authorSelect: {},
     anonymizeAuthor: jest.fn((author) => author),
-    withReplyCount: jest.fn((post) => post),
-    connectTags: jest.fn((tags: string[]) => ({ connect: tags.map((id: string) => ({ id })) }))
+    withReplyCount: jest.fn((post) => post)
 }))
 
 const rawPost = {
@@ -155,7 +154,7 @@ describe('forumModel', () => {
                 title: 'Test Post',
                 body: 'Content',
                 category: 'general',
-                tags: ['tag-1']
+                tags: [{ where: { slug: 'health' }, create: { name: 'Health', nameHe: 'בריאות', slug: 'health' } }]
             })
 
             expect(prismaMock.post.create).toHaveBeenCalled()
@@ -206,11 +205,13 @@ describe('forumModel', () => {
         it('sets tags when provided', async () => {
             prismaMock.post.update.mockResolvedValue(rawPost as never)
 
-            await forumModel.updatePost('post-1', { tags: ['tag-1', 'tag-2'] })
+            const connection = { where: { slug: 'health' }, create: { name: 'Health', nameHe: 'בריאות', slug: 'health' } }
+            await forumModel.updatePost('post-1', { tags: [connection] })
 
             const call = prismaMock.post.update.mock.calls[0][0]
             expect(call.data.tags).toEqual({
-                set: [{ id: 'tag-1' }, { id: 'tag-2' }]
+                set: [],
+                connectOrCreate: [connection]
             })
         })
 
@@ -460,31 +461,15 @@ describe('forumModel', () => {
         })
     })
 
-    describe('getExistingTagsByName', () => {
-        it('returns matching tag names', async () => {
-            prismaMock.tag.findMany.mockResolvedValue([{ name: 'Health' }] as never)
+    describe('getTagNames', () => {
+        it('returns the names and slug of every tag', async () => {
+            prismaMock.tag.findMany.mockResolvedValue([rawTag])
 
-            const result = await forumModel.getExistingTagsByName(['Health', 'Unknown'])
+            await forumModel.getTagNames()
 
-            expect(result).toEqual(['Health'])
-        })
-
-        it('returns empty when no matches', async () => {
-            prismaMock.tag.findMany.mockResolvedValue([])
-
-            const result = await forumModel.getExistingTagsByName(['Ghost'])
-
-            expect(result).toEqual([])
-        })
-    })
-
-    describe('getTagIdsByNames', () => {
-        it('returns matching tag ids', async () => {
-            prismaMock.tag.findMany.mockResolvedValue([{ id: 'tag-1' }] as never)
-
-            const result = await forumModel.getTagIdsByNames(['Health'])
-
-            expect(result).toEqual(['tag-1'])
+            expect(prismaMock.tag.findMany).toHaveBeenCalledWith({
+                select: { name: true, nameHe: true, slug: true }
+            })
         })
     })
 
