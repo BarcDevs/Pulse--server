@@ -122,6 +122,18 @@ describe('POST /forum/posts/:postId/view - Integration', () => {
         expect(await getViews(postId)).toBe(2)
     })
 
+    it('leaves a post unedited when it is created and viewed', async () => {
+        const author = await setupUser()
+        const viewer = await setupUser()
+        const postId = await createPost(author.token)
+
+        await view(viewer.token, postId)
+
+        const post = await Prisma.post.findUnique({ where: { id: postId } })
+        expect(post?.views).toBe(1)
+        expect(post?.updatedAt).toBeNull()
+    })
+
     it('does not count the author', async () => {
         const author = await setupUser()
         const postId = await createPost(author.token)
