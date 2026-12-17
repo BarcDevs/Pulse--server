@@ -6,7 +6,7 @@ import path from 'path'
 // docs/prod-errors/index.md's `## 404 Patterns` lines and `## Known Fixes`
 // table rows, and prints the real errors with NO matching Known Fixes row,
 // one per signature — those are what the monitor routine (.claude/routines/
-// prod-error-monitor.md) diagnoses and fixes.
+// pulse-collector.md) diagnoses and fixes.
 //
 // Usage: tsx scripts/monitor/processLogs.ts < logs.jsonl
 

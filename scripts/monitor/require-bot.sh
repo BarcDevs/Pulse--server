@@ -10,7 +10,7 @@ set -euo pipefail
 # so the phone shows which run stopped. Without it the push says it was a manual run.
 # Exit codes: 0 gh is the bot; 1 it is not (a push is sent) or the check failed.
 
-BOT_LOGIN="Claude-watcher-agent"
+BOT_LOGIN="claude-agent-watcher"
 NTFY="$(dirname "$0")/ntfy.sh"
 
 SRC="${1:-manual run, no source given}"
