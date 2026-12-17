@@ -74,3 +74,49 @@ export const getStats = (
     GROUP BY r."source", r."utmSource", r."utmCampaign"
     ORDER BY "total" DESC, r."source" ASC NULLS LAST
 `
+
+export type FunnelUserQueryRow = {
+    id: string
+    source: string | null
+    createdAt: Date
+    registeredAt: Date | null
+    saveDialogAt: Date | null
+    dashboardAt: Date | null
+    isGuest: boolean | null
+    hasGoogle: boolean | null
+    emailVerified: boolean | null
+    checkInDates: Date[] | null
+}
+
+// Read-only. One row per referral with flags and check-in days, no email or name
+export const getFunnelUsers = (from: Date, to: Date) =>
+    Prisma.$queryRaw<FunnelUserQueryRow[]>`
+    SELECT
+        r."id",
+        r."source",
+        r."createdAt",
+        r."registeredAt",
+        r."saveDialogAt",
+        r."dashboardAt",
+        u."isGuest" AS "isGuest",
+        (u."googleId" IS NOT NULL) AS "hasGoogle",
+        (u."emailVerifiedAt" IS NOT NULL) AS "emailVerified",
+        ARRAY(
+            SELECT c."createdAt"
+            FROM "DailyCheckIn" c
+            JOIN "Profile" p ON p."id" = c."profileId"
+            WHERE p."userId" = r."userId"
+            ORDER BY c."createdAt"
+        ) AS "checkInDates"
+    FROM "UserReferral" r
+    LEFT JOIN "User" u ON u."id" = r."userId"
+    WHERE r."createdAt" >= ${from} AND r."createdAt" <= ${to}
+`
+
+export const getVisitCounts = (from: Date, to: Date) =>
+    Prisma.$queryRaw<{ source: string | null, visits: number }[]>`
+    SELECT "source", COUNT(*)::int AS "visits"
+    FROM "ReferralVisit"
+    WHERE "createdAt" >= ${from} AND "createdAt" <= ${to}
+    GROUP BY "source"
+`

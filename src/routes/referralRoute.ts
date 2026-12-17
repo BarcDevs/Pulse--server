@@ -2,6 +2,7 @@ import { Router } from 'express'
 
 import {
     captureReferral,
+    getReferralFunnel,
     getReferralStats,
     recordReferralEvent
 } from '../controllers/referralController'
@@ -126,6 +127,44 @@ router.route('/stats').get(
     isAuthenticated,
     isAdmin,
     getReferralStats
+)
+
+/**
+ * @swagger
+ * /referral/funnel:
+ *   get:
+ *     summary: Referral funnel per source (admin)
+ *     description: Admin only (role ADMIN). Per source, how many reached each step (link visited, guest session, first check-in, save dialog, signed up, dashboard), D1/D7 return, signup split and time to signup, plus one row per referral under a shortened id. Sources containing "test" or "check" are left out. Counts only, no emails.
+ *     tags: [Referral]
+ *     parameters:
+ *       - in: query
+ *         name: from
+ *         schema:
+ *           type: string
+ *           format: date-time
+ *       - in: query
+ *         name: to
+ *         schema:
+ *           type: string
+ *           format: date-time
+ *     responses:
+ *       200:
+ *         description: Funnel per source
+ *       400:
+ *         description: Invalid date, or `from` after `to`
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       401:
+ *         description: Not authenticated
+ *       403:
+ *         description: Not an admin
+ */
+router.route('/funnel').get(
+    isAuthenticated,
+    isAdmin,
+    getReferralFunnel
 )
 
 export default router

@@ -13,6 +13,7 @@ import {
 
 const baseUrl = `/api/${serverConfig.apiVersion}/referral`
 const statsUrl = `${baseUrl}/stats`
+const funnelUrl = `${baseUrl}/funnel`
 
 const readCookie = (response: supertest.Response) => {
     const raw = response.headers['set-cookie'][0]
@@ -132,6 +133,86 @@ describe(`GET ${statsUrl}`, () => {
     ])('returns 400 for %s', async (_name, query) => {
         const response = await asAdmin(
             supertest(App).get(`${statsUrl}${query}`)
+        )
+
+        expect(response.status).toBe(HttpStatusCodes.BAD_REQUEST)
+        expect(prismaMock.$queryRaw).not.toHaveBeenCalled()
+    })
+})
+
+describe(`GET ${funnelUrl}`, () => {
+    it('returns 401 without a session', async () => {
+        const response = await supertest(App).get(funnelUrl)
+
+        expect(response.status).toBe(HttpStatusCodes.UNAUTHORIZED)
+        expect(prismaMock.$queryRaw).not.toHaveBeenCalled()
+    })
+
+    it('returns 403 for a signed-in non-admin', async () => {
+        prismaMock.user.findUnique
+            .mockResolvedValue({ role: 'USER' } as never)
+
+        const response = await withBearerAuth(
+            supertest(App).get(funnelUrl),
+            createAuthToken(createMockUser())
+        )
+
+        expect(response.status).toBe(HttpStatusCodes.FORBIDDEN)
+        expect(prismaMock.$queryRaw).not.toHaveBeenCalled()
+    })
+
+    it('returns the funnel per source for an admin, without test sources', async () => {
+        prismaMock.user.findUnique
+            .mockResolvedValue({ role: 'ADMIN' } as never)
+        prismaMock.$queryRaw
+            .mockResolvedValueOnce([{
+                id: 'abcdef12-3456-7890-abcd-ef1234567890',
+                source: 'reddit-post1',
+                createdAt: new Date('2026-12-01T10:00:00Z'),
+                registeredAt: null,
+                saveDialogAt: null,
+                dashboardAt: null,
+                isGuest: true,
+                hasGoogle: false,
+                emailVerified: false,
+                checkInDates: []
+            }, {
+                id: '99999999-3456-7890-abcd-ef1234567890',
+                source: 'my-test',
+                createdAt: new Date('2026-12-01T10:00:00Z'),
+                registeredAt: null,
+                saveDialogAt: null,
+                dashboardAt: null,
+                isGuest: true,
+                hasGoogle: false,
+                emailVerified: false,
+                checkInDates: []
+            }] as never)
+            .mockResolvedValueOnce([
+                { source: 'reddit-post1', visits: 4 }
+            ] as never)
+
+        const response = await withBearerAuth(
+            supertest(App).get(funnelUrl),
+            createAuthToken(createMockUser({ role: 'ADMIN' }))
+        )
+
+        expect(response.status).toBe(HttpStatusCodes.OK)
+        expect(response.body.data).toHaveLength(1)
+        expect(response.body.data[0]).toMatchObject({
+            source: 'reddit-post1',
+            visits: 4,
+            guests: 1
+        })
+    })
+
+    it('returns 400 for an invalid date', async () => {
+        prismaMock.user.findUnique
+            .mockResolvedValue({ role: 'ADMIN' } as never)
+
+        const response = await withBearerAuth(
+            supertest(App).get(`${funnelUrl}?from=not-a-date`),
+            createAuthToken(createMockUser({ role: 'ADMIN' }))
         )
 
         expect(response.status).toBe(HttpStatusCodes.BAD_REQUEST)
