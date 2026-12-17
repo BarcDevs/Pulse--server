@@ -130,7 +130,11 @@ const stepOrder: FunnelStep[] = ['visited', 'guest', 'checkedIn', 'saveDialog', 
 
 // A step counts the user if they reached it OR any later one, so a user who
 // skipped the dialog still counts as signed up, and the funnel never grows
-const reached = (referral: FunnelReferral, row: FunnelUserRow, step: FunnelStep) => {
+const reached = (
+    referral: FunnelReferral,
+    row: FunnelUserRow,
+    step: FunnelStep
+) => {
     if (step === 'checkedIn') return referral.checkIns > 0 || stepOrder.indexOf(referral.furthestStep) >= 3
     if (step === 'saveDialog') return row.saveDialogAt !== null || stepOrder.indexOf(referral.furthestStep) >= 4
     return stepOrder.indexOf(referral.furthestStep) >= stepOrder.indexOf(step)
@@ -159,10 +163,22 @@ export const buildFunnel = (
             const entry = sources.get(key) ?? emptySource(key, 0)
             const referral = toReferral(row)
             entry.guests += 1
-            if (reached(referral, row, 'checkedIn')) entry.checkedIn += 1
+            if (reached(
+                referral,
+                row,
+                'checkedIn'
+            )) entry.checkedIn += 1
             else entry.noCheckIn += 1
-            if (reached(referral, row, 'saveDialog')) entry.saveDialog += 1
-            if (reached(referral, row, 'signedUp')) {
+            if (reached(
+                referral,
+                row,
+                'saveDialog'
+            )) entry.saveDialog += 1
+            if (reached(
+                referral,
+                row,
+                'signedUp'
+            )) {
                 entry.signedUp += 1
                 if (referral.signupMethod === 'google') entry.signedUpGoogle += 1
                 else entry.signedUpEmail += 1
@@ -171,7 +187,11 @@ export const buildFunnel = (
                     signupHours.set(key, [...(signupHours.get(key) ?? []), referral.hoursToSignup])
                 }
             }
-            if (reached(referral, row, 'dashboard')) entry.dashboard += 1
+            if (reached(
+                referral,
+                row,
+                'dashboard'
+            )) entry.dashboard += 1
             if (referral.returnedD1) entry.returnedD1 += 1
             if (referral.returnedD7) entry.returnedD7 += 1
             entry.referrals.push(referral)
