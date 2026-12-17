@@ -36,7 +36,8 @@
     "db:dev:down": "docker-compose -f docker-compose.dev.yml down",
     "typecheck": "tsc --noEmit",
     "db:keepalive": "tsx scripts/db-keepalive.ts",
-    "referral:stats": "tsx scripts/referral-stats.ts"
+    "referral:stats": "tsx scripts/referral-stats.ts",
+    "referral:funnel": "tsx src/cli/referralFunnel.ts"
   },
   "keywords": [],
   "author": "",

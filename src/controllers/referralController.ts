@@ -82,3 +82,22 @@ export const getReferralStats = async (
         'Referral stats fetched'
     )
 }
+
+export const getReferralFunnel = async (
+    req: Request,
+    res: Response
+) => {
+    const {
+        from,
+        to
+    } = validateAndExtract<ReferralStatsQueryType>(
+        referralStatsQuerySchema,
+        req.query
+    )
+
+    successResponse(
+        res,
+        await referralService.getReferralFunnel(from, to),
+        'Referral funnel fetched'
+    )
+}

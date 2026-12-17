@@ -751,6 +751,10 @@ One row per distinct `source` + `utmSource` + `utmCampaign` (null when the link 
 
 Until an admin exists in the app, read the same numbers with `npm run referral:stats -- [--from=YYYY-MM-DD] [--to=YYYY-MM-DD]` (temporary tool, `src/cli/referralStats.ts`; it queries whichever database the environment points at). In production it runs inside the server container over SSM: `docker exec pulse-app node src/cli/referralStats.js [--from=...] [--to=...]`.
 
+### GET /referral/funnel (admin)
+
+Cookie, role `ADMIN`. Optional `from` / `to` (same as `/referral/stats`). Returns an array, one item per `source` (`(none)` when a link carried none), busiest first: `visits`, `guests`, `checkedIn`, `saveDialog`, `signedUp`, `dashboard` (a user counts at every step up to the furthest one reached; `saveDialog` counts only guests who asked to save), `noCheckIn`, `returnedD1`, `returnedD7` (a check-in on the UTC day 1 or 7 after entry), `signedUpGoogle`, `signedUpEmail`, `emailVerified`, `medianHoursToSignup`, and `referrals[]` (shortened 8-char id, `createdAt`, `furthestStep`, `signupMethod`, `emailVerified`, `checkIns`, `hoursToSignup`, `returnedD1`, `returnedD7`). Sources whose name contains `test` or `check` (any case) are left out. No emails or names. Read-only.
+
 **Errors:** `400` a bad date, or `from` after `to` · `401` · `403` not an admin
 
 ---

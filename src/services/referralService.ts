@@ -1,4 +1,5 @@
 import { referralFunnelEvents } from '../constants/referral'
+import { buildFunnel } from '../lib/referralFunnel'
 import type { ReferralData } from '../models/referralModel'
 import * as referralModel from '../models/referralModel'
 
@@ -26,3 +27,17 @@ export const getReferralStats = (
     from: Date = new Date(0),
     to: Date = new Date()
 ) => referralModel.getStats(from, to)
+
+export const getReferralFunnel = async (
+    from: Date = new Date(0),
+    to: Date = new Date()
+) => {
+    const [users, visits] = await Promise.all([
+        referralModel.getFunnelUsers(from, to),
+        referralModel.getVisitCounts(from, to)
+    ])
+    return buildFunnel(
+        users.map(row => ({ ...row, checkInDates: row.checkInDates ?? [] })),
+        visits
+    )
+}

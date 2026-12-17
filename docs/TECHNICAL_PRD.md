@@ -540,6 +540,8 @@ Source attribution for shared links: `?ref=<source>`, `utm_source`, `utm_campaig
 
 **POST /events** — Auth (guest or registered), 60 req/hour/IP — `{ type: 'saveDialog' | 'dashboard' }` → 204. Sets that step's time on the caller's `UserReferral` row if still null; a user with no referral is ignored.
 
+**GET /funnel** — Auth, `ADMIN` — optional `from`/`to`. Per `source`: visits (`ReferralVisit`), guests, first check-in, save dialog, signed up, dashboard (a user counts at every step up to the furthest reached), plus `noCheckIn`, D1/D7 return (a check-in on the UTC day 1 or 7 after entry), Google vs email signup, verified email, median hours to signup, and `referrals[]` (shortened id, no email). Sources containing `test` or `check` are filtered out. Read-only, derived from existing tables, no schema change. Logic in `src/lib/referralFunnel.ts` (pure, tested).
+
 **GET /stats?from&to** — Admin (auth, role ADMIN) → 200 `{ message, data: [{ source, utmSource, utmCampaign, total, guests, registered, verified, deleted }] }`, grouped by the three values (null when absent), busiest first. `from`/`to` are ISO dates (default: all time up to now); 400 on a bad date or `from` after `to`. Raw SQL `LEFT JOIN` to `User` (`isGuest`, `emailVerifiedAt`); a row whose user is gone counts in `total` and `deleted`. Counts only.
 
 ### Users Endpoints — /api/{version}/users
