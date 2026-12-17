@@ -9,7 +9,7 @@ this profile live in the server repo; the client repo is the one this profile wo
 | `PREFIX` | `C` (phone pushes and the notified list name issues `C#<n>`) |
 | `REPO` | `BarcDevs/Pulse--client` |
 | `OWNER` | `BarcDevs` |
-| `BOT` | `Claude-watcher-agent` (the account the scheduled runs use; never the owner) |
+| `BOT` | `claude-agent-watcher` (the account the scheduled runs use; never the owner) |
 | `MAIN` | `C:/Users/66bar/Claude/work/projects/pulse/pulse--client` |
 | `WT` | `C:/Users/66bar/Claude/work/projects/pulse/pulse--client.wt/monitor-records` |
 | `WTDIR` | `C:/Users/66bar/Claude/work/projects/pulse/pulse--client.wt` |
@@ -44,5 +44,5 @@ commit link, add the `Verification:` line). `user-feedback` issues have no recor
 `.watchers/plans/client/issue-<n>/server-change.md` before planning. The client run never edits
 server code; if the server side is wrong, comment on the server issue instead.
 
-**The records branch is shared** with the client watcher (`sentry-error-monitor.md`): both take
+**The records branch is shared** with the collector (`pulse-collector.md`): both take
 `$LOCK` before any `$WT` write, as the routine's "Records worktree" section says.
