@@ -166,7 +166,7 @@ Supersedes the M2 bullet of the entry above ("owner to choose").
 
 **Source:** user, auto-recorded: "recorded by the session"
 
-## 07/11/2026 — Guest sign-in requires X-Requested-With: log first, enforce by flag
+## 20/12/2026 — Guest sign-in requires X-Requested-With: log first, enforce by flag
 
 **Problem:** `POST /auth/guest` needs no CSRF token (the visitor has no session). Today only `cors()` stops a cross-site form post; if CORS is ever loosened, a foreign page could plant a guest cookie in a visitor's browser (issue #121).
 
