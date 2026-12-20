@@ -94,7 +94,7 @@ blocks a migration, **do not try to run it myself. Write a ready-to-run script f
 - Check `/api/ready` before and after. Never loosen the gate to get a migration through.
 
 ## Local Dev Database
-Local dev DB is Neon only (`DEV_DATABASE_URL` in `.env`). The local app and local scripts (seeds, etc.) never run against RDS — don't offer RDS as a local target, and keep `DATABASE_URL` (RDS) commented out in `.env`. RDS is deployed infra only.
+Local dev DB is the Docker Postgres from `docker-compose.dev.yml` (`docker compose -f docker-compose.dev.yml up -d`, then `npx prisma migrate deploy`), `DEV_DATABASE_URL=postgresql://postgres:password@localhost:5432/pulse_dev` in `.env` (Bar, 2026-12-17: a dev server has no reason to use Neon, and the Neon free quota ran out). Neon is for staging only. The local app and local scripts (seeds, etc.) never run against RDS — don't offer RDS as a local target, and keep `DATABASE_URL` (RDS) commented out in `.env`: when set it overrides `DEV_DATABASE_URL`. RDS is deployed infra only.
 
 ## Project Roadmap
 [Pulse Roadmap](https://www.notion.so/Pulse-Development-Timeline-3129e15469d28100be18df6e1ce0a984?source=copy_link)

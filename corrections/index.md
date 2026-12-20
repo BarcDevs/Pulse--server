@@ -24,8 +24,8 @@ Standing rules about how to work in this repo — file cleanup, config vs. src/c
 | 29/09/2026 | Hand work to the active collaborator session, not one picked by name; a "queued" send is not a confirmed hand-off |
 | 29/09/2026 | Verify who owns commits (Claude-Session trailer) before routing a report; if no owner is provable, apply the fallback and fix it |
 | 29/09/2026 | Only `development` → `main` goes through a PR; feature branch → `development` is a direct merge, no PR |
-| 30/09/2026 | A new migration isn't done until it's applied to the Neon dev DB (`prisma migrate deploy`, then `migrate status` clean) |
-| 02/10/2026 | DB changes: check RDS constraints first (roles, deploy gate, instance size); Neon is only the local test bed |
+| 30/09/2026 | A new migration isn't done until it's applied to the dev DB (local Docker Postgres; `prisma migrate deploy`, then `migrate status` clean) |
+| 02/10/2026 | DB changes: check RDS constraints first (roles, deploy gate, instance size); the local dev DB is only the test bed |
 | 02/10/2026 | "tell client" is a role, not a session: ask which session even if only one name matches (repeat of 29/09) |
 | 09/10/2026 | Run the full gate (typecheck, lint, unit, integration after merges) before pushing, not just typecheck |
 | 09/10/2026 | `git worktree remove` left the main checkout's `node_modules` empty - check for a junction first, verify `node_modules` after |
@@ -47,7 +47,7 @@ Stale/wrong claims about current infrastructure, corrected against what's actual
 | 10/08/2026 | Client is deployed on its own EC2+Docker instance, not S3+CloudFront |
 | 13/10/2026 | Pointed a local client at API `v1` from the example env; the server in use is `v2` (read the server `.env`, not defaults or examples) |
 | 10/08/2026 | Domain DNS is Cloudflare, not Route53 |
-| 18/09/2026 | Local dev DB is Neon only; local app never runs against RDS (supersedes archived "DB is RDS, not Neon") |
+| 17/12/2026 | Local dev DB is Docker Postgres, not Neon (Neon is staging only); local app never runs against RDS (supersedes the archived 18/09 entry) |
 
 ## Code Quality — [[corrections/code-quality]]
 Implementation habits corrected mid-session — reaching for an existing utility instead of reinventing it.

@@ -97,7 +97,7 @@ CI on `development` broke from the prod error monitor commits (`e3e764c`, `0f4e1
 
 The H1 fix (28/09) added `20260928191230_add_email_verified_at` and the overnight M3 fix added `20260930020000_add_share_notes_with_ai`. Tests passed because the jest integration setup runs `migrate deploy` on its own Postgres, but the Neon dev DB was never migrated. The user's dev server then failed with "The column `User.emailVerifiedAt` does not exist in the current database." User: "also you forgot to migrate the db".
 
-**Lesson:** a change that adds a migration isn't done until `npx prisma migrate status` against the dev DB (Neon, `DEV_DATABASE_URL`) is clean. Apply it with `npx prisma migrate deploy` in the same step. It only applies additive, pending migrations and never resets. Prod gets it from `ec2-redeploy.sh`; the dev DB gets nothing automatically.
+**Lesson:** a change that adds a migration isn't done until `npx prisma migrate status` against the dev DB (Neon when this was written, now local Docker Postgres; `DEV_DATABASE_URL`) is clean. Apply it with `npx prisma migrate deploy` in the same step. It only applies additive, pending migrations and never resets. Prod gets it from `ec2-redeploy.sh`; the dev DB gets nothing automatically.
 
 ---
 
