@@ -35,7 +35,6 @@
     "db:dev:up": "docker-compose -f docker-compose.dev.yml up -d",
     "db:dev:down": "docker-compose -f docker-compose.dev.yml down",
     "typecheck": "tsc --noEmit",
-    "db:keepalive": "tsx scripts/db-keepalive.ts",
     "referral:stats": "tsx src/cli/referralStats.ts"
   },
   "keywords": [],
