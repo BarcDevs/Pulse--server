@@ -129,6 +129,7 @@ Owner positions and recommended approaches from security audits — auth/verific
 | 03/12/2026 | Chat model gets the user profile without identifiers |
 | 03/12/2026 | Chat profile and memory need consent and privacy wording |
 | 03/12/2026 | First name goes to chat model before the consent toggle |
+| 20/12/2026 | Guest sign-in requires `X-Requested-With`: a missing header is logged now, enforced (403) by the `REQUIRE_GUEST_HEADER` flag once the client sends it |
 
 ## Dev Workflow & Git Hooks — [[decisions/dev-workflow]]
 Repo tooling decisions — git hooks, husky wiring, commit conventions.

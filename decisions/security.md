@@ -165,3 +165,15 @@ Supersedes the M2 bullet of the entry above ("owner to choose").
 **Rejected:** Waiting with the first name for the toggle and wording.
 
 **Source:** user, auto-recorded: "recorded by the session"
+
+## 20/12/2026 — Guest sign-in requires X-Requested-With: log first, enforce by flag
+
+**Problem:** `POST /auth/guest` needs no CSRF token (the visitor has no session). Today only `cors()` stops a cross-site form post; if CORS is ever loosened, a foreign page could plant a guest cookie in a visitor's browser (issue #121).
+
+**Decision:** the route requires a non-empty `X-Requested-With` header (a plain cross-site form cannot set one). Enforcement is the config flag `auth.requireGuestHeader` (env `REQUIRE_GUEST_HEADER`), default off. Flag off: a missing header logs a warning (no IP, no cookie values) and the request proceeds. Flag on: `403` through `errorFactory.auth.forbidden`, no guest created.
+
+**Why over alternatives:** enforcing now is the most secure, but the client does not send the header yet, so it would break guest sign-in until the client deploys, for a risk that is close to zero while CORS stays strict. Logging first lets the owner see the warning go quiet, then switch the flag on with no code change.
+
+**Risks:** protection starts only when the flag is switched on. Switching it on before the client sends the header breaks guest sign-in; check the warn log is quiet first.
+
+**How to apply:** the client must send `X-Requested-With` on `POST /auth/guest` before the flag is turned on. `cors()` has no `allowedHeaders` override, so it reflects the header on the preflight; if that list is ever restricted, add the header to it.
