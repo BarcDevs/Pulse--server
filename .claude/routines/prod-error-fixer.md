@@ -201,8 +201,14 @@ The collector never adds `small-fix` back. Steps 3 to 7 and Ship unchanged (`dev
 5. **Full review before merge.** From inside the fix worktree, invoke the local `review-agents`
    skill (via the Skill tool) on the branch's diff. NOT the cloud multi-agent
    `/code-review ultra`: never pass `ultra`, it is user-triggered and billed. Any HIGH/CRITICAL
-   finding, or an ESCALATE line: if resolving it is a design choice, ask it ("Mid-fix questions are
-asked, not failed" below); otherwise failure path (leave the branch unmerged for manual review). Only
+   finding: if resolving it is a design choice, ask it ("Mid-fix questions are asked, not failed"
+   below); otherwise failure path (leave the branch unmerged for manual review).
+   **An ESCALATE line is not a stop (Bar, 2026-12-20).** Run the deep review yourself: spawn the
+   `code-reviewer-ultra` agent (local, read-only; if that type is unavailable, a general-purpose
+   subagent told to read `.claude/agents/code-reviewer-ultra.md` and follow it) on the same diff.
+   Clean result or only LOW/MEDIUM: continue as a clean review. HIGH/CRITICAL: handle as above.
+   If the deep review cannot run (rate limit, error): leave `approved` + `in-progress` for the next
+   run, never park it silently. Only
    a clean review (or one whose own auto-fixes were applied and tests/typecheck still pass),
    after step 4 is done or honestly labelled unverified, counts as ready to merge. The owner's
    approval authorises attempting the fix; this review is the gate on whether it lands.
@@ -264,6 +270,11 @@ Remove `approved` and `in-progress`, add `needs-human`, comment only
 "fix failed, see the notification" (no output, no detail), put the details (test output, review
 findings, branch name left unmerged) in `$PLANS/failure.md` and in the notification. Never retry the same
 approved plan automatically.
+**Every failure path also opens a tracking issue** so it surfaces in the issue list and cannot sit
+unnoticed (Bar, 2026-12-20): `gh issue create --repo <repo> --title "[review] #<n> blocked: <one-line reason>"`
+with label `needs-human`, a body of only the parent number, the unmerged branch name and the
+worktree path (no output, no secrets), and one comment on the parent `Blocked, tracked in #<new>`.
+Skip it if an open `[review] #<n>` issue already exists.
 
 **Approval never ends the run without a fix.** The owner can approve while this run is still going:
 by adding the `approved` label on GitHub, or by saying so in the session. Either way this routine must carry the fix through to the ship step, not report
