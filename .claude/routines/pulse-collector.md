@@ -37,6 +37,7 @@ and step 4. A failure in one part is written down for the final push and does no
   and released around its own work, also on an early stop.
 - **`needs-plan` label.** Every issue these parts create, and every closed issue they reopen, also gets
   `needs-plan` (create it with `gh label create needs-plan --color 5319e7` if the repo lacks it). A
+  Exception: a patch or minor dependency-update issue never gets `needs-plan` (step 2, 1c). A
   reopened issue also loses `approved`, `plan-ready` and `fixed`. An older `**Draft plan for #<n>**`
   comment stays, but no longer counts: a new draft is written (step 2).
 - **Records.** Diagnosis stays in the local record on `monitor/records`, as the parts say. If
@@ -478,6 +479,16 @@ For each candidate, in this order:
    small-fix --remove-label needs-plan` and comment as `$BOT` one line: `**Small fix, no plan
    needed**` + the `file:line` + the change in one sentence (no log text). Not counted in
    `DRAFT_CAP`. Any doubt: not small, draft a plan.
+1c. **Patch or minor dependency update: no plan, no `needs-plan`** (Bar, 2026-12-20). An issue about
+   raising a dependency (label `stack-update` or `chore`, title like "upgrade X a → b" or "X a → b
+   available") whose version jump is **patch or minor** only (same major number; read it from the
+   title or body, and check the package's release notes only if the title gives no versions). It never
+   gets `needs-plan`: if it has the label, `gh issue edit <n> --repo <repo> --remove-label needs-plan`,
+   and comment as `$BOT` one line: `**Patch/minor dependency update, no plan needed**` + `a → b`.
+   Not counted in `DRAFT_CAP`, no draft. The owner decides about `approved`. **A major bump
+   (first number changes) keeps `needs-plan` and gets a draft as usual**, since it can break an API.
+   Versions unreadable or any doubt: treat as major. A dependabot PR is not an issue and is not
+   touched here.
 2. Build the plan with the `plan-artifact` skill. The page's `const PLAN = {...}` must carry what the
    fixer reads: issue number and link, goal, root cause with `file:line` or `Hypothesis (unverified)`,
    numbered `steps` (each with a verification), `files`, a regression test that reproduces the error,
