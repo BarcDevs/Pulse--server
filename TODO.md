@@ -67,6 +67,13 @@ Sanitising and output validation: done 13/10/2026 (see DONE).
 
 Result in `docs/AI-MODEL-AUDIT.md` (update 09/12/2026). The 50% discount ends 15/01/2027; after it 6.2 costs the same list price as 6.1 and stays about half the cost per request because of fewer output tokens. Chat still needs its own audit (`pulse--chat/TODO.md`). Original note: rerun the check-in audit (`docs/AI-MODEL-AUDIT.md`) comparing `gpt-6.2-sol` with the current primary `gpt-6.1-sol`. Why: 6.2 is a point release at the same list price, and OpenAI's mail to the owner says it is 50% off until 15/01/2027 (standard-tier text through the Responses or Chat Completions API, Codex excluded; not confirmed on OpenAI's public pages). Not covered by any source: Hebrew quality, instruction following, tone, latency. Also check `cached_tokens` on our Chat Completions calls (one vendor test found the top-level `instructions` field of the Responses API not cached on 6.2). The chat audit (today or tomorrow) already includes 6.2; this one for check-in can wait.
 
+## WRAP DIRECT VENDOR DEPENDENCIES (found 10/12/2026 in a provider-abstraction review)
+
+AI providers already sit behind `AIProvider` + `ProviderFactory`. These three call the vendor library directly, against the Dependency Inversion line in `CORE_RULES.md`:
+- [ ] Email: `src/utils/emailSender.ts` uses `nodemailer` directly. Add an `EmailSender` abstraction with a nodemailer implementation, injected into the services that send mail, so tests use a fake and a provider swap (SES, Resend) touches one file.
+- [ ] Queue: `src/lib/queue/broker.ts` and `publisher.ts` use `amqplib` directly (`ChannelProvider` only injects a channel). Add a `JobPublisher` abstraction that services depend on; keep amqplib inside its implementation.
+- [ ] DB: services reach Prisma through the model layer (MVC). Decide first whether the model layer already counts as the wrapper; if yes, write that down in `decisions/` and close this item instead of adding repository interfaces.
+
 ---
 
 ## K3S ON THE EXISTING EC2 (decided 07/12/2026, after RAG)

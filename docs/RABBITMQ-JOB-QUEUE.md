@@ -1,6 +1,6 @@
 # RabbitMQ job queue: decision, design and experience log
 
-Status: planned, not built (18 Nov 2026). Source plan: the "Pulse AWS Architecture Plan" artifact, sections "Queue options" and "Review findings". Decisions recorded in `decisions/deployment-and-infra.md`.
+Status: built and merged (23 Nov 2026); production job backend set to RabbitMQ the same day. Planned 18 Nov 2026. Source plan: the "Pulse AWS Architecture Plan" artifact, sections "Queue options" and "Review findings". Decisions recorded in `decisions/deployment-and-infra.md`.
 
 This file has two jobs: describe what will be built so it can be built the same way every time, and keep an honest log of what was actually done, so the CV section at the end only ever contains true statements.
 
@@ -100,7 +100,7 @@ Fill a row only when the step has actually happened, with the date and where the
 
 | Step | Done on | Evidence |
 |---|---|---|
-| Broker running in production on the app box | not yet | |
+| Broker running in production on the app box | 23 Nov | SSM `/pulse/job-backend` = `rabbitmq`, modified 23 Nov 13:25 (+02:00), read 3 Dec. The container itself was not inspected |
 | Definitions file with vhost and least-privilege user | not yet | |
 | Check-in AI consuming from the queue | not yet | |
 | Outbox row and sweeper in place | not yet | |
