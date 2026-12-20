@@ -28,6 +28,8 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 MIN_WAKE_GAP_HOURS=3     # never wake the collector twice inside this gap, even if a check stays true
 DRAFT_WAKE_GAP_HOURS=6   # an issue still waiting for a draft wakes the collector at most this often
 RUN_TIMEOUT_MIN=90       # a collector run is killed after this long
+QUIET_START_HOUR=0      # no collector wake from this local hour (Bar is asleep and cannot answer) ...
+QUIET_END_HOUR=7         # ... until this local hour; work found at night waits for the morning
 LOCK_STALE_MIN=120       # a lock file younger than this means another run is working
 SENTRY_ORG="barcdevs"
 SENTRY_PROJECT="pulse-client"
@@ -49,6 +51,12 @@ hours_since() { # file -> whole hours since it was modified, 9999 when missing
     echo $(( ( $(date +%s) - $(date -r "$1" +%s) ) / 3600 ))
 }
 fresh_lock() { [ -f "$1" ] && [ -n "$(find "$1" -mmin -"$LOCK_STALE_MIN" 2>/dev/null)" ]; }
+
+# --- Night: the collector does not wake between QUIET_START_HOUR and QUIET_END_HOUR (local time) ---
+HOUR_NOW=$((10#$(date +%H)))
+if [ "$HOUR_NOW" -ge "$QUIET_START_HOUR" ] && [ "$HOUR_NOW" -lt "$QUIET_END_HOUR" ]; then
+    log "night: no wake between ${QUIET_START_HOUR}:00 and ${QUIET_END_HOUR}:00"; exit 0
+fi
 
 # --- Stop early: another run is working, or gh is not the bot --------------------------------
 for LOCK in "$WATCHERS/records.lock" "$WATCHERS/client.lock" "$GATE_DIR/running.lock"; do
