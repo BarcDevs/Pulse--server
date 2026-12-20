@@ -10,7 +10,9 @@ set -uo pipefail
 # Task Scheduler does not get the env from .watchers/.claude/settings.local.json, so this script
 # sets GH_CONFIG_DIR itself (otherwise gh runs as the owner) and loads aws-log-reader.env.
 #
-# Usage: collect-gate.sh [--dry-run]
+# Usage: collect-gate.sh [--dry-run | --force]
+#   --force    wake the collector now even when the checks find nothing and inside the wake gap
+#              (a manual test run; still respects locks, the bot check and the night hours)
 #   --dry-run  run the checks, print the reasons, start nothing and send no push. With
 #              GATE_GH_CONFIG_DIR set, gh reads from that config dir instead of the bot's.
 # Exit codes: 0 finished (woken or quiet); 1 stopped early (not the bot, locked, no claude).
@@ -37,8 +39,9 @@ SERVER_REPO="BarcDevs/Pulse--server"
 CLIENT_REPO="BarcDevs/Pulse--client"
 CHAT_REPO="BarcDevs/Pulse--chat"
 
-DRY_RUN=0
+DRY_RUN=0; FORCE=0
 [ "${1:-}" = "--dry-run" ] && DRY_RUN=1
+[ "${1:-}" = "--force" ] && FORCE=1
 
 mkdir -p "$GATE_DIR/runs"
 log() { printf '%s %s\n' "$(date -u +%FT%TZ)" "$*" >> "$LOG"; [ "$DRY_RUN" -eq 1 ] && printf '%s\n' "$*"; return 0; }
@@ -149,11 +152,12 @@ check_ci "$CLIENT_REPO" development client
 check_ci "$CHAT_REPO" main chat
 check_drafts
 
+[ "$FORCE" -eq 1 ] && REASONS+=("forced manual run")
 if [ "${#REASONS[@]}" -eq 0 ]; then log "quiet: nothing new"; exit 0; fi
 log "work found: ${REASONS[*]}"
 
 if [ "$DRY_RUN" -eq 1 ]; then log "dry run: collector not started"; exit 0; fi
-if [ "$(hours_since "$GATE_DIR/last-wake.txt")" -lt "$MIN_WAKE_GAP_HOURS" ]; then
+if [ "$FORCE" -eq 0 ] && [ "$(hours_since "$GATE_DIR/last-wake.txt")" -lt "$MIN_WAKE_GAP_HOURS" ]; then
     log "held: last wake under $MIN_WAKE_GAP_HOURS h ago"; exit 0
 fi
 
