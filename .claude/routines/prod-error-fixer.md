@@ -324,7 +324,13 @@ steps"), never forced or worked around.
    failed) and its head is not already contained in `development` (`git -C "$MAIN" merge-base --is-ancestor origin/<head> development` after
    `git -C "$MAIN" fetch origin <head>`). A failed check or a conflict:
    leave it, and mention it once in the notification and the phone push.
-4. **Merge like a fix, in `$INTEG`** (see "Integration worktree" in the Ship step; never in `$MAIN`,
+4a. **A PR that changes nothing but files under `.github/workflows/` is merged on GitHub, not locally**
+   (tested 2026-12-20: the bot's `gh pr merge <n> --repo $REPO --merge` works without the `workflow`
+   scope, a push does not). Run exactly that for each qualifying one, then skip steps 4 and 5 for it
+   (GitHub already has it on `development`; it needs no push and no tests). If the merge call is
+   refused, report **Dependabot merge refused: <PR numbers>** and leave it to the owner. The release PR
+   comment (Ship step) lists it like any other bump.
+4. **Every other qualifying PR (manifest or lockfile bumps): merge like a fix, in `$INTEG`** (see "Integration worktree" in the Ship step; never in `$MAIN`,
    no busy-checkout check). In `$INTEG`: `merge --no-ff origin/<head> -m "Merge dependabot
    <short title> (#<n>)"` one at a time (a conflict: `merge --abort`, skip it). Dependabot PRs that
    change nothing but Actions pins need no test run; a manifest or lockfile bump runs the
