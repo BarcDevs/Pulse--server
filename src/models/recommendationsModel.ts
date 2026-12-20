@@ -13,6 +13,7 @@ import {
     postInclude,
     withReplyCount
 } from './queries/postQuery'
+import { mapTag } from './queries/tagQuery'
 
 export const saveSnapshot = async (
     userId: string,
@@ -165,6 +166,7 @@ export const getCandidatePosts = async (
 
     return posts.map((post) => ({
         ...withReplyCount(post),
+        tags: post.tags.map(mapTag),
         author: anonymizeAuthor(post.author, post.isAnonymous)
     })) as unknown as PostType[]
 }
@@ -177,6 +179,7 @@ export const getPostsByIds = async (ids: string[]): Promise<PostType[]> => {
 
     return posts.map((post) => ({
         ...withReplyCount(post),
+        tags: post.tags.map(mapTag),
         author: anonymizeAuthor(post.author, post.isAnonymous)
     })) as unknown as PostType[]
 }
