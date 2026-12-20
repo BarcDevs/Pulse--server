@@ -2,7 +2,7 @@
 set -uo pipefail
 
 # Hourly no-LLM gate for the fixer. Starts `claude -p` (the fixer routine) only when a cheap,
-# read-only GitHub check finds work: an open `approved` issue, a `limit-hit` issue, a held fix with
+# read-only GitHub check finds work: an open `approved` or `small-fix` issue, a `limit-hit` issue, a held fix with
 # `ship-ok`, a parked question with an owner `**Answer for #` comment, or an open dependabot PR.
 # The fixer never plans: plans come from Claude Duet as an owner-authored `**Plan for #<n>**` comment.
 #
@@ -52,6 +52,8 @@ count() { gh issue list --repo "$REPO" --state open --label "$1" --json number,l
 # approved, not parked on a question, not already failed or fixed
 N=$(count approved '[.[] | select(([.labels[].name] | index("awaiting-answer") | not) and ([.labels[].name] | index("needs-human") | not))] | length')
 [ "${N:-0}" -gt 0 ] && REASONS+=("approved:$N")
+N=$(count small-fix '[.[] | select(([.labels[].name] | index("needs-human") | not) and ([.labels[].name] | index("awaiting-answer") | not))] | length')
+[ "${N:-0}" -gt 0 ] && REASONS+=("small-fix:$N")
 N=$(count limit-hit 'length'); [ "${N:-0}" -gt 0 ] && REASONS+=("limit-hit:$N")
 N=$(count ship-ok 'length'); [ "${N:-0}" -gt 0 ] && REASONS+=("ship-ok:$N")
 # parked question that already has an owner answer comment
