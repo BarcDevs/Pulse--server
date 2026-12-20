@@ -156,6 +156,15 @@ case " ${REASONS[*]} " in *drafts:*) touch "$GATE_DIR/draft-wake.txt" ;; esac
 trap 'rm -f "$GATE_DIR/running.lock"' EXIT
 PROMPT="Run the routine in $SERVER_WT/.claude/routines/pulse-collector.md. The gate woke you for: ${REASONS[*]}. Cover all three repos anyway."
 log "starting collector, output in runs/$STAMP.log"
+# Unattended login: a long-lived token from `claude setup-token`, kept in an env file outside git.
+# Loaded only for the claude process; if the file or value is missing, claude uses the normal login.
+OAUTH_TOKEN="$(sed -n 's/^CLAUDE_CODE_OAUTH_TOKEN=//p' "$WATCHERS/claude-oauth.env" 2>/dev/null | tr -d '\r"')"
+if [ -n "$OAUTH_TOKEN" ]; then
+    export CLAUDE_CODE_OAUTH_TOKEN="$OAUTH_TOKEN"
+else
+    log "no CLAUDE_CODE_OAUTH_TOKEN in claude-oauth.env, using the normal login"
+fi
+unset OAUTH_TOKEN
 ( cd "$WATCHERS" && timeout "${RUN_TIMEOUT_MIN}m" claude -p --model sonnet "$PROMPT" ) > "$GATE_DIR/runs/$STAMP.log" 2>&1
 log "collector finished with exit $?"
 exit 0
