@@ -6,6 +6,7 @@ import {
 } from '../../../config'
 import { Prisma } from '../../../prisma/generated/prisma/client'
 import App from '../../app'
+import { GUEST_REQUEST_HEADER } from '../../constants/auth/authRules'
 import { HttpStatusCodes } from '../../constants/httpStatusCodes'
 import { getSessionState } from '../../models/sessionModel'
 import { sendEmail } from '../../utils/emailSender'
@@ -91,7 +92,7 @@ describe('Guest routes', () => {
 
                 const response = await (
                     header
-                        ? request.set('X-Requested-With', header)
+                        ? request.set(GUEST_REQUEST_HEADER, header)
                         : request
                 )
 
