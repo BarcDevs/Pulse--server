@@ -176,7 +176,7 @@ The collector never adds `small-fix` back. Steps 3 to 7 and Ship unchanged (`dev
    fixed before shipping. If reality contradicts the plan (file gone, different root cause), stop:
    remove `approved`/`in-progress`, add `plan-ready`, comment what differs (short, no detail), notify.
 3. **Fix** in its own worktree, never in the shared checkout:
-   `git -C "$MAIN" worktree add "$WTDIR/monitor-fix-<slug>" -b <type>/<slug> development` (`<type>` is `fix` or `feat` by the kind of change, per the
+   `git -C "$MAIN" worktree add "$WTDIR/monitor-fix-<slug>" -b <type>/<slug> origin/development` (after `git -C "$MAIN" fetch origin development`; never from local `development`, which may carry unpushed owner commits) (`<type>` is `fix` or `feat` by the kind of change, per the
    repo's branch naming),
    then `cd` into it for everything below (tests, review and commit act on the current
    directory). **Tests first:** before touching production code, write the regression test (or the tests for new behaviour) from step 4, run it and see it fail with the logged error. Only then make the change per the plan (the planned scope, including the docs sync and AI-eval sync rules in `CLAUDE.md`). Run the profile's checks; if any fails, go to the
@@ -324,9 +324,8 @@ steps"), never forced or worked around.
    failed) and its head is not already contained in `development` (`git -C "$MAIN" merge-base --is-ancestor origin/<head> development` after
    `git -C "$MAIN" fetch origin <head>`). A failed check or a conflict:
    leave it, and mention it once in the notification and the phone push.
-4. **Merge locally, like a fix.** Same guard as the Ship step (`ListAgents`, `git status`; busy or
-   modified tracked files, untracked files do not count: skip and say "dependabot merge blocked: checkout busy"). On `development`:
-   `pull --ff-only origin development`, then `merge --no-ff origin/<head> -m "Merge dependabot
+4. **Merge like a fix, in `$INTEG`** (see "Integration worktree" in the Ship step; never in `$MAIN`,
+   no busy-checkout check). In `$INTEG`: `merge --no-ff origin/<head> -m "Merge dependabot
    <short title> (#<n>)"` one at a time (a conflict: `merge --abort`, skip it). Dependabot PRs that
    change nothing but Actions pins need no test run; a manifest or lockfile bump runs the
    profile's checks first and is skipped if any fails.
@@ -369,17 +368,22 @@ routine's. A fix already merged is not rolled back. The next run ships once CI i
 profile) is not merged here: it goes to "Held fixes" instead, and only flag-free fixes continue
 below.
 
-Merge into `development`, push it (and the tags), then open the release PR and merge it once its checks are green ("Release PR" below). This is pre-authorised by the owner's approval of the plan: never ask whether to push or open the PR, just do it once the gate has passed. Ask only when a gate fails or this section says to stop. In the shared
-checkout (`$MAIN`): first run `ListAgents` and `git status`. Other sessions work in their own
-worktrees, so only a session active in `$MAIN` itself or a **modified tracked file** (`git status`
-lines other than `??`) counts as busy: then don't merge, leave the fix branch and the records
-unmerged, keep `approved` and `in-progress`, and say "merge blocked: checkout busy" in the
-notification; the next run retries the ship step only (it skips steps 3 to 5 for an issue whose fix
-branch already passed them). **Untracked files never block**: git itself refuses a merge only when
-an incoming branch would overwrite one, and that refusal is reported like a conflict (`merge
---abort`, no stash). Never stash to get past a block. A blocked merge never skips the independent
-steps: still read the CI gate above, still check the release PR ("Release PR" below) and still
-send every notification.
+Merge into `development`, push it (and the tags), then open the release PR and merge it once its checks are green ("Release PR" below). This is pre-authorised by the owner's approval of the plan: never ask whether to push or open the PR, just do it once the gate has passed. Ask only when a gate fails or this section says to stop.
+
+**Integration worktree (Bar, 2026-12-20): merges never happen in `$MAIN`.** The shared checkout may sit
+on any branch, and its local `development` may carry the owner's unpushed commits, so the fixer neither
+reads its state nor changes it. Every merge in this run (fixes and dependabot) happens in one
+worktree `INTEG="$WTDIR/fixer-integration"` on the local branch `fixer/integration`, always
+rebuilt from the remote: `git -C "$MAIN" fetch origin development`; if `$INTEG` does not exist,
+`git -C "$MAIN" worktree add -B fixer/integration "$INTEG" origin/development`; if it exists and
+`git -C "$INTEG" status --porcelain` is empty, `git -C "$INTEG" checkout -B fixer/integration
+origin/development`; if it has tracked changes, stop the merge steps, report "integration worktree
+dirty" and leave everything for the next run. The push is `git -C "$INTEG" push origin
+HEAD:development` (and `--tags`). Local `development` in `$MAIN` is never merged, pulled, reset or
+pushed by this routine, so unpushed owner commits are never published by it. No busy-checkout
+check is needed. A failed merge is reported like a conflict (`merge --abort`, no stash). A blocked
+merge never skips the independent steps: still read the CI gate above, still check the release PR
+("Release PR" below) and still send every notification.
 
 **`held` label.** Any issue whose fix passed steps 3 to 5 but is not shipped when this run ends,
 for a reason other than the owner's own review (busy checkout, red CI, refused merge, a blocked
@@ -388,14 +392,16 @@ one short comment the first time: "Held: fix ready, not shipped (<reason in a fe
 next run ships it." Add it every run that finds it missing, so the issue always shows why it is
 waiting. The next run retries the ship step first. `held-for-review` (flags) and `awaiting-window`
 stay separate: `held` means only "ready, blocked by the pipeline, nothing for the owner to do".
-Otherwise, on `development` (all via `git -C "$MAIN"`):
-first `pull --ff-only origin development` (GIT_RULES.md: always pull before pushing; if it can't
-fast-forward, merge nothing and notify), then `merge --no-ff` each passing fix branch one at a time (on a conflict: `merge --abort`, keep
+Otherwise, in `$INTEG` (set up as above, so it already equals `origin/development`):
+`merge --no-ff` each passing fix branch one at a time (on a conflict: `merge --abort`, keep
 that issue `approved` + `in-progress`, add a note on it; the next run rebases the branch onto
-`development` and re-runs tests and review before trying again), then, if
-`git -C "$MAIN" rev-list --count development..monitor/records` is above 0 (any number of commits),
+`origin/development` and re-runs tests and review before trying again), then, if
+`git -C "$MAIN" rev-list --count origin/development..monitor/records` is above 0 **and** every commit
+in `origin/development..monitor/records` is a records commit (touches only `docs/` record files; if the
+range holds anything else, such as the owner's unpushed local commits merged into the records branch,
+skip the records merge and report "records not merged: branch carries local commits"),
 `merge --no-ff monitor/records -m "Merge branch 'monitor/records' into development"`, then
-`git push origin development`. Remove each merged fix worktree and delete its branch. Then open the
+`git -C "$INTEG" push origin HEAD:development`. Remove each merged fix worktree and delete its branch. Then open the
 PR to `main`: if `gh pr list --base main --head development --state open` shows one, comment on it
 listing what this push added (every push gets its own comment, whatever it carried: fixes,
 dependabot bumps, records; one line each, so the owner can see what is in it when reviewing);
