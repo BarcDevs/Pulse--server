@@ -259,12 +259,13 @@ write `$WT`'s records. Before committing anything, read `$MAIN/GIT_RULES.md` (th
 
 Setup, from the old client watcher:
 
-Sentry is reached through this repo's project-scoped `sentry` MCP server, not a claude.ai
-account-level connector. Working directory:
+Sentry is reached through its REST API with a read token, never through an MCP server (an MCP
+needs a browser OAuth that an unattended `claude -p` run cannot do). Working directory:
 `C:\Users\66bar\Claude\work\projects\pulse\.watchers` (dedicated, so run sessions are saved
-outside the repo's `/resume` list; the routine does not start in the repo). Because of that, the
-repo's `.mcp.json` does not load: the `sentry` server must also be defined in
-`.watchers/.mcp.json` (and approved once there) or step 2 will find no Sentry tools.
+outside the repo's `/resume` list; the routine does not start in the repo).
+Token: the line `SENTRY_TOKEN=` in `C:/Users/66bar/Claude/work/projects/pulse/.watchers/sentry-reader.env`,
+read inside the curl command with `sed -n 's/^SENTRY_TOKEN=//p' <file> | tr -d '\r"'`. Never print
+it, never write it to a file, a record, an issue or a push. Base URL `https://sentry.io/api/0/`.
 
 Sentry org: `barcdevs`, project: `pulse-client`. GitHub repo: `BarcDevs/Pulse--client` (public).
 
@@ -355,13 +356,15 @@ run covers the gap.
       failing job name and "needs an overall code change", never log text. If an open `ci-failure` issue
       already exists, comment on it instead. Also push
       `ntfy.sh "Pulse client watcher" "URGENT: CI failing on <branch>"`.
-2. **Sentry.** Use the `sentry` MCP tools (if it reports unauthenticated, say so in the phone push
-   below, skip Sentry and carry on with feedback; do not attempt OAuth unattended) to search
-   `pulse-client` for issues with activity since the checkpoint: `SINCE` = the later of
-   `cat "$CP_FILE"` and now minus 24h (the cap keeps a long outage from pulling a huge window);
-   with no checkpoint file yet, use now minus 8h. E.g. `search_issues` filtering on activity at or
-   after `SINCE` (`lastSeen`/`firstSeen`, whichever the tool accepts as an absolute time) or
-   unresolved issues sorted by date. Also check for issues that regressed/reappeared since `SINCE`.
+2. **Sentry (REST).** `SINCE` = the later of `cat "$CP_FILE"` and now minus 24h (the cap keeps a
+   long outage from pulling a huge window); with no checkpoint file yet, use now minus 8h.
+   List issues with activity since `SINCE`:
+   `curl -sS -H "Authorization: Bearer $TOKEN" "https://sentry.io/api/0/projects/barcdevs/pulse-client/issues/?query=is:unresolved%20environment:production%20lastSeen:%3E$SINCE&statsPeriod=&limit=25"`
+   (`$TOKEN` read as described in Setup, in the same command). A `401`/`403`, a network error or a
+   non-JSON reply: say so in the phone push, skip Sentry and carry on with feedback; the Sentry
+   checkpoint stays unmoved. For one issue read the latest event with
+   `.../api/0/organizations/barcdevs/issues/<id>/events/latest/`. Also check for issues that
+   regressed/reappeared since `SINCE` (`is:regressed`, same `lastSeen` filter).
    **Production only:** every query includes `environment:production`, and ignore any returned
    issue whose events are all from another environment (e.g. `development` from a local
    `next dev`). Those are not production errors: no record, no issue, no notification.
@@ -398,7 +401,7 @@ run covers the gap.
         new environment) as new evidence.
    b. **Diagnose. Investigation is mandatory.** Written down for the record:
       1. Pull the latest event, not just the issue summary: stack frames, URL/route, breadcrumbs,
-         release, browser, environment (`get_sentry_resource` on the issue and its latest event).
+         release, browser, environment (REST: the issue and its `events/latest/`).
       2. Find the first-party code involved. If the stack is all third-party frames, that is the
          START of the investigation, not the end of it: Grep `$MAIN/src` (and config) for the
          library API/component named in the frames, and open the page/route code behind the
@@ -475,7 +478,7 @@ run covers the gap.
   The repo is public: no event data, diagnosis detail or user text in an issue or a comment, only
   the short summaries above.
 - Never switch branches, stash or reset in the shared checkout.
-- If the Sentry MCP is unauthenticated or unreachable, or the feedback secret is missing, say so in
+- If the Sentry REST call fails (401, 403, network) or the feedback secret is missing, say so in
   the phone push and continue with the other source; never fail silently.
 
 
