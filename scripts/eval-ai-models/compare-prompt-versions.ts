@@ -7,6 +7,7 @@ import {
 import { join, resolve } from 'path'
 import { pathToFileURL } from 'url'
 
+import { extractJsonObject } from '../../src/lib/aiInsight/extractJsonObject'
 import { sanitizeGeneratedText } from '../../src/lib/aiInsight/validation/validationHelpers'
 import type { CheckInType } from '../../src/types/data/CheckInType'
 
@@ -325,7 +326,10 @@ const visibleText = (item: Item, text: string): string | null => {
     const clean = sanitizeGeneratedText(text.trim())
     if (item.kind !== 'DAILY_OBSERVATION') return clean
     try {
-        const obj = JSON.parse(clean) as { observation?: string, supportiveDescription?: string }
+        const obj = JSON.parse(extractJsonObject(clean) ?? '') as {
+            observation?: string
+            supportiveDescription?: string
+        }
         if (!obj.observation || !obj.supportiveDescription) return null
         return `${obj.observation}\n${obj.supportiveDescription}`
     } catch {
