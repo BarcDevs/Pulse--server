@@ -18,6 +18,12 @@ export const activeReplyAuthorWhere = {
     ]
 }
 
+// shared by the single-post replies and the replies list so both sort alike
+export const replyOrderBy: PrismaTypes.ReplyOrderByWithRelationInput[] = [
+    { createdAt: 'desc' },
+    { id: 'desc' }
+]
+
 export const authorSelect = {
     id: true,
     image: true,
@@ -69,6 +75,7 @@ export const postInclude = (
 
     replies: type === 'single' && {
         where: activeReplyAuthorWhere,
+        orderBy: replyOrderBy,
         take: options?.replies,
         include: {
             author: {

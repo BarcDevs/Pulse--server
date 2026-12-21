@@ -1,3 +1,4 @@
+import { extractJsonObject } from '../../lib/aiInsight/extractJsonObject'
 import { FeedbackPromptBuilder } from '../../lib/prompts/FeedbackPromptBuilder'
 import type {
     InterventionContext,
@@ -46,12 +47,12 @@ const parseAIResponse = (
     mode: 'FULL' | 'SOFT' | 'SILENT'
 ): MessageParts | null => {
     try {
-        const jsonMatch = content.match(/\{[\s\S]*}/)
-        if (!jsonMatch)
+        const json = extractJsonObject(content)
+        if (!json)
             return null
 
-        const parsed = aiMessageSchema.safeParse(
-            JSON.parse(jsonMatch[0])
+const parsed = aiMessageSchema.safeParse(
+            JSON.parse(json)
         )
 
         if (!parsed.success)

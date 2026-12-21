@@ -174,6 +174,16 @@ describe('reply visibility with purged authors', () => {
         })
     })
 
+    it('orders single-post replies newest first before applying the limit', () => {
+        expect(postInclude('single', { replies: 2 }).replies).toMatchObject({
+            take: 2,
+            orderBy: [
+                { createdAt: 'desc' },
+                { id: 'desc' }
+            ]
+        })
+    })
+
     it('uses the stored reply count for the unanswered filter', () => {
         const result = postQueryBuilder({ filter: PostFilter.UNANSWERED })
         expect(result.where.replyCount).toBe(0)

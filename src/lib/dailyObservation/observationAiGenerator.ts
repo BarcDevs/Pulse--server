@@ -1,16 +1,23 @@
+import { z } from 'zod'
+
 import { GeneratedTextKind } from '../../constants/aiInsight/textLimits'
 import { createProvider } from '../../services/aiProviders/ProviderFactory'
 import type { ObservationType } from '../../types/data/DailyObservationType'
+import { extractJsonObject } from '../aiInsight/extractJsonObject'
 import { retryAsync } from '../aiInsight/retry'
 import { validateGeneratedText } from '../aiInsight/validation/generatedTextValidator'
 import { sanitizeGeneratedText } from '../aiInsight/validation/validationHelpers'
 import { ObservationPromptBuilder } from '../prompts/ObservationPromptBuilder'
 
-type ObservationPayload = {
-    observation: string
-    supportiveDescription: string
-    icon: string
-}
+const requiredText = z.string().trim().min(1)
+
+const observationPayloadSchema = z.object({
+    observation: requiredText,
+    supportiveDescription: requiredText,
+    icon: requiredText
+})
+
+type ObservationPayload = z.infer<typeof observationPayloadSchema>
 
 type GeneratorInput = {
     type: ObservationType
@@ -31,27 +38,20 @@ const validatePayload = (
     raw: unknown,
     language?: string | null
 ): ObservationPayload => {
-    if (typeof raw !== 'object' || raw === null)
-        throw new Error('Invalid JSON structure')
+    const shape = observationPayloadSchema.safeParse(raw)
+    if (!shape.success)
+        throw new Error('Missing or empty required string fields')
 
-    const obj = raw as Record<string, unknown>
-
-    if (
-        typeof obj.observation !== 'string'
-        || typeof obj.supportiveDescription !== 'string'
-        || typeof obj.icon !== 'string'
-    ) throw new Error('Missing required string fields')
-
-    if (
-        obj.observation.trim().length === 0
-        || obj.supportiveDescription.trim().length === 0
-        || obj.icon.trim().length === 0
-    ) throw new Error('Empty fields in response')
+    const {
+        observation,
+        supportiveDescription,
+        icon
+    } = shape.data
 
     const observationCheck = validateGeneratedText(
         GeneratedTextKind.DAILY_OBSERVATION,
         language,
-        sanitizeGeneratedText(obj.observation.trim())
+        sanitizeGeneratedText(observation)
     )
     if (!observationCheck.isValid)
         throw new Error(observationCheck.reason)
@@ -59,19 +59,30 @@ const validatePayload = (
     const descriptionCheck = validateGeneratedText(
         GeneratedTextKind.DAILY_OBSERVATION_DESCRIPTION,
         language,
-        sanitizeGeneratedText(obj.supportiveDescription.trim())
+        sanitizeGeneratedText(supportiveDescription)
     )
     if (!descriptionCheck.isValid)
         throw new Error(descriptionCheck.reason)
 
-    const icon = obj.icon.trim()
     if (!ALLOWED_ICONS.has(icon))
         throw new Error(`icon '${icon}' is not a valid icon name`)
 
     return {
-        observation: sanitizeGeneratedText(obj.observation.trim()),
-        supportiveDescription: sanitizeGeneratedText(obj.supportiveDescription.trim()),
+        observation: sanitizeGeneratedText(observation),
+        supportiveDescription: sanitizeGeneratedText(supportiveDescription),
         icon
+    }
+}
+
+const parseReply = (content: string): unknown => {
+    const json = extractJsonObject(content)
+    if (!json)
+        throw new Error('unexpected response format: no JSON object')
+
+    try {
+        return JSON.parse(json)
+    } catch (error) {
+        throw new Error('unexpected response format: invalid JSON', { cause: error })
     }
 }
 
@@ -86,11 +97,13 @@ export const generateObservation = async ({
     )
     const provider = createProvider()
 
-    const result = await retryAsync(
-        () => provider.generateContent({ prompt }),
+    const parsed = await retryAsync(
+        async () => {
+            const { content } = await provider.generateContent({ prompt })
+            return parseReply(content)
+        },
         { maxRetries: 2, delayMs: 1000 }
     )
 
-    const parsed = JSON.parse(result.content.trim())
     return validatePayload(parsed, language)
 }
