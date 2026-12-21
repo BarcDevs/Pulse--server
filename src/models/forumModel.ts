@@ -29,6 +29,7 @@ import {
     authorSelect,
     postInclude,
     postQueryBuilder,
+    replyOrderBy,
     withReplyCount
 } from './queries/postQuery'
 import { mapTag, type RawTag } from './queries/tagQuery'
@@ -244,10 +245,7 @@ export const getReplies = async (
                 select: { likes: true }
             }
         },
-        orderBy: [
-            { createdAt: 'desc' },
-            { id: 'desc' }
-        ],
+        orderBy: replyOrderBy,
         ...(limit !== undefined
             && { take: limit }),
         ...(cursor
