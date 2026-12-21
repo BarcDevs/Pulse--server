@@ -7,3 +7,5 @@ export const aiMessageSchema = z.object({
     normalize: requiredText,
     suggest: z.string().optional().catch(undefined)
 })
+
+export type MessageParts = z.infer<typeof aiMessageSchema>

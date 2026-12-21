@@ -6,13 +6,7 @@ import type {
 import logger from '../../utils/logger'
 import { createProvider } from '../aiProviders/ProviderFactory'
 
-import { aiMessageSchema } from './aiMessageSchema'
-
-type MessageParts = {
-    acknowledge: string
-    normalize: string
-    suggest?: string
-}
+import { aiMessageSchema, type MessageParts } from './aiMessageSchema'
 
 export const renderWithAI = async (
     intent: InterventionIntent,

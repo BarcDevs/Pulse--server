@@ -10,7 +10,11 @@ jest.mock('../../../services/aiProviders/ProviderFactory')
 
 const context: InterventionContext = {
     recentCheckIns: [],
-    trend: { direction: 'stable', duration: 1, gapDays: 0 },
+    trend: {
+        direction: 'stable',
+        duration: 1,
+        gapDays: 0
+    },
     highlights: []
 }
 
@@ -46,7 +50,14 @@ describe('AI feedback renderer', () => {
     })
 
     it.each([
-        ['acknowledge is an object', { acknowledge: { text: 'a' } }],
+        [
+            'acknowledge is an object',
+            {
+                acknowledge: {
+                    text: 'a'
+                }
+            }
+        ],
         ['acknowledge is an array', { acknowledge: ['a'] }],
         ['normalize is a number', { normalize: 5 }],
         ['acknowledge is whitespace only', { acknowledge: '   ' }],
@@ -57,7 +68,12 @@ describe('AI feedback renderer', () => {
     })
 
     it('drops a non-string suggest and keeps the message', async () => {
-        const result = await render({ ...validReply, suggest: { text: 'a' } })
+        const result = await render({
+            ...validReply,
+            suggest: {
+                text: 'a'
+            }
+        })
 
         expect(result).toEqual({
             acknowledge: validReply.acknowledge,
