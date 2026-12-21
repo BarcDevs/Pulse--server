@@ -25,9 +25,18 @@ describe('forum list query schemas', () => {
     })
 
     it('reports cursor as the path of each cursor conflict', () => {
-        const postWithPage = postQuerySchema.safeParse({ cursor: 'p1', page: '2' })
-        const postWithHot = postQuerySchema.safeParse({ cursor: 'p1', filter: 'hot' })
-        const replyWithPage = replyQuerySchema.safeParse({ cursor: 'r1', page: '2' })
+        const postWithPage = postQuerySchema.safeParse({
+            cursor: 'p1',
+            page: '2'
+        })
+        const postWithHot = postQuerySchema.safeParse({
+            cursor: 'p1',
+            filter: 'hot'
+        })
+        const replyWithPage = replyQuerySchema.safeParse({
+            cursor: 'r1',
+            page: '2'
+        })
 
         expect(postWithPage.error?.issues[0]?.path).toEqual(['cursor'])
         expect(postWithHot.error?.issues[0]?.path).toEqual(['cursor'])
