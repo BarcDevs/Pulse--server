@@ -69,6 +69,10 @@ export const postInclude = (
 
     replies: type === 'single' && {
         where: activeReplyAuthorWhere,
+        orderBy: [
+            { createdAt: 'desc' },
+            { id: 'desc' }
+        ] as PrismaTypes.ReplyOrderByWithRelationInput[],
         take: options?.replies,
         include: {
             author: {
