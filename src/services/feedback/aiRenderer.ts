@@ -6,6 +6,8 @@ import type {
 import logger from '../../utils/logger'
 import { createProvider } from '../aiProviders/ProviderFactory'
 
+import { aiMessageSchema } from './aiMessageSchema'
+
 type MessageParts = {
     acknowledge: string
     normalize: string
@@ -54,16 +56,17 @@ const parseAIResponse = (
         if (!jsonMatch)
             return null
 
-        const parsed = JSON.parse(jsonMatch[0])
+        const parsed = aiMessageSchema.safeParse(
+            JSON.parse(jsonMatch[0])
+        )
 
-        if (!parsed.acknowledge || !parsed.normalize)
+        if (!parsed.success)
             return null
 
         return {
-            acknowledge: parsed.acknowledge,
-            normalize: parsed.normalize,
+            ...parsed.data,
             suggest: mode === 'FULL'
-                ? parsed.suggest
+                ? parsed.data.suggest
                 : undefined
         }
     } catch {
