@@ -10,7 +10,7 @@ set -uo pipefail
 # Task Scheduler does not get the env from .watchers/.claude/settings.local.json, so this script
 # sets GH_CONFIG_DIR itself (otherwise gh runs as the owner) and loads aws-log-reader.env.
 #
-# Usage: collect-gate.sh [--dry-run | --force]
+# Usage: collect-gate.sh [--dry-run | --force | --check-artifact <url>]
 #   --force    wake the collector now even when the checks find nothing and inside the wake gap
 #              (a manual test run; still respects locks, the bot check and the night hours)
 #   --dry-run  run the checks, print the reasons, start nothing and send no push. With
@@ -54,6 +54,30 @@ hours_since() { # file -> whole hours since it was modified, 9999 when missing
     echo $(( ( $(date +%s) - $(date -r "$1" +%s) ) / 3600 ))
 }
 fresh_lock() { [ -f "$1" ] && [ -n "$(find "$1" -mmin -"$LOCK_STALE_MIN" 2>/dev/null)" ]; }
+
+claude_env() {
+    # Unattended login: a long-lived token from `claude setup-token`, kept in an env file outside git.
+    # Loaded only for the claude process; if the file or value is missing, claude uses the normal login.
+    OAUTH_TOKEN="$(sed -n 's/^CLAUDE_CODE_OAUTH_TOKEN=//p' "$WATCHERS/claude-oauth.env" 2>/dev/null | tr -d '\r"')"
+    if [ -n "$OAUTH_TOKEN" ]; then
+        export CLAUDE_CODE_OAUTH_TOKEN="$OAUTH_TOKEN"
+    else
+        log "no CLAUDE_CODE_OAUTH_TOKEN in claude-oauth.env, using the normal login"
+    fi
+    unset OAUTH_TOKEN
+    # `claude -p` leaves the Artifact tool out; the desktop entrypoint brings it back, so the routines can
+    # read approved plans and publish drafts. Undocumented: recheck after a CLI update with
+    # `collect-gate.sh --check-artifact`.
+    export CLAUDE_CODE_ENTRYPOINT=claude-desktop
+}
+
+# Health check: same login and env as a real run; reads one artifact and publishes a private test
+# page. Touches no gate state.
+if [ "${1:-}" = "--check-artifact" ]; then
+    [ -n "${2:-}" ] || { echo "usage: collect-gate.sh --check-artifact <artifact-url>"; exit 1; }
+    claude_env
+    cd "$WATCHERS" && exec timeout 10m claude -p --model sonnet "Health check, two steps, no other actions. 1) Read the artifact $2 with the Artifact tool and report its first heading and any version line. 2) Publish a private artifact from a new HTML file in your scratchpad containing only the text: gate artifact check. Report each step as OK or FAILED with the exact error, and the new URL."
+fi
 
 # --- Night: the collector does not wake between QUIET_START_HOUR and QUIET_END_HOUR (local time) ---
 HOUR_NOW=$((10#$(date +%H)))
@@ -168,15 +192,7 @@ case " ${REASONS[*]} " in *drafts:*) touch "$GATE_DIR/draft-wake.txt" ;; esac
 trap 'rm -f "$GATE_DIR/running.lock"' EXIT
 PROMPT="Run the routine in $SERVER_WT/.claude/routines/pulse-collector.md. The gate woke you for: ${REASONS[*]}. Cover all three repos anyway."
 log "starting collector, output in runs/$STAMP.log"
-# Unattended login: a long-lived token from `claude setup-token`, kept in an env file outside git.
-# Loaded only for the claude process; if the file or value is missing, claude uses the normal login.
-OAUTH_TOKEN="$(sed -n 's/^CLAUDE_CODE_OAUTH_TOKEN=//p' "$WATCHERS/claude-oauth.env" 2>/dev/null | tr -d '\r"')"
-if [ -n "$OAUTH_TOKEN" ]; then
-    export CLAUDE_CODE_OAUTH_TOKEN="$OAUTH_TOKEN"
-else
-    log "no CLAUDE_CODE_OAUTH_TOKEN in claude-oauth.env, using the normal login"
-fi
-unset OAUTH_TOKEN
+claude_env
 ( cd "$WATCHERS" && timeout "${RUN_TIMEOUT_MIN}m" claude -p --model sonnet "$PROMPT" ) > "$GATE_DIR/runs/$STAMP.log" 2>&1
 log "collector finished with exit $?"
 exit 0
