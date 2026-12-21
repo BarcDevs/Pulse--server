@@ -1,5 +1,4 @@
-// The `type` body-parser sets on the error it throws for unparsable JSON
-export const BODY_PARSE_FAILED_TYPE = 'entity.parse.failed'
+import { BODY_PARSE_FAILED_TYPE } from '../constants/bodyParser'
 
 type MalformedJsonBodyError = SyntaxError & {
     type: typeof BODY_PARSE_FAILED_TYPE

@@ -1,12 +1,12 @@
 import type { Request, Response } from 'express'
 
+import { BODY_PARSE_FAILED_TYPE } from '../../constants/bodyParser'
 import { ErrorCodes } from '../../constants/errorCodes'
 import { HttpStatusCodes } from '../../constants/httpStatusCodes'
 import { AuthError } from '../../errors/AuthError'
 import { NotFoundError } from '../../errors/NotFoundError'
 import { ValidationError } from '../../errors/ValidationError'
 import { errorHandler } from '../../middlewares/errorHandler'
-import { BODY_PARSE_FAILED_TYPE } from '../../utils/isMalformedJsonBody'
 import logger from '../../utils/logger'
 import {
     createMockNext,
