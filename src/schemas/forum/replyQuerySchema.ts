@@ -10,7 +10,10 @@ export const replyQuerySchema = z.object({
     cursor: cursorField
 }).refine(
     (query) => !(query.cursor && query.page),
-    { message: 'cursor and page cannot be used together' }
+    {
+        message: 'cursor and page cannot be used together',
+        path: ['cursor']
+    }
 )
 
 export type ReplyQueryType = z.infer<typeof replyQuerySchema>
