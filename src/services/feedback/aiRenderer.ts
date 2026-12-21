@@ -51,7 +51,7 @@ const parseAIResponse = (
         if (!json)
             return null
 
-const parsed = aiMessageSchema.safeParse(
+        const parsed = aiMessageSchema.safeParse(
             JSON.parse(json)
         )
 
