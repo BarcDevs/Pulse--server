@@ -6,6 +6,7 @@ import { AuthError } from '../../errors/AuthError'
 import { NotFoundError } from '../../errors/NotFoundError'
 import { ValidationError } from '../../errors/ValidationError'
 import { errorHandler } from '../../middlewares/errorHandler'
+import { BODY_PARSE_FAILED_TYPE } from '../../utils/isMalformedJsonBody'
 import logger from '../../utils/logger'
 import {
     createMockNext,
@@ -228,6 +229,87 @@ describe('errorHandler Middleware', () => {
                     expect.objectContaining({
                         message: 'Something went wrong'
                     })
+                )
+            }
+        )
+    })
+
+    describe('Malformed JSON body', () => {
+        const sentinel = 'S3ntinelPassword'
+        const rawBody = `{"password":"${sentinel}`
+
+        // Shaped like the body-parser error: the message and body echo the input
+        const createParseError = () => Object.assign(
+            new SyntaxError(`Unterminated string in ${rawBody}`),
+            {
+                type: BODY_PARSE_FAILED_TYPE,
+                body: rawBody,
+                status: HttpStatusCodes.BAD_REQUEST
+            }
+        )
+
+        afterEach(() => {
+            jest.restoreAllMocks()
+        })
+
+        it(
+            'should return 400 with the validation error body',
+            () => {
+                const req = createMockRequest() as Request
+                const res = createMockResponse() as unknown as Response
+
+                errorHandler(createParseError(), req, res, createMockNext())
+
+                expect(res.status).toHaveBeenCalledWith(
+                    HttpStatusCodes.BAD_REQUEST
+                )
+                expect(res.json).toHaveBeenCalledWith({
+                    message: 'Invalid JSON body',
+                    error: [
+                        expect.objectContaining({
+                            statusType: 'Validation Error',
+                            code: ErrorCodes.VALIDATION_GENERIC,
+                            property: 'body'
+                        })
+                    ]
+                })
+            }
+        )
+
+        it(
+            'should log a warning that does not carry the body text',
+            () => {
+                const warnSpy = jest.spyOn(logger, 'warn')
+                    .mockImplementation(() => logger)
+                const errorSpy = jest.spyOn(logger, 'error')
+                    .mockImplementation(() => logger)
+                const req = createMockRequest() as Request
+                const res = createMockResponse() as unknown as Response
+
+                errorHandler(createParseError(), req, res, createMockNext())
+
+                expect(warnSpy).toHaveBeenCalledTimes(1)
+                expect(errorSpy).not.toHaveBeenCalled()
+                expect(JSON.stringify(warnSpy.mock.calls))
+                    .not.toContain(sentinel)
+            }
+        )
+
+        it(
+            'should keep 500 for a SyntaxError that is not a parse failure',
+            () => {
+                const req = createMockRequest() as Request
+                const res = createMockResponse() as unknown as Response
+
+                errorHandler(
+                    new SyntaxError('Unexpected token'),
+                    req,
+                    res,
+                    createMockNext()
+                )
+
+                expect(res.status).toHaveBeenCalledWith(
+                    HttpStatusCodes.INTERNAL_SERVER_ERROR
                 )
             }
         )
