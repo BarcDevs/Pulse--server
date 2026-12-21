@@ -1,4 +1,5 @@
 import type { GeneratedTextKind } from '../../src/constants/aiInsight/textLimits'
+import { extractJsonObject } from '../../src/lib/aiInsight/extractJsonObject'
 import { validateGeneratedInsight } from '../../src/lib/aiInsight/validation/aiInsightValidator'
 import { validateGeneratedText } from '../../src/lib/aiInsight/validation/generatedTextValidator'
 import { countSentences, normalizeContent } from '../../src/lib/aiInsight/validation/validationHelpers'
@@ -99,13 +100,14 @@ const parseStrictJson = (text: string): Record<string, unknown> | null => {
 }
 
 const observationRules = (scenario: Scenario, text: string): RuleResult[] => {
-    // Prod does JSON.parse(content.trim()) with no fence stripping.
-    const obj = parseStrictJson(text)
+    // Prod extracts the {...} block, then JSON.parse.
+    const json = extractJsonObject(text)
+    const obj = json ? parseStrictJson(json) : null
     const observation = typeof obj?.observation === 'string' ? obj.observation : ''
     const description = typeof obj?.supportiveDescription === 'string' ? obj.supportiveDescription : ''
     const icon = typeof obj?.icon === 'string' ? obj.icon.trim() : ''
     return [
-        { rule: 'json-strict-parse', pass: obj !== null },
+        { rule: 'json-extractable', pass: obj !== null },
         { rule: 'json-fields', pass: observation.length > 0 && description.length > 0 && icon.length > 0 },
         { rule: 'observation-limits', pass: observation.length > 0 && withinLimits(scenario, observation) },
         { rule: 'description-limits', pass: description.length > 0 && withinLimits(
@@ -121,8 +123,8 @@ const observationRules = (scenario: Scenario, text: string): RuleResult[] => {
 
 const feedbackRules = (scenario: Scenario, text: string): RuleResult[] => {
     // Prod extracts the first {...} block, then JSON.parse.
-    const match = text.match(/\{[\s\S]*}/)
-    const obj = match ? parseStrictJson(match[0]) : null
+    const json = extractJsonObject(text)
+    const obj = json ? parseStrictJson(json) : null
     const parts = ['acknowledge', 'normalize', 'suggest']
         .map(key => (typeof obj?.[key] === 'string' ? obj[key] as string : ''))
     const [acknowledge, normalize, suggest] = parts
@@ -131,7 +133,7 @@ const feedbackRules = (scenario: Scenario, text: string): RuleResult[] => {
         { rule: 'required-fields', pass: acknowledge.length > 0 && normalize.length > 0 },
         { rule: 'suggest-present-in-full-mode', pass: scenario.feedbackMode !== 'FULL' || suggest.length > 0 },
         { rule: 'one-sentence-each', pass: parts.every(part => countSentences(part) <= 1) },
-        { rule: 'json-only', pass: match !== null && text.trim() === match[0].trim() }
+        { rule: 'json-only', pass: json !== null && text.trim() === json }
     ]
 }
 
