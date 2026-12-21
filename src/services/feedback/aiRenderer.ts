@@ -7,11 +7,7 @@ import type {
 import logger from '../../utils/logger'
 import { createProvider } from '../aiProviders/ProviderFactory'
 
-type MessageParts = {
-    acknowledge: string
-    normalize: string
-    suggest?: string
-}
+import { aiMessageSchema, type MessageParts } from './aiMessageSchema'
 
 export const renderWithAI = async (
     intent: InterventionIntent,
@@ -55,16 +51,17 @@ const parseAIResponse = (
         if (!json)
             return null
 
-        const parsed = JSON.parse(json)
+        const parsed = aiMessageSchema.safeParse(
+            JSON.parse(json)
+        )
 
-        if (!parsed.acknowledge || !parsed.normalize)
+        if (!parsed.success)
             return null
 
         return {
-            acknowledge: parsed.acknowledge,
-            normalize: parsed.normalize,
+            ...parsed.data,
             suggest: mode === 'FULL'
-                ? parsed.suggest
+                ? parsed.data.suggest
                 : undefined
         }
     } catch {
