@@ -84,6 +84,9 @@ describe('AI feedback renderer', () => {
     it('ignores suggest outside FULL mode', async () => {
         const result = await render(validReply, 'SOFT')
 
-        expect(result?.suggest).toBeUndefined()
+        expect(result).toEqual({
+            acknowledge: validReply.acknowledge,
+            normalize: validReply.normalize
+        })
     })
 })
