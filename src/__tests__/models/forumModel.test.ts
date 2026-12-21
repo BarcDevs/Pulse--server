@@ -7,6 +7,7 @@ jest.mock('../../models/queries/postQuery', () => ({
     postQueryBuilder: jest.fn(() => ({})),
     postInclude: jest.fn(() => ({})),
     authorSelect: {},
+    replyOrderBy: [],
     anonymizeAuthor: jest.fn((author) => author),
     withReplyCount: jest.fn((post) => post)
 }))

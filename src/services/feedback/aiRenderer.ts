@@ -1,3 +1,4 @@
+import { extractJsonObject } from '../../lib/aiInsight/extractJsonObject'
 import { FeedbackPromptBuilder } from '../../lib/prompts/FeedbackPromptBuilder'
 import type {
     InterventionContext,
@@ -6,11 +7,7 @@ import type {
 import logger from '../../utils/logger'
 import { createProvider } from '../aiProviders/ProviderFactory'
 
-type MessageParts = {
-    acknowledge: string
-    normalize: string
-    suggest?: string
-}
+import { aiMessageSchema, type MessageParts } from './aiMessageSchema'
 
 export const renderWithAI = async (
     intent: InterventionIntent,
@@ -50,20 +47,21 @@ const parseAIResponse = (
     mode: 'FULL' | 'SOFT' | 'SILENT'
 ): MessageParts | null => {
     try {
-        const jsonMatch = content.match(/\{[\s\S]*}/)
-        if (!jsonMatch)
+        const json = extractJsonObject(content)
+        if (!json)
             return null
 
-        const parsed = JSON.parse(jsonMatch[0])
+        const parsed = aiMessageSchema.safeParse(
+            JSON.parse(json)
+        )
 
-        if (!parsed.acknowledge || !parsed.normalize)
+        if (!parsed.success)
             return null
 
         return {
-            acknowledge: parsed.acknowledge,
-            normalize: parsed.normalize,
+            ...parsed.data,
             suggest: mode === 'FULL'
-                ? parsed.suggest
+                ? parsed.data.suggest
                 : undefined
         }
     } catch {
