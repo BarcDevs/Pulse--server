@@ -77,6 +77,10 @@ PROMPT="Run the routine in $SERVER_WT/.claude/routines/prod-error-fixer.md. prof
 OAUTH_TOKEN="$(sed -n 's/^CLAUDE_CODE_OAUTH_TOKEN=//p' "$WATCHERS/claude-oauth.env" 2>/dev/null | tr -d '\r"')"
 if [ -n "$OAUTH_TOKEN" ]; then export CLAUDE_CODE_OAUTH_TOKEN="$OAUTH_TOKEN"; else log "no CLAUDE_CODE_OAUTH_TOKEN in claude-oauth.env, using the normal login"; fi
 unset OAUTH_TOKEN
+# `claude -p` leaves the Artifact tool out; the desktop entrypoint brings it back, so the routines can
+# read approved plans and publish drafts. Undocumented: recheck after a CLI update with
+# `collect-gate.sh --check-artifact`.
+export CLAUDE_CODE_ENTRYPOINT=claude-desktop
 log "starting fixer, output in runs/$PROFILE-$STAMP.log"
 ( cd "$DIR" && timeout "${RUN_TIMEOUT_MIN}m" claude -p --model sonnet "$PROMPT" ) > "$DIR/runs/$PROFILE-$STAMP.log" 2>&1
 log "fixer finished with exit $?"
