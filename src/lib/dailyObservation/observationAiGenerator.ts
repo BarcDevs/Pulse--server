@@ -65,7 +65,7 @@ const validatePayload = (
         throw new Error(descriptionCheck.reason)
 
     if (!ALLOWED_ICONS.has(icon))
-        throw new Error(`icon '${icon}' is not a valid icon name`)
+        throw new Error('Invalid icon name')
 
     return {
         observation: sanitizeGeneratedText(observation),

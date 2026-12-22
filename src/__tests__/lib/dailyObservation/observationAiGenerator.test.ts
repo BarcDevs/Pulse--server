@@ -76,4 +76,15 @@ describe('generateObservation', () => {
         await expect(generate()).rejects.toThrow('Missing or empty required string fields')
         expect(generateContent).toHaveBeenCalledTimes(1)
     })
+
+    it('should reject an unknown icon without repeating the raw model value', async () => {
+        const rawIcon = 'SecretModelIcon'
+        generateContent.mockResolvedValue({ content: JSON.stringify({ ...payload, icon: rawIcon }) })
+
+        const error = await generate().catch((e: Error) => e)
+
+        expect(error).toBeInstanceOf(Error)
+        expect((error as Error).message).toBe('Invalid icon name')
+        expect((error as Error).message).not.toContain(rawIcon)
+    })
 })
