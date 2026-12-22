@@ -2,8 +2,8 @@
 set -uo pipefail
 
 # Hourly no-LLM gate for the fixer. Starts `claude -p` (the fixer routine) only when a cheap,
-# read-only GitHub check finds work: an open `approved` or `small-fix` issue, a `limit-hit` issue, a held fix with
-# `ship-ok`, a parked question with an owner `**Answer for #` comment, or an open dependabot PR.
+# read-only GitHub check finds work: an open `approved` or `small-fix` issue, a `limit-hit` issue, a legacy held fix with
+# `ship-ok`, a cleared release PR inside the quiet window, a parked question with an owner `**Answer for #` comment, or an open dependabot PR.
 # The fixer never plans: plans come from Claude Duet as an owner-authored `**Plan for #<n>**` comment.
 #
 # Usage: fixer-gate.sh server|client [--dry-run]
@@ -56,6 +56,12 @@ N=$(count small-fix '[.[] | select(([.labels[].name] | index("needs-human") | no
 [ "${N:-0}" -gt 0 ] && REASONS+=("small-fix:$N")
 N=$(count limit-hit 'length'); [ "${N:-0}" -gt 0 ] && REASONS+=("limit-hit:$N")
 N=$(count ship-ok 'length'); [ "${N:-0}" -gt 0 ] && REASONS+=("ship-ok:$N")
+# a release PR the owner cleared, inside the quiet window (it may carry a flagged fix)
+HM=$(TZ=Asia/Jerusalem date +%H%M)
+if [ "$HM" -ge 0200 ] && [ "$HM" -le 0459 ]; then
+    N=$(gh pr list --repo "$REPO" --state open --base main --head development --label ship-ok --json number --jq 'length' 2>/dev/null || echo 0)
+    [ "${N:-0}" -gt 0 ] && REASONS+=("release-cleared:$N")
+fi
 # parked question that already has an owner answer comment
 for NUM in $(gh issue list --repo "$REPO" --state open --label awaiting-answer --json number --jq '.[].number' 2>/dev/null); do
     LAST=$(gh api "repos/$REPO/issues/$NUM/comments" --jq '[.[] | select(.user.login=="BarcDevs")] | last | .body // ""' 2>/dev/null | head -c 40)

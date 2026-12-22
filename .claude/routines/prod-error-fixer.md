@@ -32,9 +32,9 @@ path, command or label.
 | plan comment posted, waiting for the owner's approval | `plan-ready` | the owner, or Claude Duet on the owner's word |
 | owner approved the plan | `approved` | **the owner only**, from the GitHub app or web |
 | fix being made | `in-progress` | this routine (phase 1) |
-| fix verified but held for the owner's review (server flags) | `held-for-review` (with `approved` + `in-progress`) | this routine (ship step) |
-| owner reviewed a held fix, ship it in the quiet window | `ship-ok` | **the owner only** |
-| held fix with a valid `ship-ok`, waiting for the quiet window | `awaiting-window` | this routine (held fixes) |
+| legacy: fix held on the issue before 2026-12-23 (see "Flagged fixes") | `held-for-review` (with `approved` + `in-progress`) | removed by this routine when it ships the fix |
+| owner cleared a held release PR (on the PR, never on the issue) | `ship-ok` | **the owner only** |
+| legacy: held fix waiting for the quiet window | `awaiting-window` | removed by this routine when seen |
 | fix verified and reviewed but not shipped this run (busy checkout, red CI, merge refused, release PR blocked) | `held` | this routine (ship step); removed when it ships |
 | a fixer run died on the usage limit while this issue was waiting on work | `limit-hit` | the StopFailure hook (`scripts/monitor/limit-hit.sh`); this routine removes it once it has handled the issue |
 | fix merged to `development`, issue closed | `fixed` | this routine (phase 1) |
@@ -78,7 +78,7 @@ number,title,labels,updatedAt,author`, drop issues labelled `fixed` or `needs-hu
   (a plain untracked list shared by both profiles: issue numbers collide across repos, so every
   entry carries its prefix) so it is notified only once. Never quote its body in the notification.
 
-`<slug>` below is `<n>-<short-title>`. No candidates with `approved`, no `limit-hit` issues, no `ship-ok` held fixes, no open dependabot PRs, and nothing new to notify: no git writes and no
+`<slug>` below is `<n>-<short-title>`. No candidates with `approved`, no `limit-hit` issues, no legacy `held-for-review` issues, no cleared release PR waiting for the quiet window, no open dependabot PRs, and nothing new to notify: no git writes and no
 `PushNotification`; go straight to the phone push, which still reports anything waiting on the owner.
 
 ## Phase 1: fix approved issues (do this first)
@@ -91,9 +91,9 @@ fix branch and worktree, resume from them if they exist). Remove `limit-hit` fro
 as this run has handled it (fixed, shipped, or found nothing to do), and put its
 number in the final notification. Never remove it for an issue this run did not get to.
 
-**Held fixes first.** Before anything else in this phase, handle issues labelled `held-for-review`
-(see "Held fixes" below): a held fix with the owner's `ship-ok` ships in this run if it started
-inside the quiet window; otherwise it stays held.
+**Legacy held fixes first.** Before anything else in this phase, handle issues still labelled
+`held-for-review` from before 2026-12-23 (see "Flagged fixes" below): they ship to `development`
+in this run like any other fix.
 
 **A block never ends the run.** Whatever blocks one issue (failed fix, review gate or ESCALATE, red
 CI, busy checkout, held lock, missing branch, a rate-limited or failed subagent, an unreadable page)
@@ -374,9 +374,9 @@ conclusion`). If it is `failure`, ship nothing this run: leave every fix branch 
 Fixing a red CI is the watcher's job (it fixes in place or opens an `[urgent]` ticket), never this
 routine's. A fix already merged is not rolled back. The next run ships once CI is green again.
 
-**Apply the profile's ship rule first.** A fix whose plan `flags` list is not empty (server
-profile) is not merged here: it goes to "Held fixes" instead, and only flag-free fixes continue
-below.
+**Flags no longer stop a fix here (Bar, 2026-12-23).** A fix whose plan `flags` list is not empty
+(server profile) is merged into `development` like any other fix; the owner's gate is the release
+PR to `main` (see "Flagged fixes" below). Staging runs from `development`, and the owner accepts that.
 
 Merge into `development`, push it (and the tags), then open the release PR and merge it once its checks are green ("Release PR" below). This is pre-authorised by the owner's approval of the plan: never ask whether to push or open the PR, just do it once the gate has passed. Ask only when a gate fails or this section says to stop.
 
@@ -400,8 +400,8 @@ for a reason other than the owner's own review (busy checkout, red CI, refused m
 release PR, a rate-limited step), gets the `held` label (keep `approved` and `in-progress`) and
 one short comment the first time: "Held: fix ready, not shipped (<reason in a few words>). The
 next run ships it." Add it every run that finds it missing, so the issue always shows why it is
-waiting. The next run retries the ship step first. `held-for-review` (flags) and `awaiting-window`
-stay separate: `held` means only "ready, blocked by the pipeline, nothing for the owner to do".
+waiting. The next run retries the ship step first. `held` means only "ready, blocked by the
+pipeline, nothing for the owner to do".
 Otherwise, in `$INTEG` (set up as above, so it already equals `origin/development`):
 `merge --no-ff` each passing fix branch one at a time (on a conflict: `merge --abort`, keep
 that issue `approved` + `in-progress`, add a note on it; the next run rebases the branch onto
@@ -428,7 +428,7 @@ After opening or commenting on the release PR, and again whenever new commits re
 
 1. **Last deployed commit.** The newest `aws-production` deployment whose newest status is `success`: `gh api "repos/$REPO/deployments?environment=aws-production&per_page=30"`, then each one's `statuses`, same as the `classify` job in `deploy.yml`. None found: label the PR `needs-review`, comment "no last deployed commit", stop.
 2. **Classify with the deployed tools.** Check that commit out in a scratch worktree (`git -C "$MAIN" worktree add <scratch>/last <LAST>`), `npm ci --ignore-scripts` there, write the PR body and all its comments to a file, and from that worktree run `REPO_DIR="$MAIN" LAST_DEPLOYED_SHA=<LAST> HEAD_SHA=$(git -C "$MAIN" rev-parse origin/development) PR_TEXT_FILE=<file> npx tsx scripts/deploy/classify-release/pr-cli.ts`. It prints one JSON line `{"hold": bool, "comment": "<markdown>"}`. A last deployed commit without that script (the first rollout), or any error, counts as hold. Remove the scratch worktree afterwards.
-3. **Label and comment.** `hold` true: `gh pr edit <n> --add-label needs-review`; false: remove it if present. Post `comment` on the PR every time (held or auto), so a wrong auto result is visible.
+3. **Label and comment.** `hold` true, **or the PR carries a fix whose plan has flags** (see "Flagged fixes"): `gh pr edit <n> --add-label needs-review`; otherwise remove it if present. Post `comment` on the PR every time (held or auto), so a wrong auto result is visible.
 4. **Never clear it yourself, and never merge it while it is held.** Only the owner removing `needs-review` or adding `ship-ok` counts, and the deploy checks the actor. A release PR carrying `needs-review` stays open until the owner clears it: it is not merged, by this routine or by anyone acting for the owner without their say-so, so it stays on the owner's open PR list. Send one push naming the PR (`S#<n>` style link) when it is held. Once the owner has cleared it, merge it as usual. The deploy-time check is a backstop for a PR merged some other way, not the plan.
 
 ### Release PR: merge it, do not leave it open
@@ -443,40 +443,41 @@ run retries. Merging only queues the Deploy workflow: the ship rules decide whet
 never touch an older waiting Deploy run. After the merge, find the Deploy run it queued
 (`gh run list --repo $REPO --workflow Deploy --branch main --limit 5 --json databaseId,status,headSha`, matching the merge
 commit; allow a few minutes for CI to finish first, one re-check at most) and the push below says it is waiting for approval. The PR carries only what is on
-`development`, so held fixes (`held-for-review`, `needs-human`) are never in it. An open release PR from an earlier run is handled the
+`development`, so `needs-human` fixes are never in it. An open release PR from an earlier run is handled the
 same way at the start of the Ship step, so a PR left open is picked up on the next run.
 
-## Held fixes
+## Flagged fixes (Bar, 2026-12-23)
 
-A fix with a non-empty `flags` list (server profile) is held for the owner's review, never shipped
-on its own:
-- Keep its worktree and branch, keep `approved` and `in-progress`, add `held-for-review`, and
-  comment once, short: "Held for review (client-breaking or migration). Add the `ship-ok` label to
-  ship it in the next quiet-window run." Put the detail in `$PLANS/held.md`. The phone push counts
-  it as held for review.
-- **Make the held diff visible (Bar, 2026-12-23).** Right after the checks pass, push the fix branch
-  (`git -C "$WTDIR/monitor-fix-<slug>" push -u origin <type>/<slug>`) and open a draft PR into
-  `development` (`gh pr create --draft --base development --head <type>/<slug>`) whose body is the
-  content of `$PLANS/held.md`; name the PR in the held comment. The draft PR is for reading only:
-  `ship-ok` stays on the issue, and the fix still ships only through the steps below. Two exceptions,
-  which stay local with only a short summary comment on the issue: an issue labelled `security`
-  (the repo is public), and a branch that touches `.github/workflows/` (the token cannot push it).
-  When the fix ships, close the draft PR with a comment naming the merge commit and delete the remote
-  branch (`git push origin --delete <type>/<slug>`).
-- Every run, list issues labelled `held-for-review`. The owner's `ship-ok` is valid only if the
-  newest `labeled` `ship-ok` event (`gh api repos/$REPO/issues/<n>/events --paginate`) has
-  `actor.login == $OWNER` and is newer than the newest `held-for-review` event; otherwise remove
-  `ship-ok` and comment "ship-ok ignored: not from the owner".
-- A valid `ship-ok` that cannot ship in this run (outside the quiet window, busy checkout)
-  gets the `awaiting-window` label, so the issue itself shows it is queued and why; add it every
-  run that finds it missing, and note the reason in one short comment the first time. Remove it
-  when the fix ships or `ship-ok` is removed.
-- Valid `ship-ok` and the run started inside the profile's quiet window (read the clock once at
-  the start of the run) and the checkout is free (see Ship): rebase the branch onto `development`,
-  re-run the profile's checks (any failure: failure path), then ship it as in "Ship", remove
-  `held-for-review`, `ship-ok` and `awaiting-window`, and close it as in step 7. Outside the window it waits for the
-  next run that starts inside it. A missing branch is `needs-human`.
-- The quiet window only governs held fixes. Flag-free fixes ship as soon as they pass.
+A fix with a non-empty `flags` list (server profile: `migration`, `client-breaking`) is not held on
+the issue any more. The owner reviews it at the release PR to `main`; staging, which runs from
+`development`, needs no review.
+- **Ship it like any other fix:** after steps 3 to 5 pass, merge it into `development`, push, and
+  close the issue as in step 7. No `held-for-review`, no `ship-ok` on the issue, no draft PR.
+- **Show it on the release PR.** The release PR body (or the comment for this push) gets a section
+  `Needs your review` with one block per flagged fix: the issue link, its flags, the files changed
+  (`git diff --stat`), what changes in behaviour, the tests that cover it, and the risk (including
+  how to roll back). The PR is public: no root-cause or exploit detail, no log data, as for every PR.
+- **The PR stays held.** A release PR that carries a flagged fix always gets `needs-review` (see "Ship
+  rules at the release PR", step 3), whatever the classifier says. Only the owner clears it, with
+  `ship-ok` on the PR or by removing `needs-review`, and only a clearance newer than the PR's last
+  commit counts.
+- **Quiet window.** Once cleared, a release PR that carries a flagged fix is merged only by a run
+  that started inside the profile's quiet window (read the clock once at the start of the run);
+  outside it, leave it open and say "release PR cleared, waiting for the quiet window" in the
+  notification. A release PR without flagged fixes merges as usual.
+- **One release step at a time.** A plan split into releases (for example "release 1: verify both
+  formats; release 2: write the new format, only after release 1 is in production") is done one
+  release per approval: implement only the next release, ship it as above, and keep the issue open
+  (do not add `fixed`): remove `approved` and `in-progress`, add `plan-ready`, and comment which
+  release shipped and that the owner adds `approved` again for the next one once it is in
+  production. When `approved` comes back, start the next release only if the previous one is in
+  production: the newest successful `aws-production` deployment contains its merge commit (same
+  check as "Last deployed commit"); otherwise remove `approved`, add `plan-ready` and comment
+  "release <k> not in production yet". Close the issue after the last release.
+- **Legacy held fixes.** An issue still labelled `held-for-review` (held before 2026-12-23): rebase
+  its branch onto `development`, re-run the profile's checks (any failure: failure path), ship it as
+  above, and remove `held-for-review`, `ship-ok` and `awaiting-window`. A missing branch is
+  `needs-human`.
 
 ## Cross-repo tasks (server profile)
 
@@ -522,7 +523,7 @@ Send it when at least one of these is true, and not otherwise:
   --workflow Deploy --status waiting --json databaseId,createdAt`. Say `Deploy waiting: <PREFIX>run <id>` for each, and
   mark any older than 24h as `stale`, so a forgotten approval keeps nagging until the owner acts;
 - something is **waiting on the owner**: a dependabot push blocked by the token scope, issues with `plan-ready` and no `approved` (owner to
-  approve), `awaiting-answer` (owner to answer), `needs-human`, `held-for-review` (owner to review), or a
+  approve), `awaiting-answer` (owner to answer), `needs-human`, a release PR held with `needs-review` (owner to review), or a
   `development` -> `main` PR that is open and unmerged (checks failed or pending), or a merged one waiting on the deploy approval;
 - the run did something (shipped a fix, published a plan, hit a failure).
 The message is counts and issue numbers only, each number prefixed with the profile's `$PREFIX`,
@@ -565,5 +566,5 @@ mention it in the final notification and carry on; never retry in a loop.
 - A run touches only its own profile's repo. The only thing a server run does in the client repo is
   file the linked issue and its labels ("Cross-repo tasks"); the client run never edits server
   code.
-- A fix whose plan has flags is never merged without the owner's `ship-ok`. The routine never
-  adds, accepts or infers `ship-ok` from anyone else.
+- A release PR that carries a fix whose plan has flags is never merged without the owner's
+  clearance on that PR. The routine never adds, accepts or infers `ship-ok` from anyone else.

@@ -30,9 +30,10 @@ carries the `migration` flag.
 
 **Ship rule (server only).** The plan's `flags` list decides how a verified fix ships:
 - no flags, or only additive and backward-compatible changes: ships as soon as the gate passes;
-- `client-breaking` (a changed endpoint, response shape or removed field) or `migration`: held
-  for the owner's review, see "Held fixes" in the routine. It ships only after the owner adds
-  `ship-ok`, in the first run that starts inside the quiet window.
+- `client-breaking` (a changed endpoint, response shape or removed field) or `migration`: merged
+  into `development` like any other fix, then held at the release PR to `main` for the owner's
+  review, see "Flagged fixes" in the routine. The release PR merges only after the owner clears it,
+  in the first run that starts inside the quiet window (Bar, 2026-12-23).
 
 **Quiet window:** 02:00 to 05:00 Asia/Jerusalem, checked once at the start of the run
 (`TZ=Asia/Jerusalem date +%H%M`, from `0200` to `0459`).
