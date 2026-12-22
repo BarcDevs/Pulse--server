@@ -459,6 +459,20 @@ starting `**Draft plan for #<n>**` newer than the issue's last `needs-plan` labe
 comment by `$OWNER` starting `**Plan for #<n>**`. Oldest first, across repos. Take at most
 `DRAFT_CAP`. The rest wait for the next run (the gate wakes the collector again after 6 hours).
 
+**A plan that already exists is never drafted again** (Bar, 2026-12-22). Client #90 and server #125
+got a second draft on 2026-12-21 because their plans had been written in Claude Duet on 2026-12-20 as
+artifacts only: nothing on the issue pointed to them, and `needs-plan` was still on. So before
+drafting, skip the issue (not counted in `DRAFT_CAP`, no comment) when any of these holds:
+- it has a `plan-ready`, `approved`, `small-fix` or `in-progress` label;
+- `$OWNER` wrote any comment on it with a `claude.ai/artifact/` link, or any comment whose first line
+  starts with a plan heading (`**Plan for #<n>**`, `**Final plan for #<n>**`, `**Plan draft for #<n>**`
+  or the like, quoted or not);
+- the owner's artifact list (`list_artifacts` with the query `#<n>`, then `issue <n>`) has a plan page
+  whose title or description names this issue and this repo (client, server or chat; a match with no
+  repo named counts only when the page itself names the repo).
+For the third case, list the issue in the final push as `plan exists, not linked: <repo>#<n> <link>`
+so the owner can link it; never comment the link yourself.
+
 For each candidate, in this order:
 
 1. Read the issue, its local record (diagnosis), the code it points at, the repo's `decisions/` and
