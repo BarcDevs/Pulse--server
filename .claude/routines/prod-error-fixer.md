@@ -454,6 +454,15 @@ on its own:
   comment once, short: "Held for review (client-breaking or migration). Add the `ship-ok` label to
   ship it in the next quiet-window run." Put the detail in `$PLANS/held.md`. The phone push counts
   it as held for review.
+- **Make the held diff visible (Bar, 2026-12-23).** Right after the checks pass, push the fix branch
+  (`git -C "$WTDIR/monitor-fix-<slug>" push -u origin <type>/<slug>`) and open a draft PR into
+  `development` (`gh pr create --draft --base development --head <type>/<slug>`) whose body is the
+  content of `$PLANS/held.md`; name the PR in the held comment. The draft PR is for reading only:
+  `ship-ok` stays on the issue, and the fix still ships only through the steps below. Two exceptions,
+  which stay local with only a short summary comment on the issue: an issue labelled `security`
+  (the repo is public), and a branch that touches `.github/workflows/` (the token cannot push it).
+  When the fix ships, close the draft PR with a comment naming the merge commit and delete the remote
+  branch (`git push origin --delete <type>/<slug>`).
 - Every run, list issues labelled `held-for-review`. The owner's `ship-ok` is valid only if the
   newest `labeled` `ship-ok` event (`gh api repos/$REPO/issues/<n>/events --paginate`) has
   `actor.login == $OWNER` and is newer than the newest `held-for-review` event; otherwise remove
