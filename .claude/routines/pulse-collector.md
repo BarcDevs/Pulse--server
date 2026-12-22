@@ -495,6 +495,17 @@ For each candidate, in this order:
    `flags` (`client-breaking`, `migration`) and a `Client impact:` line for server issues, a
    `Respects:` line (decisions and corrections), and the `decided` list. If the artifact tool is not
    available, say so in the final push and skip drafting this run.
+2a. **Client UI drafts carry a visual preview** (Bar, 2026-12-22). When the issue is in
+   `Pulse--client` and the plan changes what the user sees (a new or changed screen, component,
+   layout, style, or where copy sits), the plan page also shows a preview section: a rendered mockup
+   of the result, with the current state beside it when something existing changes, at a mobile width
+   (360 to 390px) and at a desktop width where the change differs there, in Hebrew RTL (and English
+   LTR where the layout flips), built from the app's real tokens (`src/styles/globals.css`) and real
+   strings (`messages/`). Where the Claude Design canvas named in the client `CLAUDE.md` already has
+   the screen as planned, embed that part of the canvas instead of redrawing it. The preview is static
+   HTML added to the built page outside `const PLAN` (the one exception to the skill's no-HTML rule),
+   so what the fixer reads does not change; it only pictures the plan and never adds a step or value
+   the plan does not state. Pure logic, data or refactor drafts get no preview.
 3. Publish it as a private artifact. Then comment on the issue as `$BOT`:
 
    ```
@@ -502,6 +513,8 @@ For each candidate, in this order:
    <artifact link>
    Draft only, written by the collector. Review it in Claude Duet. Not approved; the fixer ignores this comment.
    ```
+
+   A draft with a preview (2a) adds one line under the link: `Includes a visual preview (mobile and desktop).`
 4. Leave the label `needs-plan` as it is. Duet replaces it with `plan-ready` when the owner's
    `**Plan for #<n>**` comment goes in.
 
