@@ -2,7 +2,7 @@
 # Gate for merging a dependabot PR that touches .github/workflows (Duet review, 2026-12-20).
 # usage: dependabot-workflow-check.sh <owner/repo> <pr>
 # exit 0 = safe to merge on GitHub; exit 1 = leave to the owner (reason on stdout).
-# All three must hold: real dependabot author, only `uses:` lines changed, owner is actions/ or github/.
+# All three must hold: real dependabot author, only `uses:` lines changed, owner is actions/, github/ or aws-actions/.
 set -uo pipefail
 repo="$1"; pr="$2"
 no() { echo "not auto-mergeable: $1"; exit 1; }
@@ -24,7 +24,7 @@ changed=$(printf '%s\n' "$diff" | grep -E '^[+-]' | grep -vE '^(\+\+\+|---)')
 while IFS= read -r line; do
   printf '%s\n' "$line" | grep -qE '^[+-][[:space:]]*(-[[:space:]]+)?uses:[[:space:]]+[^[:space:]]+@' || no "changes a line that is not a uses: line"
   owner=$(printf '%s\n' "$line" | sed -E 's/^[+-][[:space:]]*(-[[:space:]]+)?uses:[[:space:]]+([^\/@[:space:]]+)\/.*/\2/')
-  case "$owner" in actions|github) ;; *) no "action owner $owner is not actions/ or github/";; esac
+  case "$owner" in actions|github|aws-actions) ;; *) no "action owner $owner is not actions/, github/ or aws-actions/";; esac
 done <<<"$changed"
 echo "ok"
 exit 0

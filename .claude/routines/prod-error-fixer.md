@@ -329,9 +329,9 @@ steps"), never forced or worked around.
    supply-chain attacks come in). Run `bash "$SERVER_WT/scripts/monitor/dependabot-workflow-check.sh"
    "$REPO" <n>` first. Exit 0 needs all three: the PR author is really `dependabot[bot]` (user type
    Bot, head branch `dependabot/github_actions/...`, not a lookalike title); the diff changes only
-   `uses:` lines under `.github/workflows/`; and every action owner is `actions/` or `github/`. Then
+   `uses:` lines under `.github/workflows/`; and every action owner is `actions/`, `github/` or `aws-actions/` (Bar, 2026-12-23). Then
    `gh pr merge <n> --repo $REPO --merge` (tested 2026-12-20: it works without the `workflow` scope,
-   a push does not) and skip steps 4 and 5 for it. Exit 1 (any other owner such as `aws-actions/`, any
+   a push does not) and skip steps 4 and 5 for it. Exit 1 (any other owner such as `docker/`, any
    other line, any other author): do not merge; report **Dependabot workflow PR waiting for owner: <PR
    numbers>** in the notification and the phone push. A refused merge call is reported the same way.
 4. **Every other qualifying PR (manifest or lockfile bumps): merge like a fix, in `$INTEG`** (see "Integration worktree" in the Ship step; never in `$MAIN`,
