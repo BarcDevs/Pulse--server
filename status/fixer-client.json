@@ -2,9 +2,9 @@
   "schema": 1,
   "routine": "fixer",
   "profile": "client",
-  "runId": "20261223T190007-fixer-client",
-  "startedAt": "2026-12-23T19:00:07+02:00",
-  "finishedAt": "2026-12-23T19:32:47+02:00",
+  "runId": "20261223T220007-fixer-client",
+  "startedAt": "2026-12-23T22:00:07+02:00",
+  "finishedAt": "2026-12-23T22:06:00+02:00",
   "outcome": "partial",
   "parts": [
     {
@@ -15,13 +15,10 @@
   "ci": {
     "client": "success"
   },
-  "issuesOpened": [
-    "C#154"
-  ],
-  "fixesMerged": [
-    "C#146",
-    "C#90"
-  ],
+  "issuesOpened": [],
+  "plansPublished": [],
+  "fixesMerged": [],
+  "fixesFailed": [],
   "releaseQueue": [
     {
       "pr": "C#153",
