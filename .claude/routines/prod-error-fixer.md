@@ -467,8 +467,11 @@ merges them itself, from the front of the queue:
   release branch contains the earlier commits, so a later PR never jumps the queue. The next run retries.
 - Never clear a release yourself, never move `ship-ok` from one PR to another, and never touch an
   older waiting Deploy run.
-- **Moving over:** an open PR from `development` to `main` opened before 2026-12-23 is handled the
-  same way, as the oldest entry of the queue; once it is merged or closed, only release branches are used.
+- **Release PRs always come from a `release/*` branch** (Bar, 2026-12-23). A PR whose head is
+  `development` is never a release PR: every push to `development` lands in it and makes the owner's
+  `ship-ok` stale (server #185 lost its clearance this way and was replaced by #201 on
+  `release/server-2026-12-23`). Never open one, never push to one and never merge one; if an open
+  PR to `main` has `development` as its head, leave it and report it in the notification.
 The PRs carry only what is on `development`, so `needs-human` fixes are never in them.
 
 ## Flagged fixes (Bar, 2026-12-23)
