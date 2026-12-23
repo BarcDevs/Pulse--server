@@ -39,6 +39,8 @@ RUN apt-get update && apt-get install -y openssl curl && rm -rf /var/lib/apt/lis
 WORKDIR /app
 COPY certs/rds-global-bundle.pem /etc/ssl/rds-global-bundle.pem
 COPY --from=deps-prod --chown=node:node /app/node_modules ./node_modules
+# Fail the image build if argon2's native binding does not load here (#125); the line shows in the deploy build log
+RUN node -e "const a=require('argon2');a.hash('build-check').then((h)=>a.verify(h,'build-check')).then((ok)=>{if(!ok)process.exit(1);console.log('argon2 ok',process.platform,process.arch)}).catch((e)=>{console.error(e);process.exit(1)})"
 # Compiled app + config + prisma generated
 COPY --from=builder --chown=node:node /app/dist ./dist
 # Static assets (email logo): compiled code under dist/src resolves ../../public
