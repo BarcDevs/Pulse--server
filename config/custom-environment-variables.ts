@@ -26,7 +26,7 @@ export default {
         jwtSecret: 'JWT_SECRET',
         requireGuestHeader: {
             __name: 'REQUIRE_GUEST_HEADER',
-            __format: 'boolean'
+            __format: 'json'
         }
     },
     rabbitmq: {

@@ -702,7 +702,7 @@ SERVER_API_VERSION
 ORIGIN
 DATABASE_URL
 JWT_SECRET
-REQUIRE_GUEST_HEADER (optional, default false: when true, POST /auth/guest needs an X-Requested-With header)
+REQUIRE_GUEST_HEADER (optional, default false: when true, POST /auth/guest needs an X-Requested-With header; accepts only true or false, any other value stops startup)
 GOOGLE_AI_API_KEY / OPENAI_API_KEY (ANTHROPIC_API_KEY only if the `anthropic` provider is used; the prod chain is OpenAI then Google, and the deploy script no longer reads an Anthropic secret). `GOOGLE_FREE_AI_API_KEY` is for local development only: production ignores it and the deploy script does not read it.
 ```
 
