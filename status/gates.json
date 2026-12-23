@@ -8,6 +8,10 @@
     "fixerServer": {
       "lastCheck": "2026-12-23T15:00:10.035Z",
       "woke": false
+    },
+    "fixerClient": {
+      "lastCheck": "2026-12-23T17:00:10.118Z",
+      "woke": true
     }
   }
 }
