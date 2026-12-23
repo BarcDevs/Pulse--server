@@ -6,6 +6,7 @@ import {
     isBrokerBackend,
     logQueueStats,
     publishJobById,
+    startCheckInAiConsumer,
     sweepUnpublishedJobs,
     tryPublishJob
 } from '../../services/checkInAiQueueService'
@@ -33,6 +34,9 @@ jest.mock('../../lib/queue/broker', () => ({
     createConsumerChannel: jest.fn(),
     getConfirmChannel: jest.fn(),
     isBrokerConfigured: jest.fn(() => true)
+}))
+jest.mock('../../lib/queue/consumer', () => ({
+    startConsumer: jest.fn(() => ({ stop: jest.fn() }))
 }))
 jest.mock('../../lib/queue/publisher', () => ({
     publishJob: jest.fn()
@@ -119,6 +123,21 @@ describe('checkInAiQueueService', () => {
             await handleJobMessage('job-1')
 
             expect(run).toHaveBeenCalledTimes(1)
+        })
+    })
+
+    describe('the consumer sweeper', () => {
+        it('releases the jobs of dead workers before publishing', async () => {
+            model.findJobIdsToPublish.mockResolvedValue([])
+            model.getQueueStats.mockResolvedValue({ waiting: 0, oldestWaitingSeconds: 0 })
+
+            const stop = startCheckInAiConsumer()
+            await new Promise((resolve) => setImmediate(resolve))
+            await stop()
+
+            expect(model.releaseStaleJobs).toHaveBeenCalledWith(2 * 60 * 1000, 24 * 60 * 60 * 1000)
+            expect(model.releaseStaleJobs.mock.invocationCallOrder[0])
+                .toBeLessThan(model.findJobIdsToPublish.mock.invocationCallOrder[0])
         })
     })
 
