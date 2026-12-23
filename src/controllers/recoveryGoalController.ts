@@ -178,10 +178,6 @@ export const createMilestones = async (
     >
     validateId(goalId, 'goalId')
 
-    const nextOrder = await (
-        recoveryGoalService
-            .getMaxMilestoneOrder(goalId, userId)
-    )
     const milestones = await (
         recoveryGoalService.createMilestones(
             goalId,
@@ -193,8 +189,7 @@ export const createMilestones = async (
                         description: (
                             validatedData
                                 .description
-                        ),
-                        order: nextOrder
+                        )
                     }
                 ]
             }

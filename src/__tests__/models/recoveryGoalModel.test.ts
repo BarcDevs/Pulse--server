@@ -319,7 +319,7 @@ describe('RecoveryGoalModel', () => {
                 .mockResolvedValueOnce({ count: 2 })
                 .mockResolvedValueOnce({ count: 1 })
 
-            await recoveryGoalModel.setPrimaryGoal('profile-id', 'goal-id')
+            await recoveryGoalModel.setPrimaryGoal('profile-id', 'goal-id', prismaMock)
 
             expect(prismaMock.recoveryGoal.updateMany).toHaveBeenNthCalledWith(
                 1,
@@ -344,16 +344,17 @@ describe('RecoveryGoalModel', () => {
                 .mockRejectedValueOnce(new Error('DB write failed'))
 
             await expect(
-                recoveryGoalModel.setPrimaryGoal('profile-id', 'goal-id')
+                recoveryGoalModel.setPrimaryGoal('profile-id', 'goal-id', prismaMock)
             ).rejects.toThrow('DB write failed')
         })
     })
 
     describe('createMilestonesInBatch', () => {
-        it('creates milestones and sets first as ACTIVE when setFirstActive is true', async () => {
+        it('creates milestones and sets first as ACTIVE in an empty goal', async () => {
             const { MilestoneStatus } = require('../../../prisma/generated/prisma/enums')
             prismaMock.$executeRaw.mockResolvedValue(0)
             prismaMock.milestone.count.mockResolvedValue(0)
+            prismaMock.milestone.aggregate.mockResolvedValue({ _max: { order: null } } as never)
             prismaMock.milestone.createManyAndReturn.mockResolvedValue([
                 createMockMilestone({ id: 'ms-2', order: 1, status: MilestoneStatus.LOCKED }),
                 createMockMilestone({ order: 0, status: MilestoneStatus.ACTIVE })
@@ -362,19 +363,18 @@ describe('RecoveryGoalModel', () => {
             const result = await recoveryGoalModel.createMilestonesInBatch({
                 goalId: 'goal-id',
                 milestones: [
-                    { title: 'First', order: 0 },
-                    { title: 'Second', order: 1 }
-                ],
-                setFirstActive: true
-            })
+                    { title: 'First' },
+                    { title: 'Second' }
+                ]
+            }, prismaMock)
 
             expect(result).toHaveLength(2)
             expect(result.map((m) => m.order)).toEqual([0, 1])
             expect(prismaMock.milestone.createManyAndReturn).toHaveBeenCalledTimes(1)
             expect(prismaMock.milestone.createManyAndReturn).toHaveBeenCalledWith({
                 data: [
-                    expect.objectContaining({ order: 0, status: MilestoneStatus.ACTIVE }),
-                    expect.objectContaining({ order: 1, status: MilestoneStatus.LOCKED })
+                    expect.objectContaining({ order: 1, status: MilestoneStatus.ACTIVE }),
+                    expect.objectContaining({ order: 2, status: MilestoneStatus.LOCKED })
                 ]
             })
         })
@@ -387,28 +387,28 @@ describe('RecoveryGoalModel', () => {
                 recoveryGoalModel.createMilestonesInBatch({
                     goalId: 'goal-id',
                     milestones: [
-                        { title: 'A', order: 6 },
-                        { title: 'B', order: 7 },
-                        { title: 'C', order: 8 }
-                    ],
-                    setFirstActive: false
-                })
+                        { title: 'A' },
+                        { title: 'B' },
+                        { title: 'C' }
+                    ]
+                }, prismaMock)
             ).rejects.toThrow()
         })
 
-        it('creates all milestones as LOCKED when setFirstActive is false', async () => {
+        it('creates all milestones as LOCKED when the goal already has milestones', async () => {
             const { MilestoneStatus } = require('../../../prisma/generated/prisma/enums')
             prismaMock.$executeRaw.mockResolvedValue(0)
-            prismaMock.milestone.count.mockResolvedValue(0)
+            prismaMock.milestone.count.mockResolvedValue(1)
+            prismaMock.milestone.aggregate.mockResolvedValue({ _max: { order: 1 } } as never)
+            prismaMock.milestone.count.mockResolvedValue(1)
             prismaMock.milestone.createManyAndReturn.mockResolvedValue([
                 createMockMilestone({ status: MilestoneStatus.LOCKED })
             ])
 
             await recoveryGoalModel.createMilestonesInBatch({
                 goalId: 'goal-id',
-                milestones: [{ title: 'First', order: 0 }],
-                setFirstActive: false
-            })
+                milestones: [{ title: 'First' }]
+            }, prismaMock)
 
             expect(prismaMock.milestone.createManyAndReturn).toHaveBeenCalledWith({
                 data: [expect.objectContaining({ status: MilestoneStatus.LOCKED })]
@@ -422,7 +422,7 @@ describe('RecoveryGoalModel', () => {
             prismaMock.milestone.findUnique.mockResolvedValue(null)
 
             await expect(
-                recoveryGoalModel.completeMilestoneAndAdvance('ms-id', 'goal-id')
+                recoveryGoalModel.completeMilestoneAndAdvance('ms-id', 'goal-id', prismaMock)
             ).rejects.toThrow()
         })
 
@@ -433,7 +433,7 @@ describe('RecoveryGoalModel', () => {
                 createMockMilestone({ status: MilestoneStatus.COMPLETED })
             )
 
-            await recoveryGoalModel.completeMilestoneAndAdvance('ms-id', 'goal-id')
+            await recoveryGoalModel.completeMilestoneAndAdvance('ms-id', 'goal-id', prismaMock)
 
             expect(prismaMock.milestone.update).not.toHaveBeenCalled()
         })
@@ -446,7 +446,7 @@ describe('RecoveryGoalModel', () => {
             )
 
             await expect(
-                recoveryGoalModel.completeMilestoneAndAdvance('ms-id', 'goal-id')
+                recoveryGoalModel.completeMilestoneAndAdvance('ms-id', 'goal-id', prismaMock)
             ).rejects.toThrow()
         })
 
@@ -460,7 +460,7 @@ describe('RecoveryGoalModel', () => {
             prismaMock.milestone.update.mockResolvedValue(createMockMilestone())
             prismaMock.milestone.findFirst.mockResolvedValue(nextMilestone)
 
-            await recoveryGoalModel.completeMilestoneAndAdvance('ms-id', 'goal-id')
+            await recoveryGoalModel.completeMilestoneAndAdvance('ms-id', 'goal-id', prismaMock)
 
             expect(prismaMock.milestone.update).toHaveBeenCalledWith(
                 expect.objectContaining({
@@ -480,7 +480,7 @@ describe('RecoveryGoalModel', () => {
             prismaMock.milestone.findFirst.mockResolvedValue(null)
             prismaMock.recoveryGoal.update.mockResolvedValue(createMockRecoveryGoal())
 
-            await recoveryGoalModel.completeMilestoneAndAdvance('ms-id', 'goal-id')
+            await recoveryGoalModel.completeMilestoneAndAdvance('ms-id', 'goal-id', prismaMock)
 
             expect(prismaMock.recoveryGoal.update).toHaveBeenCalledWith(
                 expect.objectContaining({
@@ -499,7 +499,7 @@ describe('RecoveryGoalModel', () => {
             prismaMock.milestone.update.mockRejectedValue(new Error('Partial write failure'))
 
             await expect(
-                recoveryGoalModel.completeMilestoneAndAdvance('ms-id', 'goal-id')
+                recoveryGoalModel.completeMilestoneAndAdvance('ms-id', 'goal-id', prismaMock)
             ).rejects.toThrow('Partial write failure')
         })
 
@@ -514,7 +514,7 @@ describe('RecoveryGoalModel', () => {
             prismaMock.recoveryGoal.update.mockRejectedValue(new Error('Goal update failed'))
 
             await expect(
-                recoveryGoalModel.completeMilestoneAndAdvance('ms-id', 'goal-id')
+                recoveryGoalModel.completeMilestoneAndAdvance('ms-id', 'goal-id', prismaMock)
             ).rejects.toThrow('Goal update failed')
         })
     })

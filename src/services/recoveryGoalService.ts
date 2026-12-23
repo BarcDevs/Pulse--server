@@ -18,6 +18,7 @@ import type {
     UpdateMilestoneType,
     UpdateRecoveryGoalType
 } from '../types/data/RecoveryGoalType'
+import { withGoalsLock } from '../utils/goalsLock'
 
 const computeProgress = (
     completedCount: number,
@@ -74,45 +75,59 @@ export const createGoal = async (
     if (!userId) throw errorFactory.auth.unauthorized()
     const profileId = await getProfileIdForUser(userId)
 
-    const allGoals = await RecoveryGoalModel
-        .getGoalsByProfileId(profileId)
-    const activeGoals = allGoals.filter(
-        (g) =>
-            g.status !== GoalStatus.COMPLETED
-            && g.status !== GoalStatus.ABANDONED
-    )
-
-    if (activeGoals.length >= recoveryGoalsConfig.maxActiveGoals) {
-        throw errorFactory.generic
-            .conflict(
-                `Cannot create more than ${recoveryGoalsConfig.maxActiveGoals} active goals. Complete or abandon some goals to create new ones.`
+    return withGoalsLock(profileId, async (tx) => {
+        const allGoals = await RecoveryGoalModel
+            .getGoalsByProfileId(
+                profileId,
+                undefined,
+                tx
             )
-    }
+        const activeGoals = allGoals.filter(
+            (g) =>
+                g.status !== GoalStatus.COMPLETED
+                && g.status !== GoalStatus.ABANDONED
+        )
 
-    if (data.isPrimary) {
-        await RecoveryGoalModel.setPrimaryGoal(profileId, '')
-    }
+        if (activeGoals.length >= recoveryGoalsConfig.maxActiveGoals) {
+            throw errorFactory.generic
+                .conflict(
+                    `Cannot create more than ${recoveryGoalsConfig.maxActiveGoals} active goals. Complete or abandon some goals to create new ones.`
+                )
+        }
 
-    const goal = await RecoveryGoalModel.createGoal({
-        profileId,
-        title: data.title,
-        description: data.description || null,
-        category: data.category as string,
-        isPrimary: data.isPrimary || false,
-        targetDate: data.targetDate
-            ? new Date(data.targetDate)
-            : undefined
+        if (data.isPrimary) {
+            await RecoveryGoalModel.setPrimaryGoal(
+                profileId,
+                '',
+                tx
+            )
+        }
+
+        const goal = await RecoveryGoalModel.createGoal({
+            profileId,
+            title: data.title,
+            description: data.description || null,
+            category: data.category as string,
+            isPrimary: data.isPrimary || false,
+            targetDate: data.targetDate
+                ? new Date(data.targetDate)
+                : undefined
+        }, tx)
+
+        if (data.isPrimary) {
+            await RecoveryGoalModel.setPrimaryGoal(
+                profileId,
+                goal.id,
+                tx
+            )
+        }
+
+        return {
+            ...goal,
+            progress: 0,
+            milestonesCount: 0
+        }
     })
-
-    if (data.isPrimary) {
-        await RecoveryGoalModel.setPrimaryGoal(profileId, goal.id)
-    }
-
-    return {
-        ...goal,
-        progress: 0,
-        milestonesCount: 0
-    }
 }
 
 export const getGoal = async (
@@ -217,118 +232,121 @@ export const updateGoal = async (
         userId
     )
 
-    const goal = await RecoveryGoalModel
-        .getGoalById(id, profileId)
-    if (!goal)
-        throw errorFactory.generic.notFound('Goal')
+    return withGoalsLock(profileId, async (tx) => {
+        const goal = await RecoveryGoalModel
+            .getGoalById(id, profileId, tx)
+        if (!goal)
+            throw errorFactory.generic.notFound('Goal')
 
-    const isChangingStatus = (
-        data.status !== undefined
-        && data.status !== goal.status
-    )
-
-    const hasDetailUpdates = (
-        data.title !== undefined
-        || data.description !== undefined
-        || data.targetDate !== undefined
-    )
-    const isNonEditableStatus = (
-        goal.status === GoalStatus.COMPLETED
-        || goal.status === GoalStatus.PAUSED
-        || goal.status === GoalStatus.ABANDONED
-    )
-    if (isNonEditableStatus && hasDetailUpdates)
-        throw errorFactory.generic.conflict(
-            `Cannot update goal details on `
-            + `${goal.status.toLowerCase()} `
-            + 'goals'
+        const isChangingStatus = (
+            data.status !== undefined
+            && data.status !== goal.status
         )
 
-    const updateData: {
-        title?: string
-        description?: string | null
-        status?: GoalStatus
-        targetDate?: Date | null
-        isPrimary?: boolean
-        pausedAt?: Date | null
-        completedAt?: Date | null
-        abandonedAt?: Date | null
-    } = {}
-
-    if (data.title !== undefined)
-        updateData.title = data.title
-    if (data.description !== undefined)
-        updateData.description = data.description
-    if (data.targetDate !== undefined)
-        updateData.targetDate = data.targetDate
-            ? new Date(data.targetDate)
-            : null
-
-    if (isChangingStatus) {
-        const allowed = ALLOWED_TRANSITIONS[goal.status]
-        if (!allowed.includes(data.status!))
+        const hasDetailUpdates = (
+            data.title !== undefined
+            || data.description !== undefined
+            || data.targetDate !== undefined
+        )
+        const isNonEditableStatus = (
+            goal.status === GoalStatus.COMPLETED
+            || goal.status === GoalStatus.PAUSED
+            || goal.status === GoalStatus.ABANDONED
+        )
+        if (isNonEditableStatus && hasDetailUpdates)
             throw errorFactory.generic.conflict(
-                `Cannot transition goal from `
-                + `${goal.status} to ${data.status}`
+                `Cannot update goal details on `
+                + `${goal.status.toLowerCase()} `
+                + 'goals'
             )
 
-        updateData.status = data.status
+        const updateData: {
+            title?: string
+            description?: string | null
+            status?: GoalStatus
+            targetDate?: Date | null
+            isPrimary?: boolean
+            pausedAt?: Date | null
+            completedAt?: Date | null
+            abandonedAt?: Date | null
+        } = {}
 
-        if (data.status === GoalStatus.PAUSED) {
-            updateData.pausedAt = new Date()
-        } else if (data.status === GoalStatus.ABANDONED) {
-            updateData.abandonedAt = new Date()
-            updateData.pausedAt = null
-            await RecoveryGoalModel
-                .lockNonCompletedMilestones(id)
-        } else if (data.status === GoalStatus.COMPLETED) {
-            const milestones = await RecoveryGoalModel
-                .getMilestonesByGoalId(id)
-            assertAllMilestonesCompleted(milestones)
-            updateData.completedAt = new Date()
-        } else if (data.status === GoalStatus.ACTIVE) {
-            if (goal.status === GoalStatus.ABANDONED) {
-                updateData.abandonedAt = null
-                await activateFirstLockedMilestone(id)
-            } else if (goal.status === GoalStatus.PAUSED) {
+        if (data.title !== undefined)
+            updateData.title = data.title
+        if (data.description !== undefined)
+            updateData.description = data.description
+        if (data.targetDate !== undefined)
+            updateData.targetDate = data.targetDate
+                ? new Date(data.targetDate)
+                : null
+
+        if (isChangingStatus) {
+            const allowed = ALLOWED_TRANSITIONS[goal.status]
+            if (!allowed.includes(data.status!))
+                throw errorFactory.generic.conflict(
+                    `Cannot transition goal from `
+                    + `${goal.status} to ${data.status}`
+                )
+
+            updateData.status = data.status
+
+            if (data.status === GoalStatus.PAUSED) {
+                updateData.pausedAt = new Date()
+            } else if (data.status === GoalStatus.ABANDONED) {
+                updateData.abandonedAt = new Date()
                 updateData.pausedAt = null
+                await RecoveryGoalModel
+                    .lockNonCompletedMilestones(id, tx)
+            } else if (data.status === GoalStatus.COMPLETED) {
+                const milestones = await RecoveryGoalModel
+                    .getMilestonesByGoalId(id, tx)
+                assertAllMilestonesCompleted(milestones)
+                updateData.completedAt = new Date()
+            } else if (data.status === GoalStatus.ACTIVE) {
+                if (goal.status === GoalStatus.ABANDONED) {
+                    updateData.abandonedAt = null
+                    await activateFirstLockedMilestone(id, tx)
+                } else if (goal.status === GoalStatus.PAUSED) {
+                    updateData.pausedAt = null
+                }
             }
         }
-    }
 
-    if (data.isPrimary === true) {
-        await RecoveryGoalModel
-            .setPrimaryGoal(profileId, id)
-    } else if (data.isPrimary === false) {
-        updateData.isPrimary = false
-    }
+        if (data.isPrimary === true) {
+            await RecoveryGoalModel
+                .setPrimaryGoal(profileId, id, tx)
+        } else if (data.isPrimary === false) {
+            updateData.isPrimary = false
+        }
 
-    const updated = await RecoveryGoalModel.updateGoal(
-        id,
-        updateData
-    )
-    if (!updated)
-        throw errorFactory.generic.notFound('Goal')
+        const updated = await RecoveryGoalModel.updateGoal(
+            id,
+            updateData,
+            tx
+        )
+        if (!updated)
+            throw errorFactory.generic.notFound('Goal')
 
-    const milestones = await (
-        RecoveryGoalModel
-            .getMilestonesByGoalId(id)
-    )
-    const completedCount = milestones
-        .filter(
-            m => m.status
-                === MilestoneStatus.COMPLETED
-        ).length
-    const progress = computeProgress(
-        completedCount,
-        milestones.length
-    )
+        const milestones = await (
+            RecoveryGoalModel
+                .getMilestonesByGoalId(id, tx)
+        )
+        const completedCount = milestones
+            .filter(
+                m => m.status
+                    === MilestoneStatus.COMPLETED
+            ).length
+        const progress = computeProgress(
+            completedCount,
+            milestones.length
+        )
 
-    return {
-        ...updated,
-        progress,
-        milestonesCount: milestones.length
-    }
+        return {
+            ...updated,
+            progress,
+            milestonesCount: milestones.length
+        }
+    })
 }
 
 export const deleteGoal = async (
@@ -341,29 +359,14 @@ export const deleteGoal = async (
         userId
     )
 
-    const goal = await RecoveryGoalModel
-        .getGoalById(id, profileId)
-    if (!goal)
-        throw errorFactory.generic.notFound('Goal')
+    return withGoalsLock(profileId, async (tx) => {
+        const goal = await RecoveryGoalModel
+            .getGoalById(id, profileId, tx)
+        if (!goal)
+            throw errorFactory.generic.notFound('Goal')
 
-    await RecoveryGoalModel.deleteGoal(id)
-}
-
-export const getMaxMilestoneOrder = async (
-    goalId: string,
-    userId: string
-): Promise<number> => {
-    const profileId = await getProfileIdForUser(
-        userId
-    )
-    const goal = await RecoveryGoalModel
-        .getGoalById(goalId, profileId)
-    if (!goal)
-        throw errorFactory.generic.notFound('Goal')
-
-    const maxOrder = await RecoveryGoalModel
-        .getMaxMilestoneOrder(goalId)
-    return (maxOrder ?? 0) + 1
+        await RecoveryGoalModel.deleteGoal(id, tx)
+    })
 }
 
 export const createMilestones = async (
@@ -373,7 +376,6 @@ export const createMilestones = async (
         milestones: Array<{
             title: string
             description?: string
-            order: number
         }>
     }
 ): Promise<MilestoneType[]> => {
@@ -383,39 +385,35 @@ export const createMilestones = async (
         userId
     )
 
-    const goal = await RecoveryGoalModel
-        .getGoalById(goalId, profileId)
-    if (!goal)
-        throw errorFactory.generic.notFound('Goal')
+    return withGoalsLock(profileId, async (tx) => {
+        const goal = await RecoveryGoalModel
+            .getGoalById(goalId, profileId, tx)
+        if (!goal)
+            throw errorFactory.generic.notFound('Goal')
 
-    assertGoalActive(goal)
+        assertGoalActive(goal)
 
-    const milestoneCount = await (
-        RecoveryGoalModel
-            .countMilestonesByGoalId(goalId)
-    )
-    const created = await (
-        RecoveryGoalModel
-            .createMilestonesInBatch({
-                goalId,
-                milestones: data.milestones,
-                setFirstActive: (
-                    milestoneCount === 0
-                )
-            })
-    )
+        const created = await RecoveryGoalModel
+            .createMilestonesInBatch(
+                {
+                    goalId,
+                    milestones: data.milestones
+                },
+                tx
+            )
 
-    return created.map(m => ({
-        id: m.id,
-        goalId: m.goalId,
-        title: m.title,
-        description: m.description,
-        order: m.order,
-        status: m.status,
-        completedAt: m.completedAt,
-        createdAt: m.createdAt,
-        updatedAt: m.updatedAt
-    }))
+        return created.map(m => ({
+            id: m.id,
+            goalId: m.goalId,
+            title: m.title,
+            description: m.description,
+            order: m.order,
+            status: m.status,
+            completedAt: m.completedAt,
+            createdAt: m.createdAt,
+            updatedAt: m.updatedAt
+        }))
+    })
 }
 
 export const updateMilestone = async (
@@ -429,58 +427,62 @@ export const updateMilestone = async (
         userId
     )
 
-    const milestone = await (
-        RecoveryGoalModel
-            .getMilestoneById(id)
-    )
-    if (!milestone)
-        throw errorFactory.generic.notFound('Milestone')
-    const profileMatch = (
-        milestone.goal.profileId === profileId
-    )
-    if (!profileMatch)
-        throw errorFactory.auth.unauthorized()
-
-    const goal = await RecoveryGoalModel
-        .getGoalById(
-            milestone.goalId,
-            profileId
+    return withGoalsLock(profileId, async (tx) => {
+        const milestone = await (
+            RecoveryGoalModel
+                .getMilestoneById(id, tx)
         )
-    if (!goal)
-        throw errorFactory.generic.notFound('Goal')
-
-    assertGoalActive(goal)
-
-    const isCompleted = (
-        milestone.status
-        === MilestoneStatus.COMPLETED
-    )
-    if (isCompleted)
-        throw errorFactory.generic.conflict(
-            'Cannot modify completed '
-            + 'milestones'
+        if (!milestone)
+            throw errorFactory.generic.notFound('Milestone')
+        const profileMatch = (
+            milestone.goal.profileId === profileId
         )
+        if (!profileMatch)
+            throw errorFactory.auth.unauthorized()
 
-    const isLocked = (
-        milestone.status === MilestoneStatus.LOCKED
-    )
-    if (isLocked)
-        throw errorFactory.generic.conflict(
-            'Cannot modify locked milestones'
+        const goal = await RecoveryGoalModel
+            .getGoalById(
+                milestone.goalId,
+                profileId,
+                tx
+            )
+        if (!goal)
+            throw errorFactory.generic.notFound('Goal')
+
+        assertGoalActive(goal)
+
+        const isCompleted = (
+            milestone.status
+            === MilestoneStatus.COMPLETED
         )
+        if (isCompleted)
+            throw errorFactory.generic.conflict(
+                'Cannot modify completed '
+                + 'milestones'
+            )
 
-    const updated = await (
-        RecoveryGoalModel
-            .updateMilestone(id, {
-                title: data.title,
-                description: data.description,
-                order: data.order
-            })
-    )
-    if (!updated)
-        throw errorFactory.generic.notFound('Milestone')
+        const isLocked = (
+            milestone.status === MilestoneStatus.LOCKED
+        )
+        if (isLocked)
+            throw errorFactory.generic.conflict(
+                'Cannot modify locked milestones'
+            )
 
-    return updated
+        const updated = await (
+            RecoveryGoalModel
+                .updateMilestone(id, {
+                    title: data.title,
+                    description: data.description,
+                    order: data.order
+                },
+                    tx)
+        )
+        if (!updated)
+            throw errorFactory.generic.notFound('Milestone')
+
+        return updated
+    })
 }
 
 export const completeMilestone = async (
@@ -494,27 +496,29 @@ export const completeMilestone = async (
         userId
     )
 
-    const milestone = await (
-        RecoveryGoalModel
-            .getMilestoneById(id)
-    )
-    if (!milestone)
-        throw errorFactory.generic.notFound('Milestone')
-    const profileMatch = (
-        milestone.goal.profileId === profileId
-    )
-    if (!profileMatch)
-        throw errorFactory.auth.unauthorized()
+    return withGoalsLock(profileId, async (tx) => {
+        const milestone = await (
+            RecoveryGoalModel
+                .getMilestoneById(id, tx)
+        )
+        if (!milestone)
+            throw errorFactory.generic.notFound('Milestone')
+        const profileMatch = (
+            milestone.goal.profileId === profileId
+        )
+        if (!profileMatch)
+            throw errorFactory.auth.unauthorized()
 
-    const goal = await RecoveryGoalModel
-        .getGoalById(goalId, profileId)
-    if (!goal)
-        throw errorFactory.generic.notFound('Goal')
+        const goal = await RecoveryGoalModel
+            .getGoalById(goalId, profileId, tx)
+        if (!goal)
+            throw errorFactory.generic.notFound('Goal')
 
-    assertGoalActive(goal)
+        assertGoalActive(goal)
 
-    await RecoveryGoalModel
-        .completeMilestoneAndAdvance(id, goalId)
+        await RecoveryGoalModel
+            .completeMilestoneAndAdvance(id, goalId, tx)
+    })
 }
 
 export const deleteMilestone = async (
@@ -527,50 +531,53 @@ export const deleteMilestone = async (
         userId
     )
 
-    const milestone = await (
-        RecoveryGoalModel
-            .getMilestoneById(id)
-    )
-
-    if (!milestone)
-        throw errorFactory.generic.notFound('Milestone')
-    const profileMatch = (
-        milestone.goal.profileId === profileId
-    )
-
-    if (!profileMatch)
-        throw errorFactory.auth.unauthorized()
-
-    const goal = await RecoveryGoalModel
-        .getGoalById(
-            milestone.goalId,
-            profileId
-        )
-    if (!goal)
-        throw errorFactory.generic.notFound('Goal')
-
-    assertGoalActive(goal)
-
-    const isCompleted = (
-        milestone.status
-        === MilestoneStatus.COMPLETED
-    )
-    if (isCompleted)
-        throw errorFactory.generic.conflict(
-            'Cannot delete completed '
-            + 'milestones'
+    return withGoalsLock(profileId, async (tx) => {
+        const milestone = await (
+            RecoveryGoalModel
+                .getMilestoneById(id, tx)
         )
 
-    const isLocked = (
-        milestone.status === MilestoneStatus.LOCKED
-    )
-    if (isLocked)
-        throw errorFactory.generic.conflict(
-            'Cannot delete locked '
-            + 'milestones'
+        if (!milestone)
+            throw errorFactory.generic.notFound('Milestone')
+        const profileMatch = (
+            milestone.goal.profileId === profileId
         )
 
-    await RecoveryGoalModel.deleteMilestone(id)
+        if (!profileMatch)
+            throw errorFactory.auth.unauthorized()
+
+        const goal = await RecoveryGoalModel
+            .getGoalById(
+                milestone.goalId,
+                profileId,
+                tx
+            )
+        if (!goal)
+            throw errorFactory.generic.notFound('Goal')
+
+        assertGoalActive(goal)
+
+        const isCompleted = (
+            milestone.status
+            === MilestoneStatus.COMPLETED
+        )
+        if (isCompleted)
+            throw errorFactory.generic.conflict(
+                'Cannot delete completed '
+                + 'milestones'
+            )
+
+        const isLocked = (
+            milestone.status === MilestoneStatus.LOCKED
+        )
+        if (isLocked)
+            throw errorFactory.generic.conflict(
+                'Cannot delete locked '
+                + 'milestones'
+            )
+
+        await RecoveryGoalModel.deleteMilestone(id, tx)
+    })
 }
 
 export const completeGoal = async (
@@ -583,41 +590,44 @@ export const completeGoal = async (
         userId
     )
 
-    const goal = await RecoveryGoalModel
-        .getGoalById(id, profileId)
-    if (!goal)
-        throw errorFactory.generic.notFound('Goal')
+    return withGoalsLock(profileId, async (tx) => {
+        const goal = await RecoveryGoalModel
+            .getGoalById(id, profileId, tx)
+        if (!goal)
+            throw errorFactory.generic.notFound('Goal')
 
-    const isActive = (
-        goal.status === GoalStatus.ACTIVE
-    )
-    if (!isActive)
-        throw errorFactory.generic.conflict(
-            'Goal is not active'
+        const isActive = (
+            goal.status === GoalStatus.ACTIVE
+        )
+        if (!isActive)
+            throw errorFactory.generic.conflict(
+                'Goal is not active'
+            )
+
+        const milestones = await (
+            RecoveryGoalModel
+                .getMilestonesByGoalId(id, tx)
         )
 
-    const milestones = await (
-        RecoveryGoalModel
-            .getMilestonesByGoalId(id)
-    )
+        assertAllMilestonesCompleted(milestones)
 
-    assertAllMilestonesCompleted(milestones)
+        const updated = await (
+            RecoveryGoalModel
+                .updateGoal(id, {
+                    status: GoalStatus.COMPLETED,
+                    completedAt: new Date()
+                },
+                    tx)
+        )
+        if (!updated)
+            throw errorFactory.generic.notFound('Goal')
 
-    const updated = await (
-        RecoveryGoalModel
-            .updateGoal(id, {
-                status: GoalStatus.COMPLETED,
-                completedAt: new Date()
-            })
-    )
-    if (!updated)
-        throw errorFactory.generic.notFound('Goal')
-
-    return {
-        ...updated,
-        progress: 1,
-        milestonesCount: milestones.length
-    }
+        return {
+            ...updated,
+            progress: 1,
+            milestonesCount: milestones.length
+        }
+    })
 }
 
 export const getStats = async (

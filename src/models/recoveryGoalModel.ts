@@ -19,6 +19,8 @@ import {
 
 import { findProfileContext } from './profileModel'
 
+type Client = PrismaTypes.TransactionClient
+
 export const getProfileIdForUser = async (
     userId: string
 ): Promise<string> => {
@@ -41,10 +43,8 @@ export const createGoal = async (
         isPrimary?: boolean
         targetDate?: Date
     },
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    tx?: any
+    client: Client = Prisma
 ): Promise<RecoveryGoalType> => {
-    const client = tx || Prisma
     const goal = await client.recoveryGoal.create({
         data: {
             profileId: data.profileId,
@@ -61,9 +61,10 @@ export const createGoal = async (
 
 export const getGoalById = async (
     id: string,
-    profileId: string
+    profileId: string,
+    client: Client = Prisma
 ): Promise<RecoveryGoalType | null> => {
-    const goal = await Prisma.recoveryGoal.findFirst({
+    const goal = await client.recoveryGoal.findFirst({
         where: {
             id,
             profileId
@@ -74,9 +75,10 @@ export const getGoalById = async (
 
 export const getGoalsByProfileId = async (
     profileId: string,
-    status?: GoalStatus
+    status?: GoalStatus,
+    client: Client = Prisma
 ): Promise<RecoveryGoalType[]> => {
-    const goals = await Prisma.recoveryGoal.findMany({
+    const goals = await client.recoveryGoal.findMany({
         where: {
             profileId,
             ...(status && { status })
@@ -101,9 +103,8 @@ export const updateGoal = async (
         completedAt?: Date | null
         abandonedAt?: Date | null
     },
-    tx?: PrismaTypes.TransactionClient
+    client: Client = Prisma
 ): Promise<RecoveryGoalType | null> => {
-    const client = tx ?? Prisma
     const updateData: typeof data = { ...data }
     if (data.status) updateData.status = data.status.toUpperCase() as GoalStatus
     const goal = await client.recoveryGoal.update({
@@ -113,110 +114,105 @@ export const updateGoal = async (
     return goal ? convertGoalToDTO(goal) : null
 }
 
-export const deleteGoal = async (id: string): Promise<void> => {
-    await Prisma.recoveryGoal.delete({
+export const deleteGoal = async (
+    id: string,
+    client: Client = Prisma
+): Promise<void> => {
+    await client.recoveryGoal.delete({
         where: { id }
     })
 }
 
 export const setPrimaryGoal = async (
     profileId: string,
-    goalId: string
+    goalId: string,
+    tx: Client
 ): Promise<void> => {
-    await Prisma.$transaction(async (tx: PrismaTypes.TransactionClient) => {
-        await tx.$executeRaw`SELECT *
-                             FROM "RecoveryGoal"
-                             WHERE "profileId" = ${profileId} FOR UPDATE`
+    await tx.recoveryGoal.updateMany({
+        where: { profileId },
+        data: { isPrimary: false }
+    })
 
-        await tx.recoveryGoal.updateMany({
-            where: { profileId },
-            data: { isPrimary: false }
-        })
-
-        await tx.recoveryGoal.updateMany({
-            where: { id: goalId, profileId },
-            data: { isPrimary: true }
-        })
+    await tx.recoveryGoal.updateMany({
+        where: { id: goalId, profileId },
+        data: { isPrimary: true }
     })
 }
 
 export const countMilestonesByGoalId = async (
     goalId: string,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    tx?: any
-): Promise<number> => {
-    const client = tx || Prisma
-    return client.milestone.count({
+    client: Client = Prisma
+): Promise<number> =>
+    client.milestone.count({
         where: { goalId }
     })
-}
 
 export const getMaxMilestoneOrder = async (
-    goalId: string
+    goalId: string,
+    client: Client = Prisma
 ): Promise<number | null> => {
-    const result = await Prisma.milestone.aggregate({
+    const result = await client.milestone.aggregate({
         where: { goalId },
         _max: { order: true }
     })
     return result._max.order
 }
 
-export const createMilestonesInBatch = async (data: {
-    goalId: string
-    milestones: Array<{
-        title: string
-        description?: string | null
-        order: number
-    }>
-    setFirstActive: boolean
-}): Promise<MilestoneType[]> => {
-    return Prisma.$transaction(async (tx: PrismaTypes.TransactionClient) => {
-        await tx.$executeRaw`SELECT *
-                             FROM "RecoveryGoal"
-                             WHERE id = ${data.goalId} FOR UPDATE`
+// Appends after the last milestone. The first one of an empty goal is active
+export const createMilestonesInBatch = async (
+    data: {
+        goalId: string
+        milestones: Array<{
+            title: string
+            description?: string | null
+        }>
+    },
+    tx: Client
+): Promise<MilestoneType[]> => {
+    const existingCount = await countMilestonesByGoalId(
+        data.goalId,
+        tx
+    )
 
-        const existingCount = await countMilestonesByGoalId(
-            data.goalId,
-            tx
+    const totalCount = (
+        existingCount + data.milestones.length
+    )
+    if (totalCount > recoveryGoalsConfig.maxMilestonesPerGoal)
+        throw errorFactory.generic.conflict(
+            `Maximum `
+            + `${recoveryGoalsConfig.maxMilestonesPerGoal} `
+            + 'milestones per goal'
         )
 
-        const totalCount = (
-            existingCount + data.milestones.length
-        )
-        if (totalCount > recoveryGoalsConfig.maxMilestonesPerGoal)
-            throw errorFactory.generic.conflict(
-                `Maximum `
-                + `${recoveryGoalsConfig.maxMilestonesPerGoal} `
-                + 'milestones per goal'
-            )
+    const lastOrder = await getMaxMilestoneOrder(data.goalId, tx) ?? 0
 
-        const milestones = await tx.milestone.createManyAndReturn({
-            data: data.milestones.map((milestone, i) => ({
-                goalId: data.goalId,
-                title: milestone.title,
-                description: milestone.description || null,
-                order: milestone.order,
-                status:
-                    data.setFirstActive && i === 0
-                        ? MilestoneStatus.ACTIVE
-                        : MilestoneStatus.LOCKED
-            }))
-        })
-
-        return milestones
-            .sort((a, b) => a.order - b.order)
-            .map(convertMilestoneToDTO)
+    const milestones = await tx.milestone.createManyAndReturn({
+        data: data.milestones.map((milestone, i) => ({
+            goalId: data.goalId,
+            title: milestone.title,
+            description: milestone.description || null,
+            order: lastOrder + i + 1,
+            status:
+                existingCount === 0 && i === 0
+                    ? MilestoneStatus.ACTIVE
+                    : MilestoneStatus.LOCKED
+        }))
     })
+
+    return milestones
+        .sort((a, b) => a.order - b.order)
+        .map(convertMilestoneToDTO)
 }
 
 export const getMilestoneById = async (
-    id: string
+    id: string,
+    client: Client = Prisma
 ): Promise<
     MilestoneType & {
     goal: RecoveryGoalType
 } | null
 > => {
-    const milestone = await Prisma.milestone.findUnique({
+    const milestone = await client.milestone.findUnique({
         where: { id },
         include: {
             goal: true
@@ -232,9 +228,10 @@ export const getMilestoneById = async (
 }
 
 export const getMilestonesByGoalId = async (
-    goalId: string
+    goalId: string,
+    client: Client = Prisma
 ): Promise<MilestoneType[]> => {
-    const milestones = await Prisma.milestone.findMany({
+    const milestones = await client.milestone.findMany({
         where: { goalId },
         orderBy: {
             order: 'asc'
@@ -246,78 +243,74 @@ export const getMilestonesByGoalId = async (
 
 export const completeMilestoneAndAdvance = async (
     milestoneId: string,
-    goalId: string
+    goalId: string,
+    tx: Client
 ): Promise<void> => {
-    await Prisma.$transaction(async (tx: PrismaTypes.TransactionClient) => {
-        await tx.$executeRaw`SELECT *
-                             FROM "RecoveryGoal"
-                             WHERE id = ${goalId} FOR UPDATE`
+    const milestone = await tx.milestone.findUnique({
+        where: { id: milestoneId }
+    })
 
-        const milestone = await tx.milestone.findUnique({
-            where: { id: milestoneId }
-        })
+    if (!milestone)
+        throw errorFactory.generic.notFound('Milestone')
 
-        if (!milestone)
-            throw errorFactory.generic.notFound('Milestone')
+    const isCompleted = (
+        milestone.status
+        === MilestoneStatus.COMPLETED
+    )
+    if (isCompleted) return
 
-        const isCompleted = (
-            milestone.status
-            === MilestoneStatus.COMPLETED
+    const isActive = (
+        milestone.status
+        === MilestoneStatus.ACTIVE
+    )
+    if (!isActive)
+        throw errorFactory.generic.conflict(
+            'Only ACTIVE milestones can '
+            + 'be completed'
         )
-        if (isCompleted) return
 
-        const isActive = (
-            milestone.status
-            === MilestoneStatus.ACTIVE
-        )
-        if (!isActive)
-            throw errorFactory.generic.conflict(
-                'Only ACTIVE milestones can '
-                + 'be completed'
-            )
+    await tx.milestone.update({
+        where: { id: milestoneId },
+        data: {
+            status: MilestoneStatus.COMPLETED,
+            completedAt: new Date()
+        }
+    })
 
+    const nextMilestone = await tx.milestone.findFirst({
+        where: {
+            goalId,
+            status: { not: MilestoneStatus.COMPLETED }
+        },
+        orderBy: { order: 'asc' }
+    })
+
+    if (nextMilestone) {
         await tx.milestone.update({
-            where: { id: milestoneId },
+            where: { id: nextMilestone.id },
+            data: { status: MilestoneStatus.ACTIVE }
+        })
+    } else {
+        await tx.recoveryGoal.update({
+            where: { id: goalId },
             data: {
-                status: MilestoneStatus.COMPLETED,
+                status: GoalStatus.COMPLETED,
                 completedAt: new Date()
             }
         })
-
-        const nextMilestone = await tx.milestone.findFirst({
-            where: {
-                goalId,
-                status: { not: MilestoneStatus.COMPLETED }
-            },
-            orderBy: { order: 'asc' }
-        })
-
-        if (nextMilestone) {
-            await tx.milestone.update({
-                where: { id: nextMilestone.id },
-                data: { status: MilestoneStatus.ACTIVE }
-            })
-        } else {
-            await tx.recoveryGoal.update({
-                where: { id: goalId },
-                data: {
-                    status: GoalStatus.COMPLETED,
-                    completedAt: new Date()
-                }
-            })
-        }
-    })
+    }
 }
 
 export const activateFirstLockedMilestone = async (
-    goalId: string
+    goalId: string,
+    client: Client = Prisma
 ): Promise<void> => {
-    const firstLocked = await Prisma.milestone.findFirst({
+    const firstLocked = await client.milestone.findFirst({
         where: { goalId, status: MilestoneStatus.LOCKED },
         orderBy: { order: 'asc' }
     })
     if (firstLocked) {
-        await Prisma.milestone.update({
+        await client.milestone.update({
             where: { id: firstLocked.id },
             data: { status: MilestoneStatus.ACTIVE }
         })
@@ -325,9 +318,10 @@ export const activateFirstLockedMilestone = async (
 }
 
 export const lockNonCompletedMilestones = async (
-    goalId: string
+    goalId: string,
+    client: Client = Prisma
 ): Promise<void> => {
-    await Prisma.milestone.updateMany({
+    await client.milestone.updateMany({
         where: {
             goalId,
             status: { not: MilestoneStatus.COMPLETED }
@@ -342,7 +336,8 @@ export const updateMilestone = async (
         title?: string
         description?: string | null
         order?: number
-    }
+    },
+    client: Client = Prisma
 ): Promise<MilestoneType | null> => {
     const updateData: {
         title?: string
@@ -356,7 +351,7 @@ export const updateMilestone = async (
     if (data.order !== undefined)
         updateData.order = data.order
 
-    const milestone = await Prisma.milestone.update({
+    const milestone = await client.milestone.update({
         where: { id },
         data: updateData
     })
@@ -364,8 +359,11 @@ export const updateMilestone = async (
     return milestone ? convertMilestoneToDTO(milestone) : null
 }
 
-export const deleteMilestone = async (id: string): Promise<void> => {
-    await Prisma.milestone.delete({
+export const deleteMilestone = async (
+    id: string,
+    client: Client = Prisma
+): Promise<void> => {
+    await client.milestone.delete({
         where: { id }
     })
 }
