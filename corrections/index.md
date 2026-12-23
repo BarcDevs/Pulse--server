@@ -91,6 +91,7 @@ Auto-recorded corrections.
 | 01/12/2026 | Merged a held release before it was cleared, again; run the PR phase, label `needs-review`, wait for `ship-ok` |
 | 01/12/2026 | Commit leftover changes when told to; never offer to reset them |
 | 03/12/2026 | Client session hands server and chat work to their sessions |
+| 23/12/2026 | A fix with an agreed decision goes as a plan page + `approved`, never `small-fix` (the fixer ignores issue text) |
 
 ## Working Style — [[corrections/working-style]]
 Auto-recorded corrections.

@@ -46,6 +46,15 @@ const authConfig: AuthConfig = {
     requireGuestHeader: config.get<boolean>('auth.requireGuestHeader')
 }
 
+const guestHeaderEnv = process.env.REQUIRE_GUEST_HEADER
+if (guestHeaderEnv && !['true', 'false'].includes(guestHeaderEnv)) {
+    // The logger imports this module, so console.warn avoids a cycle
+    console.warn(
+        'REQUIRE_GUEST_HEADER must be exactly "true" or "false"; '
+        + `unrecognised value, so the flag is ${authConfig.requireGuestHeader}`
+    )
+}
+
 if (authConfig.jwtSecret.length < 32) {
     throw new Error(
         'JWT_SECRET is missing or too short (min 32 chars), refusing to start'
