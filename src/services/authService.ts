@@ -152,8 +152,12 @@ export const isEmailTaken = async (
 export const restoreIfPendingDeletion = async (
     user: ServerUserType
 ): Promise<void> => {
-    if (!user.active)
-        await authModel.restoreUser(user.id)
+    // An account the purge has claimed is gone, and answers like one
+    if (
+        !user.active
+        && !await authModel.restoreUser(user.id)
+    )
+        throw errorFactory.auth.credentials()
 }
 
 export const applyDetectedTimezone = async (

@@ -219,6 +219,7 @@ graph TD
 | termsAcceptedAt, termsVersion, privacyVersion | DateTime, String, String | When and on which dated versions of the terms and the privacy policy the user accepted. Null for accounts made before this was recorded; those users must accept again (`needsTermsAcceptance` in user responses). Never returned in an API response |
 | reminderEmailsConsentAt, reminderEmailsUnsubAt, reminderUnsubToken | DateTime, DateTime, String (unique) | Separate opt-in for reminder emails and the unsubscribe link secret. No reminder is sent without consent or after an unsubscribe |
 | deleted_at | DateTime | Set on account deletion (confirmed with a code emailed to the account); hard-deleted 30 days later unless the user logs back in |
+| purge_started_at | DateTime? | Set when the daily purge takes the account; from then on it cannot be restored |
 
 ### Profile
 | Field | Type | Notes |

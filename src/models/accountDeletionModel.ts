@@ -1,14 +1,19 @@
 import Prisma from '../utils/prismaClient'
 
-export const findAccountIdsDeletedBefore = async (
+// Claims every account past the cutoff in one write, before anything of it is
+// erased. Accounts claimed by an earlier run that failed are picked up again
+export const claimAccountsDeletedBefore = async (
     cutoff: Date
 ): Promise<string[]> => {
-    const users = await Prisma.user.findMany({
+    const users = await Prisma.user.updateManyAndReturn({
         where: {
             active: false,
             deletedAt: {
                 lte: cutoff
             }
+        },
+        data: {
+            purgeStartedAt: new Date()
         },
         select: { id: true }
     })
@@ -21,6 +26,7 @@ export const deleteAccountsByIds = (ids: string[]) =>
     Prisma.user.deleteMany({
         where: {
             id: { in: ids },
-            active: false
+            active: false,
+            purgeStartedAt: { not: null }
         }
     })

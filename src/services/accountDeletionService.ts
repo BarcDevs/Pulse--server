@@ -2,8 +2,8 @@ import { ACCOUNT_DELETION_GRACE_DAYS } from '../constants/auth/authRules'
 import { dayInMs } from '../constants/time'
 import { isChatEnabled } from '../lib/chat/chatClient'
 import {
-    deleteAccountsByIds,
-    findAccountIdsDeletedBefore
+    claimAccountsDeletedBefore,
+    deleteAccountsByIds
 } from '../models/accountDeletionModel'
 import logger from '../utils/logger'
 import { scheduleDailyJob } from '../utils/scheduleDailyJob'
@@ -37,7 +37,7 @@ export const purgeExpiredAccounts = async (): Promise<number> => {
         Date.now() - ACCOUNT_DELETION_GRACE_DAYS * dayInMs
     )
 
-    const ids = await eraseChatData(await findAccountIdsDeletedBefore(cutoff))
+    const ids = await eraseChatData(await claimAccountsDeletedBefore(cutoff))
 
     if (ids.length === 0) return 0
 

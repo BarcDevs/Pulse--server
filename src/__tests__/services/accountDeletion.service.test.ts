@@ -10,7 +10,7 @@ import { prismaMock } from '../setup/jestSetup'
 const fetchMock = jest.fn()
 
 const expiredIds = (...ids: string[]) =>
-    prismaMock.user.findMany.mockResolvedValue(
+    prismaMock.user.updateManyAndReturn.mockResolvedValue(
         ids.map((id) => ({ id })) as never
     )
 
@@ -33,7 +33,7 @@ describe('accountDeletionService', () => {
             const after = Date.now()
 
             expect(count).toBe(2)
-            const { where } = prismaMock.user.findMany
+            const { where } = prismaMock.user.updateManyAndReturn
                 .mock.calls[0][0]!
             expect(where).toEqual({
                 active: false,
@@ -46,7 +46,11 @@ describe('accountDeletionService', () => {
             expect(cutoff.getTime())
                 .toBeLessThanOrEqual(after - grace)
             expect(prismaMock.user.deleteMany).toHaveBeenCalledWith({
-                where: { id: { in: ['u1', 'u2'] }, active: false }
+                where: {
+                        id: { in: ['u1', 'u2'] },
+                        active: false,
+                        purgeStartedAt: { not: null }
+                    }
             })
         })
 
@@ -79,7 +83,11 @@ describe('accountDeletionService', () => {
                     'X-User-ID': 'u1'
                 })
                 expect(prismaMock.user.deleteMany).toHaveBeenCalledWith({
-                    where: { id: { in: ['u1', 'u2'] }, active: false }
+                    where: {
+                        id: { in: ['u1', 'u2'] },
+                        active: false,
+                        purgeStartedAt: { not: null }
+                    }
                 })
             })
 
@@ -94,7 +102,11 @@ describe('accountDeletionService', () => {
                 await purgeExpiredAccounts()
 
                 expect(prismaMock.user.deleteMany).toHaveBeenCalledWith({
-                    where: { id: { in: ['u2'] }, active: false }
+                    where: {
+                        id: { in: ['u2'] },
+                        active: false,
+                        purgeStartedAt: { not: null }
+                    }
                 })
             })
 
@@ -116,23 +128,23 @@ describe('accountDeletionService', () => {
             expiredIds()
 
             scheduleAccountPurge()
-            expect(prismaMock.user.findMany)
+            expect(prismaMock.user.updateManyAndReturn)
                 .toHaveBeenCalledTimes(1)
 
             await jest.advanceTimersByTimeAsync(dayInMs)
-            expect(prismaMock.user.findMany)
+            expect(prismaMock.user.updateManyAndReturn)
                 .toHaveBeenCalledTimes(2)
         })
 
         it('keeps running after a failed purge', async () => {
-            prismaMock.user.findMany
+            prismaMock.user.updateManyAndReturn
                 .mockRejectedValueOnce(new Error('db down'))
                 .mockResolvedValue([])
 
             scheduleAccountPurge()
             await jest.advanceTimersByTimeAsync(dayInMs)
 
-            expect(prismaMock.user.findMany)
+            expect(prismaMock.user.updateManyAndReturn)
                 .toHaveBeenCalledTimes(2)
         })
     })

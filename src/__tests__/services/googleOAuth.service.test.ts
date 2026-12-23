@@ -182,11 +182,16 @@ describe('GoogleOAuthService', () => {
             })
             prismaMock.user.findUnique.mockResolvedValue(existingUser as never)
 
+            prismaMock.user.updateMany.mockResolvedValue({ count: 1 })
+
             await findOrCreateUser(mockGoogleProfile)
 
-            expect(prismaMock.user.update).toHaveBeenCalledWith(
+            expect(prismaMock.user.updateMany).toHaveBeenCalledWith(
                 expect.objectContaining({
-                    where: { id: 'google-user-id' },
+                    where: {
+                        id: 'google-user-id',
+                        purgeStartedAt: null
+                    },
                     data: expect.objectContaining({
                         active: true,
                         deletedAt: null
