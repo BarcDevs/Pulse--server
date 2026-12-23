@@ -56,10 +56,10 @@ N=$(count small-fix '[.[] | select(([.labels[].name] | index("needs-human") | no
 [ "${N:-0}" -gt 0 ] && REASONS+=("small-fix:$N")
 N=$(count limit-hit 'length'); [ "${N:-0}" -gt 0 ] && REASONS+=("limit-hit:$N")
 N=$(count ship-ok 'length'); [ "${N:-0}" -gt 0 ] && REASONS+=("ship-ok:$N")
-# a release PR the owner cleared, inside the quiet window (it may carry a flagged fix)
+# a release PR (release/* or the legacy development head) the owner cleared, inside the quiet window
 HM=$(TZ=Asia/Jerusalem date +%H%M)
 if [ "$HM" -ge 0200 ] && [ "$HM" -le 0459 ]; then
-    N=$(gh pr list --repo "$REPO" --state open --base main --head development --label ship-ok --json number --jq 'length' 2>/dev/null || echo 0)
+    N=$(gh pr list --repo "$REPO" --state open --base main --label ship-ok --json headRefName --jq '[.[] | select(.headRefName | startswith("release/") or . == "development")] | length' 2>/dev/null || echo 0)
     [ "${N:-0}" -gt 0 ] && REASONS+=("release-cleared:$N")
 fi
 # parked question that already has an owner answer comment

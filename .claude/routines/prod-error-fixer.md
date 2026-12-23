@@ -378,7 +378,7 @@ routine's. A fix already merged is not rolled back. The next run ships once CI i
 (server profile) is merged into `development` like any other fix; the owner's gate is the release
 PR to `main` (see "Flagged fixes" below). Staging runs from `development`, and the owner accepts that.
 
-Merge into `development`, push it (and the tags), then open the release PR and merge it once its checks are green ("Release PR" below). This is pre-authorised by the owner's approval of the plan: never ask whether to push or open the PR, just do it once the gate has passed. Ask only when a gate fails or this section says to stop.
+Merge into `development`, push it (and the tags), then update the release queue and merge cleared release PRs in order ("Release queue" below). This is pre-authorised by the owner's approval of the plan: never ask whether to push or open the PR, just do it once the gate has passed. Ask only when a gate fails or this section says to stop.
 
 **Integration worktree (Bar, 2026-12-20): merges never happen in `$MAIN`.** The shared checkout may sit
 on any branch, and its local `development` may carry the owner's unpushed commits, so the fixer neither
@@ -393,7 +393,7 @@ HEAD:development` (and `--tags`). Local `development` in `$MAIN` is never merged
 pushed by this routine, so unpushed owner commits are never published by it. No busy-checkout
 check is needed. A failed merge is reported like a conflict (`merge --abort`, no stash). A blocked
 merge never skips the independent steps: still read the CI gate above, still check the release PR
-("Release PR" below) and still send every notification.
+("Release queue" below) and still send every notification.
 
 **`held` label.** Any issue whose fix passed steps 3 to 5 but is not shipped when this run ends,
 for a reason other than the owner's own review (busy checkout, red CI, refused merge, a blocked
@@ -411,15 +411,17 @@ in `origin/development..monitor/records` is a records commit (touches only `docs
 range holds anything else, such as the owner's unpushed local commits merged into the records branch,
 skip the records merge and report "records not merged: branch carries local commits"),
 `merge --no-ff monitor/records -m "Merge branch 'monitor/records' into development"`, then
-`git -C "$INTEG" push origin HEAD:development`. Remove each merged fix worktree and delete its branch. Then open the
-PR to `main`: if `gh pr list --base main --head development --state open` shows one, comment on it
-listing what this push added (every push gets its own comment, whatever it carried: fixes,
-dependabot bumps, records; one line each, so the owner can see what is in it when reviewing);
-otherwise `gh pr create --base main --head development` with a title in the
+`git -C "$INTEG" push origin HEAD:development`. Remove each merged fix worktree and delete its branch. Then the
+release PR, from a release branch (see "Release queue" below; never a PR from `development` itself):
+- list open PRs to `main` whose head starts with `release/` (`gh pr list --repo $REPO --base main --state open --json number,headRefName,createdAt,labels`), and take the newest;
+- **it is not cleared** (no `ship-ok` by `$OWNER` newer than its last commit, and `needs-review` still on): fast-forward its branch to the new `development` head (`git -C "$INTEG" push origin HEAD:refs/heads/<release branch>`) and comment on it listing what this push added (every push gets its own comment: fixes, dependabot bumps, records; one line each);
+- **it is cleared, or there is none**: cut a new branch `release/<YYYYMMDD>-<n>` (`<n>` counts that day's release branches from 1) at the `development` head (`git -C "$INTEG" push origin HEAD:refs/heads/release/<YYYYMMDD>-<n>`) and `gh pr create --base main --head release/<YYYYMMDD>-<n>` with a title in the
 repo's commit convention and a body listing each fix (issue link, one or two lines of what changed, typecheck/test results,
 verification result, review result; no root-cause or exploit detail, no log data: the PR is public) plus "This PR carries
-everything on `development` not yet on `main`." If the push or `gh` fails, notify with the error
-(the fixes stay merged on `development`). Last, for each issue that just shipped, run "Cross-repo
+everything on `development` not yet in an earlier open release PR."
+Never push to a cleared release branch. If the push or `gh` fails (for example a release branch that carries a
+`.github/workflows/` change and the token has no `workflow` scope), notify "release branch push waiting: <branch>"
+with the error (the fixes stay merged on `development`). Last, for each issue that just shipped, run "Cross-repo
 tasks" below.
 
 ### Ship rules at the release PR (#81)
@@ -427,24 +429,35 @@ tasks" below.
 After opening or commenting on the release PR, and again whenever new commits reach it (the owner's earlier clearance never covers newer commits):
 
 1. **Last deployed commit.** The newest `aws-production` deployment whose newest status is `success`: `gh api "repos/$REPO/deployments?environment=aws-production&per_page=30"`, then each one's `statuses`, same as the `classify` job in `deploy.yml`. None found: label the PR `needs-review`, comment "no last deployed commit", stop.
-2. **Classify with the deployed tools.** Check that commit out in a scratch worktree (`git -C "$MAIN" worktree add <scratch>/last <LAST>`), `npm ci --ignore-scripts` there, write the PR body and all its comments to a file, and from that worktree run `REPO_DIR="$MAIN" LAST_DEPLOYED_SHA=<LAST> HEAD_SHA=$(git -C "$MAIN" rev-parse origin/development) PR_TEXT_FILE=<file> npx tsx scripts/deploy/classify-release/pr-cli.ts`. It prints one JSON line `{"hold": bool, "comment": "<markdown>"}`. A last deployed commit without that script (the first rollout), or any error, counts as hold. Remove the scratch worktree afterwards.
+2. **Classify with the deployed tools.** Check that commit out in a scratch worktree (`git -C "$MAIN" worktree add <scratch>/last <LAST>`), `npm ci --ignore-scripts` there, write the PR body and all its comments to a file, and from that worktree run `REPO_DIR="$MAIN" LAST_DEPLOYED_SHA=<LAST> HEAD_SHA=$(git -C "$MAIN" rev-parse origin/<release branch>) PR_TEXT_FILE=<file> npx tsx scripts/deploy/classify-release/pr-cli.ts`. It prints one JSON line `{"hold": bool, "comment": "<markdown>"}`. A last deployed commit without that script (the first rollout), or any error, counts as hold. Remove the scratch worktree afterwards.
 3. **Label and comment.** `hold` true, **or the PR carries a fix whose plan has flags** (see "Flagged fixes"): `gh pr edit <n> --add-label needs-review`; otherwise remove it if present. Post `comment` on the PR every time (held or auto), so a wrong auto result is visible.
 4. **Never clear it yourself, and never merge it while it is held.** Only the owner removing `needs-review` or adding `ship-ok` counts, and the deploy checks the actor. A release PR carrying `needs-review` stays open until the owner clears it: it is not merged, by this routine or by anyone acting for the owner without their say-so, so it stays on the owner's open PR list. Send one push naming the PR (`S#<n>` style link) when it is held. Once the owner has cleared it, merge it as usual. The deploy-time check is a backstop for a PR merged some other way, not the plan.
 
-### Release PR: merge it, do not leave it open
+### Release queue: merge cleared release PRs in order (Bar, 2026-12-23)
 
-A shipped fix is not shipped until it is on `main`, so this routine merges the release PR itself (the
-owner's `open pr` rule: open it and merge it if every check is green), **except a PR labelled `needs-review`
-(see "Ship rules at the release PR"): that one stays open for the owner, whatever its checks say.** After opening or commenting on it, wait for its checks
-(`gh pr checks <n> --repo $REPO --watch`, at most 15 minutes; do not poll in a loop). All checks passed:
-`gh pr merge <n> --repo $REPO --merge`, then confirm `state` is `MERGED`. Any check failed or still pending after the wait,
-or the PR is not mergeable: do not merge, say "release PR not merged: <why>" in the notification and the phone push; the next
-run retries. Merging only queues the Deploy workflow: the ship rules decide whether it deploys by itself or waits (`needs-review`). There is no approval click on the `aws-production` environment any more:
-never touch an older waiting Deploy run. After the merge, find the Deploy run it queued
-(`gh run list --repo $REPO --workflow Deploy --branch main --limit 5 --json databaseId,status,headSha`, matching the merge
-commit; allow a few minutes for CI to finish first, one re-check at most) and the push below says it is waiting for approval. The PR carries only what is on
-`development`, so `needs-human` fixes are never in it. An open release PR from an earlier run is handled the
-same way at the start of the Ship step, so a PR left open is picked up on the next run.
+Once a release PR has the owner's `ship-ok`, nothing more ever goes into it (the push rules above
+cut a new release branch instead), so there can be several open release PRs: older ones cleared,
+the newest one still growing. A shipped fix is not shipped until it is on `main`, so this routine
+merges them itself, from the front of the queue:
+- List open PRs to `main` whose head starts with `release/`, oldest first (`createdAt`).
+- Take the oldest. Merge it only if all hold: the owner cleared it (`ship-ok` by `$OWNER` newer than
+  its last commit, or `needs-review` removed by the owner; see "Ship rules at the release PR", step 4),
+  every check passed (`gh pr checks <n> --repo $REPO --watch`, at most 15 minutes; do not poll in a loop),
+  it is mergeable, and, if it carries a flagged fix, this run started inside the quiet window
+  ("Flagged fixes"). Then `gh pr merge <n> --repo $REPO --merge`, confirm `state` is `MERGED`, and
+  delete its branch (`git -C "$MAIN" push origin --delete <release branch>`).
+- After a merge, find the Deploy run it queued (`gh run list --repo $REPO --workflow Deploy --branch main --limit 5 --json databaseId,status,headSha`,
+  matching the merge commit; allow a few minutes for CI to finish first) and wait for it to finish
+  (`gh run watch <id> --repo $REPO`, at most 30 minutes) before taking the next PR in the queue, so
+  two deploys never overlap. A failed deploy stops the queue for this run; report it.
+- **Stop at the first PR that does not qualify**, and say why in the notification and the phone push
+  ("release PR <n> not merged: not cleared / checks failed / waiting for the quiet window"). A later
+  release branch contains the earlier commits, so a later PR never jumps the queue. The next run retries.
+- Never clear a release yourself, never move `ship-ok` from one PR to another, and never touch an
+  older waiting Deploy run.
+- **Moving over:** an open PR from `development` to `main` opened before 2026-12-23 is handled the
+  same way, as the oldest entry of the queue; once it is merged or closed, only release branches are used.
+The PRs carry only what is on `development`, so `needs-human` fixes are never in them.
 
 ## Flagged fixes (Bar, 2026-12-23)
 
@@ -523,7 +536,7 @@ Send it when at least one of these is true, and not otherwise:
   --workflow Deploy --status waiting --json databaseId,createdAt`. Say `Deploy waiting: <PREFIX>run <id>` for each, and
   mark any older than 24h as `stale`, so a forgotten approval keeps nagging until the owner acts;
 - something is **waiting on the owner**: a dependabot push blocked by the token scope, issues with `plan-ready` and no `approved` (owner to
-  approve), `awaiting-answer` (owner to answer), `needs-human`, a release PR held with `needs-review` (owner to review), or a
+  approve), `awaiting-answer` (owner to answer), `needs-human`, the release queue (each open release PR in order, `cleared` or `waiting for ship-ok`), or a
   `development` -> `main` PR that is open and unmerged (checks failed or pending), or a merged one waiting on the deploy approval;
 - the run did something (shipped a fix, published a plan, hit a failure).
 The message is counts and issue numbers only, each number prefixed with the profile's `$PREFIX`,
@@ -552,7 +565,7 @@ mention it in the final notification and carry on; never retry in a loop.
 - Implement the approved plan (or the `small-fix` plan.json) and nothing more; a plan that no longer matches reality is
   revised, not improvised.
 - Never ask for permission to ship a fix that passed the gate (merge, push `development` and tags, release PR); the owner's approval already covers it.
-- Merge the release PR yourself once every check is green ("Release PR"); never leave it open for the owner or hand
+- Merge cleared release PRs yourself, oldest first, once every check is green ("Release queue"); never leave it open for the owner or hand
   the merge back as a to-do. The owner only approves the deploy. Never approve a deploy, never merge a red or pending PR.
 - Never merge a fix that hasn't cleanly passed the full `review-agents` run (step 5).
 - Never switch branches, stash or reset in the shared checkout. Never change infrastructure.
