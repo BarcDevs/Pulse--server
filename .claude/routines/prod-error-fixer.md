@@ -526,6 +526,24 @@ Only if the run did anything: fixes shipped (issue, merge commit), dependabot PR
 (PR numbers), plans published (issue, link),
 issues sent to `needs-human` (why), approvals ignored, and the `development` -> `main` PR link with whether it was merged.
 
+## Status file (every run, before the phone push; Bar, 2026-12-23)
+
+The gate's prompt gives `runId`, `startedAt` and the file path (`C:/Users/66bar/Claude/work/projects/pulse/.watchers/status/fixer-$PROFILE.json`).
+Write that file as JSON in the schema of `$WT/scripts/monitor/writeStatus.ts` and run
+`cd "$WT" && npx tsx scripts/monitor/writeStatus.ts run fixer-$PROFILE "C:/Users/66bar/Claude/work/projects/pulse/.watchers/status/fixer-$PROFILE.json"`.
+It pushes to the branch `monitor/status` (public repo), so it holds only what the schema allows:
+`routine: fixer`, `profile`, `outcome` (`ok`, `partial` when a step was blocked, `stopped` when the
+run stopped early), one `parts` entry for the profile's repo (`done`, `stopped` or `skipped`, with a
+schema `reason` and, for a conflict or a dirty tree, the repo paths), `ci` for that repo (last
+`development` run), `fixesMerged`, `fixesFailed`, `plansPublished`, `issuesOpened`, `releaseQueue`
+(each open release PR in order: `cleared`, `waiting`, `merged` this run, or `blocked`), and
+`needsOwner` (`approve`, `answer`, `ship-ok`, `deploy-approval`, `push-waiting`, `needs-human`, each
+with its ref). A quiet run writes `outcome: ok` with empty lists. Refs only (`S#185`, PRs share the
+numbering); never titles, plan text, log lines or paths outside the repo. A run started by hand
+without a `runId` uses `<YYYYMMDDTHHMMSS>-fixer-$PROFILE`. If the script exits 1, add
+`status push failed` to the phone push. A run that dies before this step is recorded by the gate
+(`outcome: died`).
+
 ## Phone push (every run, last step)
 
 `PushNotification` often cannot reach the phone from a scheduled run (Remote Control is inactive

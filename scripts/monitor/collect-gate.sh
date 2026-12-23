@@ -4,8 +4,10 @@ set -uo pipefail
 # No-LLM gate for the Pulse collector. Windows Task Scheduler runs it every hour; it starts
 # `claude -p` (the collector routine) only when a cheap check finds new work, so a quiet hour
 # costs no quota. It reads only: CloudWatch (server errors), Sentry (client errors), the support
-# ticket reader (feedback), GitHub CI runs (all 3 repos) and the needs-plan issues. It never
-# writes to GitHub and never moves a collector checkpoint.
+# ticket reader (feedback), GitHub CI runs (all 3 repos) and the needs-plan issues. It never moves
+# a collector checkpoint. Its only GitHub writes go to the orphan branch monitor/status through
+# writeStatus.ts: a heartbeat at most every 6 hours (or when it wakes a run), and a `died` status
+# when a run it started ended without writing its own.
 #
 # Task Scheduler does not get the env from .watchers/.claude/settings.local.json, so this script
 # sets GH_CONFIG_DIR itself (otherwise gh runs as the owner) and loads aws-log-reader.env.
@@ -54,6 +56,18 @@ hours_since() { # file -> whole hours since it was modified, 9999 when missing
     echo $(( ( $(date +%s) - $(date -r "$1" +%s) ) / 3600 ))
 }
 fresh_lock() { [ -f "$1" ] && [ -n "$(find "$1" -mmin -"$LOCK_STALE_MIN" 2>/dev/null)" ]; }
+
+# Run status on GitHub (branch monitor/status, see writeStatus.ts). A failure is logged, never fatal.
+write_status() {
+    [ "$DRY_RUN" -eq 1 ] && return 0
+    ( cd "$SCRIPT_DIR/../.." && npx tsx scripts/monitor/writeStatus.ts "$@" ) >> "$LOG" 2>&1 \
+        || log "status write failed: $1"
+}
+beat() { # woke: true|false. A quiet heartbeat goes out at most every 6 hours.
+    if [ "$1" = "true" ] || [ "$(hours_since "$GATE_DIR/last-beat.txt")" -ge 6 ]; then
+        write_status heartbeat collector "$1" && touch "$GATE_DIR/last-beat.txt"
+    fi
+}
 
 claude_env() {
     # Unattended login: a long-lived token from `claude setup-token`, kept in an env file outside git.
@@ -177,12 +191,12 @@ check_ci "$CHAT_REPO" main chat
 check_drafts
 
 [ "$FORCE" -eq 1 ] && REASONS+=("forced manual run")
-if [ "${#REASONS[@]}" -eq 0 ]; then log "quiet: nothing new"; exit 0; fi
+if [ "${#REASONS[@]}" -eq 0 ]; then log "quiet: nothing new"; beat false; exit 0; fi
 log "work found: ${REASONS[*]}"
 
 if [ "$DRY_RUN" -eq 1 ]; then log "dry run: collector not started"; exit 0; fi
 if [ "$FORCE" -eq 0 ] && [ "$(hours_since "$GATE_DIR/last-wake.txt")" -lt "$MIN_WAKE_GAP_HOURS" ]; then
-    log "held: last wake under $MIN_WAKE_GAP_HOURS h ago"; exit 0
+    log "held: last wake under $MIN_WAKE_GAP_HOURS h ago"; beat false; exit 0
 fi
 
 # --- Wake the collector ----------------------------------------------------------------------
@@ -190,9 +204,17 @@ STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 touch "$GATE_DIR/last-wake.txt" "$GATE_DIR/running.lock"
 case " ${REASONS[*]} " in *drafts:*) touch "$GATE_DIR/draft-wake.txt" ;; esac
 trap 'rm -f "$GATE_DIR/running.lock"' EXIT
-PROMPT="Run the routine in $SERVER_WT/.claude/routines/pulse-collector.md. The gate woke you for: ${REASONS[*]}. Cover all three repos anyway."
-log "starting collector, output in runs/$STAMP.log"
+RUN_ID="$(date +%Y%m%dT%H%M%S)-collector"
+STARTED_AT="$(date +%Y-%m-%dT%H:%M:%S%:z)"
+STATUS_FILE="$WATCHERS/status/collector.json"
+mkdir -p "$WATCHERS/status"
+PROMPT="Run the routine in $SERVER_WT/.claude/routines/pulse-collector.md. The gate woke you for: ${REASONS[*]}. Cover all three repos anyway. Status: runId $RUN_ID, startedAt $STARTED_AT, file $STATUS_FILE."
+log "starting collector $RUN_ID, output in runs/$STAMP.log"
+beat true
 claude_env
 ( cd "$WATCHERS" && timeout "${RUN_TIMEOUT_MIN}m" claude -p --model sonnet "$PROMPT" ) > "$GATE_DIR/runs/$STAMP.log" 2>&1
-log "collector finished with exit $?"
+RC=$?
+log "collector finished with exit $RC"
+# A run that died (timeout 124, crash, usage limit) wrote no status of its own: record it
+write_status check-run collector "$RUN_ID" "$RC" "$STARTED_AT" "$STATUS_FILE"
 exit 0
