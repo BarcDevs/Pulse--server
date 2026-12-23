@@ -1,0 +1,14 @@
+import { BODY_PARSE_FAILED_TYPE } from '../constants/bodyParser'
+
+type MalformedJsonBodyError = SyntaxError & {
+    type: typeof BODY_PARSE_FAILED_TYPE
+}
+
+// The guarded type is narrower than SyntaxError on purpose: SyntaxError is
+// structurally an Error, so the false branch would otherwise narrow to never
+export const isMalformedJsonBody = (
+    err: unknown
+): err is MalformedJsonBodyError =>
+    err instanceof SyntaxError
+    && 'type' in err
+    && err.type === BODY_PARSE_FAILED_TYPE

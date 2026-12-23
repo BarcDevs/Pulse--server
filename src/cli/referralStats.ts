@@ -8,7 +8,7 @@
  * the endpoint (referralModel.getStats), against the database the environment
  * points at. It lives in src/ so it is compiled into the production image.
  *
- * Local (Neon): npm run referral:stats -- [--from=2026-12-01] [--to=2026-12-31]
+ * Local: npm run referral:stats -- [--from=2026-12-01] [--to=2026-12-31]
  * Production, on the server box over SSM (the container holds DATABASE_URL):
  *   docker exec pulse-app node src/cli/referralStats.js [--from=...] [--to=...]
  */

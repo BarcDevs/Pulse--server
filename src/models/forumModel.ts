@@ -29,35 +29,10 @@ import {
     authorSelect,
     postInclude,
     postQueryBuilder,
+    replyOrderBy,
     withReplyCount
 } from './queries/postQuery'
-
-type RawTag = {
-    id: string
-    name: string
-    nameHe: string
-    slug: string
-    description?: string | null
-    createdAt?: Date
-    _count?: {
-        posts: number
-        followers: number
-    }
-}
-
-const mapTag = (raw: RawTag): TagType => ({
-    id: raw.id,
-    label: {
-        en: raw.name,
-        he: raw.nameHe
-    },
-    slug: raw.slug,
-    ...(raw.description != null
-        && { description: raw.description }),
-    ...(raw.createdAt
-        && { createdAt: raw.createdAt }),
-    ...(raw._count && { _count: raw._count })
-})
+import { mapTag, type RawTag } from './queries/tagQuery'
 
 const mapPostTags = <T extends {
     tags?: RawTag[]
@@ -270,10 +245,7 @@ export const getReplies = async (
                 select: { likes: true }
             }
         },
-        orderBy: [
-            { createdAt: 'desc' },
-            { id: 'desc' }
-        ],
+        orderBy: replyOrderBy,
         ...(limit !== undefined
             && { take: limit }),
         ...(cursor

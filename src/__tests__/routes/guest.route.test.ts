@@ -1,8 +1,12 @@
 import supertest from 'supertest'
 
-import { serverConfig } from '../../../config'
+import {
+    authConfig,
+    serverConfig
+} from '../../../config'
 import { Prisma } from '../../../prisma/generated/prisma/client'
 import App from '../../app'
+import { GUEST_REQUEST_HEADER } from '../../constants/auth/authRules'
 import { HttpStatusCodes } from '../../constants/httpStatusCodes'
 import { getSessionState } from '../../models/sessionModel'
 import { sendEmail } from '../../utils/emailSender'
@@ -54,6 +58,46 @@ describe('Guest routes', () => {
             expect(response.body.data).toHaveProperty('_csrf')
             expect(cookieNames(response))
                 .toEqual(expect.arrayContaining(['accessToken', '_csrf']))
+        })
+
+        describe('X-Requested-With header', () => {
+            const original = authConfig.requireGuestHeader
+
+            beforeEach(() => {
+                prismaMock.user.create.mockResolvedValue(guest as never)
+                prismaMock.user.findUnique.mockResolvedValue(guest as never)
+            })
+
+            afterEach(() => {
+                authConfig.requireGuestHeader = original
+            })
+
+            it('refuses with 403 and creates no guest when enforced and the header is missing', async () => {
+                authConfig.requireGuestHeader = true
+
+                const response = await supertest(App).post(guestEndpoint)
+
+                expect(response.status).toBe(HttpStatusCodes.FORBIDDEN)
+                expect(prismaMock.user.create).not.toHaveBeenCalled()
+                expect(cookieNames(response)).toEqual([])
+            })
+
+            it.each([
+                ['enforced and the header is sent', true, 'XMLHttpRequest'],
+                ['not enforced and the header is missing', false, undefined],
+                ['not enforced and the header is sent', false, 'XMLHttpRequest']
+            ])('creates a guest when %s', async (_label, enforced, header) => {
+                authConfig.requireGuestHeader = enforced
+                const request = supertest(App).post(guestEndpoint)
+
+                const response = await (
+                    header
+                        ? request.set(GUEST_REQUEST_HEADER, header)
+                        : request
+                )
+
+                expect(response.status).toBe(HttpStatusCodes.CREATED)
+            })
         })
 
         it('needs no CSRF token and no session', async () => {

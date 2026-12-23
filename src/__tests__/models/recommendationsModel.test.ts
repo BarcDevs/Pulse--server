@@ -7,6 +7,13 @@ jest.mock('../../models/queries/postQuery', () => ({
     withReplyCount: jest.fn((post) => post)
 }))
 
+const taggedPost = {
+    id: 'post-1',
+    title: 'Health tips',
+    category: 'wellness',
+    tags: [{ id: 'tag-1', name: 'health', nameHe: 'בריאות', slug: 'health' }]
+}
+
 const mockItems = [
     { postId: 'post-1', score: 0.9, reason: 'tag match' }
 ] as never[]
@@ -266,6 +273,34 @@ describe('recommendationsModel', () => {
             await expect(
                 recommendationsModel.getCandidatePosts(['wellness'], [], [])
             ).rejects.toThrow('query failed')
+        })
+
+        it('maps raw tags to the label shape', async () => {
+            prismaMock.post.findMany.mockResolvedValue([taggedPost] as never)
+
+            const [post] = await recommendationsModel.getCandidatePosts(
+                ['wellness'],
+                [],
+                []
+            )
+
+            expect(post.tags[0].label.en).toBe('health')
+            expect(post.tags[0]).toEqual({
+                id: 'tag-1',
+                label: { en: 'health', he: 'בריאות' },
+                slug: 'health'
+            })
+        })
+    })
+
+    describe('getPostsByIds', () => {
+        it('maps raw tags to the label shape', async () => {
+            prismaMock.post.findMany.mockResolvedValue([taggedPost] as never)
+
+            const [post] = await recommendationsModel.getPostsByIds(['post-1'])
+
+            expect(post.tags[0].label.en).toBe('health')
+            expect(post.tags[0].label.he).toBe('בריאות')
         })
     })
 })

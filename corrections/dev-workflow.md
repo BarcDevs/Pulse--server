@@ -75,3 +75,11 @@
 **Lesson:** Bar corrected it after the session edited server and chat code itself (rename endpoint, activity slug) and started on the chat prompt: "האחריות שלך זה רק בקליינט".
 
 **Source:** user, auto-recorded: "recorded by the session"
+
+## 23/12/2026 — A fix with an agreed decision goes as a plan page, never small-fix
+
+**Correct fact:** `small-fix` makes the fixer write its own short plan from the code and its record only, never from the issue text or comments. So a fix that comes with a specific decision the owner made must go as a plan page with a `**Plan for #N**` comment and `approved`, which the fixer must follow. Use `small-fix` only when any reasonable fix is fine.
+
+**Lesson:** On #184 the owner agreed in Claude Duet that `REQUIRE_GUEST_HEADER` is read as JSON and a bad value stops startup. Claude added only `small-fix` and wrote the decision nowhere the fixer reads, so the fixer built a startup warning (the option the issue body itself suggested) and it went into release PR #185. The agreed fix was moved into the #186 plan.
+
+**Source:** user: "כן, ותוסיף קורקשן על הטעות שלך." (asking for this record after the #184 mix-up)

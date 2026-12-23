@@ -7,6 +7,7 @@ import {
 import { resolveLanguage } from '../../../locales'
 
 import {
+    containsMedicalAdvice,
     countSentences,
     normalizeContent
 } from './validationHelpers'
@@ -33,6 +34,13 @@ export const validateGeneratedText = (
     const normalized = normalizeContent(text)
     const words = countWords(normalized)
     const sentences = countSentences(normalized)
+
+    if (containsMedicalAdvice(normalized)) {
+        return {
+            isValid: false,
+            reason: `${kind} contains medication advice or a diagnosis`
+        }
+    }
 
     if (limits.minWords !== undefined && words < limits.minWords) {
         return {

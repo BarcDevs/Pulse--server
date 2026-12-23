@@ -232,6 +232,22 @@ describe('Forum Routes', () => {
                 expect(response.status).toBe(HttpStatusCodes.BAD_REQUEST)
             }
         )
+
+        it(
+            'should return 400 on cursor when cursor and page are both sent',
+            async () => {
+                const response = await supertest(App)
+                    .get(postsEndpoint)
+                    .set('Cookie', readerCookie)
+                    .query({
+                        cursor: 'p1',
+                        page: 2
+                    })
+
+                expect(response.status).toBe(HttpStatusCodes.BAD_REQUEST)
+                expect(response.body.error[0].property).toBe('cursor')
+            }
+        )
     })
 
     // ==================== CREATE POST ====================

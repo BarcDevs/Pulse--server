@@ -20,6 +20,20 @@ describe('Auth Routes', () => {
         const loginEndpoint = `/api/${serverConfig.apiVersion}/auth/login`
 
         it(
+            'should return 400 for a body that is not valid JSON',
+            async () => {
+                const response = await supertest(App)
+                    .post(loginEndpoint)
+                    .set('Content-Type', 'application/json')
+                    .send('{bad')
+
+                expect(response.status).toBe(HttpStatusCodes.BAD_REQUEST)
+                expect(response.body.message)
+                    .toBe('Invalid JSON body')
+            }
+        )
+
+        it(
             'should return 200 and set the session cookie for valid credentials',
             async () => {
                 const mockUser = createMockUser()

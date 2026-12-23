@@ -1,6 +1,6 @@
 {
   "name": "pulse-api",
-  "version": "1.78.0",
+  "version": "1.91.0",
   "description": "",
   "lint-staged": {
     "src/**/*.ts": [
@@ -35,7 +35,6 @@
     "db:dev:up": "docker-compose -f docker-compose.dev.yml up -d",
     "db:dev:down": "docker-compose -f docker-compose.dev.yml down",
     "typecheck": "tsc --noEmit",
-    "db:keepalive": "tsx scripts/db-keepalive.ts",
     "referral:stats": "tsx src/cli/referralStats.ts"
   },
   "keywords": [],
@@ -47,6 +46,7 @@
     "@prisma/adapter-pg": "^7.7.0",
     "@prisma/client": "^7.7.0",
     "amqplib": "^2.4.1",
+    "argon2": "^0.45.3",
     "bcrypt": "^6.0.0",
     "compression": "^1.7.4",
     "config": "^5.0.1",

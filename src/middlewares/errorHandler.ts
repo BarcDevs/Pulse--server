@@ -8,7 +8,9 @@ import { isDev } from '../../config'
 import { ErrorCodes } from '../constants/errorCodes'
 import { HttpStatusCodes } from '../constants/httpStatusCodes'
 import { CustomError } from '../errors/CustomError'
+import { errorFactory } from '../errors/factory/ErrorFactory'
 import type { ResponseType } from '../types/responseType'
+import { isMalformedJsonBody } from '../utils/isMalformedJsonBody'
 import { toLoggableError } from '../utils/loggableError'
 import logger from '../utils/logger'
 
@@ -18,24 +20,29 @@ export const errorHandler = (
     res: Response,
     _next: NextFunction
 ) => {
+    // Swapped before logging: the parser's message and body echo the request
+    const error = isMalformedJsonBody(err)
+        ? errorFactory.validation.generic('Invalid JSON body', 'body')
+        : err
+
     const logMeta = {
-        ...toLoggableError(err),
+        ...toLoggableError(error),
         method: req.method,
         // Path only: query strings can carry secrets (OAuth code/state)
         route: req.path
     }
 
-    if (err instanceof CustomError) {
+    if (error instanceof CustomError) {
         logger.warn(
             'App error',
             logMeta
         )
-        const errorType = err.serializeErrors()
+        const errorType = error.serializeErrors()
         const response: ResponseType<typeof errorType> = {
-            message: err.message,
+            message: error.message,
             error: errorType
         }
-        return res.status(err.statusCode).json(response)
+        return res.status(error.statusCode).json(response)
     }
 
     logger.error(
@@ -55,7 +62,7 @@ export const errorHandler = (
                 statusType: 'Internal Server Error',
                 statusCode: HttpStatusCodes.INTERNAL_SERVER_ERROR,
                 code: ErrorCodes.INTERNAL_ERROR,
-                error: isDev ? err.message : 'Internal server error'
+                error: isDev ? error.message : 'Internal server error'
             }
         ]
     }

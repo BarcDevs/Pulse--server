@@ -23,9 +23,9 @@ S3 was only ever the *planned* client hosting; it never shipped that way.
 
 ---
 
-## 18/09/2026 — Local dev DB is Neon only; local app never runs against RDS
+## 17/12/2026 — Local dev DB is Docker Postgres, not Neon; local app never runs against RDS
 
-Local dev (and local seed scripts like `prisma/scripts/seedCheckIns.ts`) target Neon via `DEV_DATABASE_URL` only. RDS is deployed infra, never a local target — don't offer it as a local seed/dev option, and don't leave `DATABASE_URL` (RDS) uncommented in `.env`. Supersedes the archived 10/08 "DB is RDS, not Neon" entry (see [[corrections/archive/infra-facts]]).
+Local dev (and local seed scripts like `prisma/scripts/seedCheckIns.ts`) target the Docker Postgres from `docker-compose.dev.yml` via `DEV_DATABASE_URL=postgresql://postgres:password@localhost:5432/pulse_dev`. Neon is for staging only. RDS is deployed infra, never a local target — don't offer it as a local seed/dev option, and don't leave `DATABASE_URL` (RDS) uncommented in `.env`: when set it overrides `DEV_DATABASE_URL`. User: "there is no reason to run the local server on Neon; for the staging server it makes sense because it can't run local Docker, but for dev there is none" (the Neon free quota had run out). Supersedes the archived 18/09 "Local dev DB is Neon only" entry (see [[corrections/archive/infra-facts]]).
 
 ---
 

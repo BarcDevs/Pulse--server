@@ -1,6 +1,7 @@
 import {
     DIAGNOSTIC_PHRASES,
     HARD_BLOCK_PHRASES,
+    MEDICAL_ADVICE_PATTERNS,
     MEDICAL_TERMS
 } from '../../../constants/aiInsight/validation'
 
@@ -48,5 +49,14 @@ export const containsForbiddenMedicalContext = (
                     `${diagnostic} ${term}`
                 )
         )
+    )
+}
+
+export const containsMedicalAdvice = (
+    content: string
+): boolean => {
+    const lowerContent = normalizeContent(content).toLowerCase()
+    return MEDICAL_ADVICE_PATTERNS.some((pattern: RegExp) =>
+        pattern.test(lowerContent)
     )
 }

@@ -1,8 +1,8 @@
 /**
- * Runs the dev server, the DB keepalive ping loop and the Python chat service
- * (../pulse--chat) together, so they start/stop with the dev session rather
- * than running unattended. The chat service is skipped, with a note, when its
- * checkout or virtualenv is missing.
+ * Runs the dev server and the Python chat service (../pulse--chat) together,
+ * so they start/stop with the dev session rather than running unattended.
+ * The chat service is skipped, with a note, when its checkout or virtualenv
+ * is missing.
  */
 import type { ChildProcess } from 'child_process'
 import {
@@ -34,11 +34,6 @@ const procs: ChildProcess[] = [
     spawn(
         'npm',
         ['run', 'start:dev'],
-        { stdio: 'inherit', shell: true }
-    ),
-    spawn(
-        'npm',
-        ['run', 'db:keepalive'],
         { stdio: 'inherit', shell: true }
     )
 ]

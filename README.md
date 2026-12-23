@@ -39,7 +39,7 @@ The frontend is installable as a PWA (manifest, icons, install dialog). That is 
 |---|---|
 | Runtime | Node.js 18+ |
 | Framework | Express + TypeScript |
-| Database | Neon PostgreSQL |
+| Database | PostgreSQL (RDS in production, Docker locally, Neon for staging) |
 | ORM | Prisma |
 | Authentication | JWT + bcrypt |
 | AI | Google Gemini API |
@@ -329,7 +329,7 @@ graph TD
 ### Prerequisites
 
 - Node.js 18+
-- PostgreSQL or a [Neon](https://neon.tech) account
+- Docker (the local database runs from `docker-compose.dev.yml`)
 - Google Gemini API key
 
 ### Installation
@@ -345,16 +345,18 @@ graph TD
    ```env
    NODE_ENV=development
    PORT=3000
-   DATABASE_URL=postgresql://user:password@host/pulse
+   DEV_DATABASE_URL=postgresql://postgres:password@localhost:5432/pulse_dev
    JWT_SECRET=your-secret-key
    GEMINI_API_KEY=your-gemini-api-key
    SENTRY_DSN=your-sentry-dsn
    ```
+   Do not set `DATABASE_URL` locally: it is the production (RDS) URL and overrides `DEV_DATABASE_URL` when set.
 
 3. **Set up the database**
    ```bash
+   docker compose -f docker-compose.dev.yml up -d
    npx prisma generate
-   npm run migrate
+   npx prisma migrate deploy
    ```
    `npm run typecheck`, `npm test` and `npm run test:integration` run `prisma generate` first (with a dummy `DEV_DATABASE_URL` when none is set), so a fresh clone needs no manual generate to check or test.
 
@@ -420,7 +422,7 @@ added server-side. Full list (`src/constants/errorCodes.ts`):
 | `POST` | `/api/{version}/auth/signup` | — | 5/hour | Register new user |
 | `POST` | `/api/{version}/auth/accept-terms` | Cookie + CSRF | — | Record terms and privacy acceptance (and the optional reminder opt-in) for an account with `needsTermsAcceptance` |
 | `POST` | `/api/{version}/auth/reminders/unsubscribe` | — (no CSRF) | — | Unsubscribe from reminder emails with the token from the email link |
-| `POST` | `/api/{version}/auth/guest` | — (no CSRF) | 10/hour | Start or reuse an anonymous guest session (check-in and result only); returns `{ user, _csrf }` |
+| `POST` | `/api/{version}/auth/guest` | — (no CSRF) | 10/hour | Start or reuse an anonymous guest session (check-in and result only); needs an `X-Requested-With` header (logged when missing, `403` once `REQUIRE_GUEST_HEADER=true`, default off); returns `{ user, _csrf }` |
 | `POST` | `/api/{version}/auth/guest/upgrade` | Guest cookie + CSRF | 5/hour | Convert the guest to a real account on the same row (`{ email, password }`, names optional); re-issues cookies, sends no email |
 | `GET` | `/api/{version}/auth/google/callback` | Guest cookie (optional) | — | With a guest cookie and a new Google identity, the guest row becomes the Google account (check-ins kept); an existing Google or verified-email account wins |
 | `GET` | `/api/{version}/auth/csrf` | — | — | Get CSRF token |
@@ -700,6 +702,7 @@ SERVER_API_VERSION
 ORIGIN
 DATABASE_URL
 JWT_SECRET
+REQUIRE_GUEST_HEADER (optional, default false: when true, POST /auth/guest needs an X-Requested-With header; accepts only true or false, any other value stops startup)
 GOOGLE_AI_API_KEY / OPENAI_API_KEY (ANTHROPIC_API_KEY only if the `anthropic` provider is used; the prod chain is OpenAI then Google, and the deploy script no longer reads an Anthropic secret). `GOOGLE_FREE_AI_API_KEY` is for local development only: production ignores it and the deploy script does not read it.
 ```
 
@@ -786,8 +789,8 @@ fix/*       # bug fixes
 ## Troubleshooting
 
 **Database connection fails**
-- Verify `DATABASE_URL` is correct in `.env`
-- Confirm the Neon project is active and not paused
+- Locally: verify `DEV_DATABASE_URL` in `.env`, that `DATABASE_URL` is not set, and that the container is running (`docker compose -f docker-compose.dev.yml ps`; Docker Desktop must be started first)
+- Staging: confirm the Neon project is active and not paused
 - Check that `npx prisma generate` has been run after schema changes (`typecheck` and `test` do it for you)
 
 **AI feedback not generating**

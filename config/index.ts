@@ -42,12 +42,19 @@ const appConfig: AppConfig = {
 const authConfig: AuthConfig = {
     jwtSecret: config.get<string>('auth.jwtSecret'),
     expiresIn: config.get<number>('auth.expiresIn'),
-    otp_expiration: config.get<number>('auth.otp_expiration')
+    otp_expiration: config.get<number>('auth.otp_expiration'),
+    requireGuestHeader: config.get<boolean>('auth.requireGuestHeader')
 }
 
 if (authConfig.jwtSecret.length < 32) {
     throw new Error(
         'JWT_SECRET is missing or too short (min 32 chars), refusing to start'
+    )
+}
+
+if (typeof authConfig.requireGuestHeader !== 'boolean') {
+    throw new Error(
+        'REQUIRE_GUEST_HEADER must be true or false, refusing to start'
     )
 }
 

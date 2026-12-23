@@ -8,6 +8,7 @@ import {
     serverConfig
 } from '../config'
 
+import { verifyArgon2 } from './lib/argon2SelfTest'
 import { startBackgroundWorkers } from './lib/backgroundWorkers'
 import { isChatEnabled } from './lib/chat/chatClient'
 import { isChatEventsEnabled } from './lib/chat/chatEventSubscriber'
@@ -56,6 +57,7 @@ if (env !== 'test') {
         logger.info(message)
 
         verifyEmailTransport()
+        verifyArgon2()
         syncChangelog().catch((error: unknown) => {
             logger.error('Changelog sync failed', toLoggableError(error))
         })
