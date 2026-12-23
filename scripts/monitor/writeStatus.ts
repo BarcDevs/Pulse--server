@@ -192,26 +192,48 @@ const readFile = (fileName: string, gh: Gh): { sha: string, content: string } | 
     }
 }
 
-const writeFile = (
+const putFile = (
     fileName: string,
     data: unknown,
     gh: Gh,
-    runId: string
+    message: string,
+    sha: string | undefined
+): void => {
+    const body = {
+        message,
+        content: Buffer.from(`${JSON.stringify(
+            data,
+            null,
+            2
+        )}\n`).toString('base64'),
+        branch: BRANCH,
+        ...(sha ? { sha } : {})
+    }
+    gh(['api', '-X', 'PUT', contentsPath(fileName), '--input', '-'], JSON.stringify(body))
+}
+
+// Reads the file, builds the new content from what it just read and writes it with
+// that read's sha, as one attempt. A 409 means another writer got in between, so the
+// next attempt reads again and builds again from the newer file. build returns null
+// when nothing needs writing
+const updateFile = (
+    fileName: string,
+    build: (current: string | null) => unknown,
+    gh: Gh,
+    label: string
 ): void => {
     for (let attempt = 1; attempt <= MAX_PUT_ATTEMPTS; attempt++) {
         const current = readFile(fileName, gh)
-        const body = {
-            message: `status: ${fileName} ${runId}`,
-            content: Buffer.from(`${JSON.stringify(
-                data,
-                null,
-                2
-            )}\n`).toString('base64'),
-            branch: BRANCH,
-            ...(current ? { sha: current.sha } : {})
-        }
+        const data = build(current ? current.content : null)
+        if (data === null) return
         try {
-            gh(['api', '-X', 'PUT', contentsPath(fileName), '--input', '-'], JSON.stringify(body))
+            putFile(
+                fileName,
+                data,
+                gh,
+                `status: ${fileName} ${label}`,
+                current?.sha
+            )
             return
         } catch (error) {
             if (!isHttpError(error, 409) || attempt === MAX_PUT_ATTEMPTS) throw error
@@ -225,9 +247,9 @@ const pushStatus = (
     gh: Gh = runGh
 ): void => {
     const status = validateRunStatus(raw)
-    writeFile(
+    updateFile(
         `${name}.json`,
-        status,
+        () => status,
         gh,
         status.runId
     )
@@ -237,20 +259,16 @@ const pushHeartbeat = (
     gate: GateName,
     woke: boolean,
     gh: Gh = runGh
-): void => {
-    const current = readFile('gates.json', gh)
-    const next = mergeHeartbeat(
-        current ? JSON.parse(current.content) : null,
+): void => updateFile(
+    'gates.json',
+    (current) => mergeHeartbeat(
+        current ? JSON.parse(current) : null,
         gate,
         woke
-    )
-    if (next) writeFile(
-        'gates.json',
-        next,
-        gh,
-        gate
-    )
-}
+    ),
+    gh,
+    gate
+)
 
 const readRunId = (file: string): string | null => {
     try {

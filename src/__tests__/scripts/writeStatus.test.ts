@@ -1,6 +1,7 @@
 import {
     buildDiedStatus,
     mergeHeartbeat,
+    pushHeartbeat,
     pushStatus,
     validateRunStatus
 } from '../../../scripts/monitor/writeStatus'
@@ -164,6 +165,52 @@ describe('writeStatus', () => {
 
             expect(() => pushStatus('collector', validStatus, gh)).toThrow()
             expect(gh.mock.calls.filter(([args]) => args.includes('PUT'))).toHaveLength(3)
+        })
+    })
+    describe('pushHeartbeat', () => {
+        const toBase64 = (data: unknown) => Buffer.from(JSON.stringify(data)).toString('base64')
+
+        // A small stand-in for the contents API: GET returns the stored file, PUT with a
+        // stale sha answers 409. Another gate writes its entry right after the first read
+        const fakeContentsApi = () => {
+            let state = {
+                sha: 'one',
+                data: { schema: 1, gates: { collector: { lastCheck: '2026-12-23T14:10:47.883Z', woke: true } } } as Record<string, unknown>
+            }
+            let reads = 0
+            const gh = jest.fn((args: string[], input?: string) => {
+                if (args.includes('PUT')) {
+                    const body = JSON.parse(input ?? '{}')
+                    if (body.sha !== state.sha) throw Object.assign(new Error('gh failed'), { stderr: 'gh: Conflict (HTTP 409)' })
+                    state = { sha: `${state.sha}+`, data: JSON.parse(Buffer.from(body.content, 'base64').toString('utf8')) }
+                    return '{}'
+                }
+                const reply = JSON.stringify({ sha: state.sha, content: toBase64(state.data) })
+                reads += 1
+                if (reads === 1) {
+                    state = {
+                        sha: 'two',
+                        data: {
+                            schema: 1,
+                            gates: {
+                                ...(state.data.gates as Record<string, unknown>),
+                                fixerClient: { lastCheck: '2026-12-23T15:00:08.521Z', woke: false }
+                            }
+                        }
+                    }
+                }
+                return reply
+            })
+            return { gh, current: () => state.data }
+        }
+
+        it('keeps an entry another gate wrote between its read and its write', () => {
+            const api = fakeContentsApi()
+
+            pushHeartbeat('fixerServer', true, api.gh)
+
+            expect(Object.keys((api.current().gates as Record<string, unknown>)).sort())
+                .toEqual(['collector', 'fixerClient', 'fixerServer'])
         })
     })
 })
