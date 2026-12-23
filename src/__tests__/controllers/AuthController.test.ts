@@ -24,6 +24,7 @@ jest.mock('../../services/authService', () => ({
     unsubscribeReminders: jest.fn(),
     getUser: jest.fn(),
     resetPassword: jest.fn(),
+    confirmEmail: jest.fn(),
     deactivateUser: jest.fn()
 }))
 
@@ -41,9 +42,8 @@ jest.mock('../../lib/authOTP', () => ({
     sendForgotPasswordOTP: jest.fn(),
     sendConfirmEmailOTP: jest.fn(),
     removeResetPasswordOTP: jest.fn(),
-    recordFailedResetPasswordAttempt: jest.fn(),
     completeEmailConfirmation: jest.fn(),
-    recordFailedConfirmEmailAttempt: jest.fn()
+    checkOtp: jest.fn()
 }))
 
 const mockLogin = authServices.login as jest.MockedFunction<
@@ -661,6 +661,10 @@ describe('AuthController', () => {
                 })
                 ;(authServices.getUser as jest.Mock)
                     .mockResolvedValue(mockUser)
+            ;(authOTP.checkOtp as jest.Mock)
+                .mockResolvedValue(mockUser)
+                ;(authServices.confirmEmail as jest.Mock)
+                    .mockResolvedValue(true)
 
                 const req = createMockRequest({
                     body: {
@@ -697,6 +701,10 @@ describe('AuthController', () => {
             })
             ;(authServices.getUser as jest.Mock)
                 .mockResolvedValue(mockUser)
+            ;(authOTP.checkOtp as jest.Mock)
+                .mockResolvedValue(null)
+                ;(authServices.confirmEmail as jest.Mock)
+                    .mockResolvedValue(true)
 
             const req = createMockRequest({
                 body: {
@@ -722,6 +730,8 @@ describe('AuthController', () => {
             })
             ;(authServices.getUser as jest.Mock)
                 .mockResolvedValue(mockUser)
+            ;(authOTP.checkOtp as jest.Mock)
+                .mockResolvedValue(null)
 
             const req = createMockRequest({
                 body: {
@@ -752,10 +762,10 @@ describe('AuthController', () => {
                 })
                 ;(authServices.getUser as jest.Mock)
                     .mockResolvedValue(mockUser)
+            ;(authOTP.checkOtp as jest.Mock)
+                .mockResolvedValue(mockUser)
                 ;(authServices.resetPassword as jest.Mock)
                     .mockResolvedValue(mockUser)
-                ;(authOTP.removeResetPasswordOTP as jest.Mock)
-                    .mockResolvedValue(undefined)
 
                 const req = createMockRequest({
                     body: {
@@ -771,10 +781,9 @@ describe('AuthController', () => {
 
                 expect(authServices.resetPassword).toHaveBeenCalledWith(
                     mockUser.id,
+                    123456,
                     'NewPassword1'
                 )
-                expect(authOTP.removeResetPasswordOTP)
-                    .toHaveBeenCalledWith(mockUser.id)
                 expect(res.status)
                     .toHaveBeenCalledWith(HttpStatusCodes.OK)
                 expect(res.json).toHaveBeenCalledWith(
@@ -795,6 +804,8 @@ describe('AuthController', () => {
             })
             ;(authServices.getUser as jest.Mock)
                 .mockResolvedValue(mockUser)
+            ;(authOTP.checkOtp as jest.Mock)
+                .mockResolvedValue(null)
 
             const req = createMockRequest({
                 body: {

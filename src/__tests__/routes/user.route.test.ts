@@ -5,6 +5,7 @@ import App from '../../app'
 import { HttpStatusCodes } from '../../constants/httpStatusCodes'
 import { hashPassword } from '../../lib/authCrypto'
 import { prismaMock } from '../setup/jestSetup'
+import { mockOtpWrites } from '../setup/mockOtpWrites'
 import {
     createAuthenticatedRequest,
     createMockUser,
@@ -534,6 +535,8 @@ describe('User Routes', () => {
     describe(`DELETE /api/${serverConfig.apiVersion}/users/me`, () => {
         const deleteUserEndpoint = `/api/${serverConfig.apiVersion}/users/me`
 
+        beforeEach(() => mockOtpWrites('findUnique'))
+
         it('should deactivate user account with the emailed code', async () => {
             const mockUser = createMockUser({
                 deleteAccountOTP: 123456,
@@ -577,9 +580,13 @@ describe('User Routes', () => {
                         }
                     }
                 })
-            expect(prismaMock.user.update)
+            expect(prismaMock.user.updateMany)
                 .toHaveBeenCalledWith({
-                    where: { id: mockUser.id },
+                    where: {
+                        id: mockUser.id,
+                        active: true,
+                        deleteAccountOTP: 123456
+                    },
                     data: {
                         active: false,
                         deletedAt: expect.any(Date),
@@ -660,7 +667,7 @@ describe('User Routes', () => {
             ).send({ OTP: 999999 })
 
             expect(response.status).toBe(HttpStatusCodes.BAD_REQUEST)
-            expect(prismaMock.user.update).toHaveBeenCalledWith(
+            expect(prismaMock.user.updateManyAndReturn).toHaveBeenCalledWith(
                 expect.objectContaining({
                     data: {
                         deleteAccountAttempts: {

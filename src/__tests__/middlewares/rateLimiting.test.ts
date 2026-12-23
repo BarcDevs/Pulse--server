@@ -500,8 +500,8 @@ describe('Rate Limiting Middleware', () => {
             throw new Error('limiter never blocked')
         }
 
-        it('covers all 23 limiters', () => {
-            expect(actualLimiters).toHaveLength(23)
+        it('covers all 24 limiters', () => {
+            expect(actualLimiters).toHaveLength(24)
         })
 
         it.each(actualLimiters)(

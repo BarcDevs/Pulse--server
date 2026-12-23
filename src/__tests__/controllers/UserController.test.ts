@@ -3,6 +3,7 @@ import type { Request, Response } from 'express'
 import { HttpStatusCodes } from '../../constants/httpStatusCodes'
 import * as userController from '../../controllers/userController'
 import * as authHelpers from '../../lib/authHelpers'
+import * as authOTP from '../../lib/authOTP'
 import * as authService from '../../services/authService'
 import {
     createMockRequest,
@@ -52,6 +53,7 @@ describe('UserController', () => {
         })
 
         it('deleteUser propagates service error', async () => {
+            jest.spyOn(authOTP, 'checkOtp').mockResolvedValue(mockUserWithDeleteCode())
             jest.spyOn(authService, 'getUser').mockResolvedValue(mockUserWithDeleteCode())
             jest.spyOn(authService, 'deactivateUser').mockRejectedValue(new Error('DB error'))
             const req = createMockRequest({
@@ -142,6 +144,7 @@ describe('UserController', () => {
         })
 
         it('calls deactivateUser, clears cookies, returns 200 for the right code', async () => {
+            jest.spyOn(authOTP, 'checkOtp').mockResolvedValue(mockUserWithDeleteCode())
             jest.spyOn(authService, 'getUser').mockResolvedValue(mockUserWithDeleteCode())
             jest.spyOn(authService, 'deactivateUser').mockResolvedValue(undefined)
 
@@ -152,13 +155,14 @@ describe('UserController', () => {
 
             await userController.deleteUser(req, res)
 
-            expect(authService.deactivateUser).toHaveBeenCalledWith(USER_ID)
+            expect(authService.deactivateUser).toHaveBeenCalledWith(USER_ID, DELETE_OTP)
             expect(res.clearCookie).toHaveBeenCalledWith('accessToken')
             expect(res.clearCookie).toHaveBeenCalledWith('_csrf')
             expect(res.status).toHaveBeenCalledWith(HttpStatusCodes.OK)
         })
 
         it('does not deactivate on a wrong code', async () => {
+            jest.spyOn(authOTP, 'checkOtp').mockResolvedValue(null)
             jest.spyOn(authService, 'getUser').mockResolvedValue(mockUserWithDeleteCode())
 
             const req = createMockRequest({
@@ -173,6 +177,7 @@ describe('UserController', () => {
         })
 
         it('does not deactivate when no code was requested', async () => {
+            jest.spyOn(authOTP, 'checkOtp').mockResolvedValue(null)
             jest.spyOn(authService, 'getUser').mockResolvedValue(createMockUser({ id: USER_ID }))
 
             const req = createMockRequest({

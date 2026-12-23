@@ -10,6 +10,7 @@ import {
     TERMS_VERSION_MAX_LENGTH
 } from '../constants/auth/authRules'
 import { ACCESS_TOKEN_COOKIE_NAME } from '../constants/auth/cookieNames'
+import { otpFlows } from '../constants/auth/otpFlows'
 import { HttpStatusCodes } from '../constants/httpStatusCodes'
 import { minuteInMs } from '../constants/time'
 import { errorFactory } from '../errors/factory/ErrorFactory'
@@ -27,13 +28,9 @@ import {
 } from '../lib/authHelpers'
 import {
     assertResetPasswordOTP,
-    completeEmailConfirmation,
-    recordFailedConfirmEmailAttempt,
-    recordFailedEmailChangeAttempt,
-    removeResetPasswordOTP,
+    checkOtp,
     sendEmailChangeOTP,
-    sendForgotPasswordOTP,
-    verifyOTP
+    sendForgotPasswordOTP
 } from '../lib/authOTP'
 import {
     trackLaunchGuest,
@@ -70,8 +67,6 @@ import type {
     UserType
 } from '../types/data/UserType'
 import { validateAndExtract } from '../utils/controllerHelpers'
-import { toLoggableError } from '../utils/loggableError'
-import logger from '../utils/logger'
 
 const newGoogleUserWindowMs = minuteInMs
 
@@ -428,21 +423,20 @@ export const confirmEmail = async (
     if (!user)
         throw errorFactory.validation.otpError()
 
-    if (
-        !verifyOTP(
-            user.confirmEmailOTP!,
-            user.confirmEmailExpiration!,
-            OTP
-        )
-    ) {
-        await recordFailedConfirmEmailAttempt(
-            user.id,
-            user.confirmEmailAttempts
-        )
-        throw errorFactory.validation.otpError()
-    }
+    const checked = await checkOtp(
+        user.id,
+        otpFlows.confirmEmail,
+        OTP
+    )
 
-    await completeEmailConfirmation(user.id)
+    if (
+        !checked
+        || !await authServices.confirmEmail(
+            user.id,
+            checked.confirmEmailOTP!
+        )
+    )
+        throw errorFactory.validation.otpError()
 
     successResponse<{
         user: UserType
@@ -475,7 +469,7 @@ export const verifyResetCode = async (
     if (!user)
         throw errorFactory.auth.resetPassword()
 
-    await assertResetPasswordOTP(user, userOTP)
+    await assertResetPasswordOTP(user.id, userOTP)
 
     successResponse(
         res,
@@ -507,22 +501,20 @@ export const resetPassword = async (
     if (!user)
         throw errorFactory.auth.resetPassword()
 
-    await assertResetPasswordOTP(user, userOTP)
+    const checked = await checkOtp(
+        user.id,
+        otpFlows.resetPassword,
+        userOTP
+    )
+    if (!checked)
+        throw errorFactory.auth.resetPassword()
 
     const updatedUser =
         await authServices.resetPassword(
             user.id,
+            checked.resetPasswordOTP!,
             newPassword
         )
-
-    removeResetPasswordOTP(user.id).catch(
-        (err) => {
-            logger.error(
-                'Failed to clear OTP',
-                toLoggableError(err)
-            )
-        }
-    )
 
     successResponse<{
         user: UserType
@@ -598,26 +590,21 @@ export const confirmEmailChange = async (
             'No pending email change request.'
         )
 
-    if (
-        !verifyOTP(
-            user.emailChangeOTP,
-            user.emailChangeExpiration,
-            OTP
-        )
-    ) {
-        await recordFailedEmailChangeAttempt(
-            user.id,
-            user.emailChangeAttempts
-        )
+    const checked = await checkOtp(
+        user.id,
+        otpFlows.emailChange,
+        OTP
+    )
+    if (!checked)
         throw errorFactory.validation.otpError()
-    }
 
     let updatedUser: ServerUserType
     try {
         updatedUser =
             await authServices.updateEmail(
                 user.id,
-                user.pendingEmail
+                checked.emailChangeOTP!,
+                checked.pendingEmail!
             )
     } catch (err: unknown) {
         const isPrismaUniqueViolation =

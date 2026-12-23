@@ -87,6 +87,18 @@ export const passwordChangeRateLimiter = rateLimit({
     )
 })
 
+// Keyed by user: the code guards an irreversible action, so rotating IPs must
+// not add attempts
+export const deleteAccountConfirmRateLimiter = rateLimit({
+    store: createRateLimitStore('deleteAccountConfirmRateLimiter'),
+    windowMs: 15 * minuteInMs,
+    limit: isDev ? 100 : 5,
+    keyGenerator: (req) => req.userId ?? ipKeyGenerator(req.ip ?? ''),
+    handler: createTooManyRequestsHandler(
+        'Too many account deletion attempts, please try again after 15 minutes'
+    )
+})
+
 // Each request emails a code, so cap it per user
 export const deleteAccountCodeRateLimiter = rateLimit({
     store: createRateLimitStore('deleteAccountCodeRateLimiter'),
