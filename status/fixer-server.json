@@ -2,9 +2,9 @@
   "schema": 1,
   "routine": "fixer",
   "profile": "server",
-  "runId": "20261223T200010-fixer-server",
-  "startedAt": "2026-12-23T20:00:10+02:00",
-  "finishedAt": "2026-12-23T20:22:52+02:00",
+  "runId": "20261224T000009-fixer-server",
+  "startedAt": "2026-12-24T00:00:09+02:00",
+  "finishedAt": "2026-12-24T00:01:27+02:00",
   "outcome": "ok",
   "parts": [
     {
@@ -15,16 +15,7 @@
   "ci": {
     "server": "success"
   },
-  "releaseQueue": [
-    {
-      "pr": "S#201",
-      "state": "merged"
-    },
-    {
-      "pr": "S#202",
-      "state": "merged"
-    }
-  ],
+  "releaseQueue": [],
   "needsOwner": [
     {
       "kind": "approve",
