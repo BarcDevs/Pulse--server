@@ -845,7 +845,7 @@ password.
 ### `DELETE /me`
 > Auth + CSRF required
 
-Deactivates the account now; it's permanently deleted after 30 days unless the user logs back in. The user's posts are deleted with it; their replies on other users' posts stay, returned with `author.user.username` `deleted-user` and `authorId` `null`.
+Deactivates the account now; it's permanently deleted after 30 days unless the user logs back in. Once the purge has taken the account, signing in no longer restores it. The user's posts are deleted with it; their replies on other users' posts stay, returned with `author.user.username` `deleted-user` and `authorId` `null`.
 
 **Body**
 | Field | Type   | Required | Description                        |

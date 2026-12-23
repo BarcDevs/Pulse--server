@@ -368,19 +368,36 @@ describe('Auth Service', () => {
                 active: false,
                 deletedAt: new Date()
             })
+            prismaMock.user.updateMany
+                .mockResolvedValue({ count: 1 })
             prismaMock.user.findFirst
                 .mockResolvedValue(mockUser as never)
 
             await login('test@test.com', 'Password123!', false)
 
-            expect(prismaMock.user.update).toHaveBeenCalledWith({
-                where: { id: mockUser.id },
+            expect(prismaMock.user.updateMany).toHaveBeenCalledWith({
+                where: {
+                    id: mockUser.id,
+                    purgeStartedAt: null
+                },
                 data: {
                     active: true,
                     deletedAt: null,
                     passwordUpdatedAt: expect.any(Date)
                 }
             })
+        })
+
+        it('refuses an account the purge has claimed', async () => {
+            prismaMock.user.updateMany.mockResolvedValue({ count: 0 })
+            prismaMock.user.findFirst.mockResolvedValue(createMockUser({
+                active: false,
+                deletedAt: new Date()
+            }) as never)
+
+            await expect(
+                login('test@test.com', 'Password123!', false)
+            ).rejects.toThrow()
         })
 
         it('does not restore a pending-deletion account on a wrong password', async () => {

@@ -15,8 +15,10 @@ import {
     secondInMs
 } from '../../constants/time'
 import { createToken } from '../../lib/authCrypto'
+import * as chatClient from '../../lib/chat/chatClient'
 import * as forumModel from '../../models/forumModel'
 import { purgeExpiredAccounts } from '../../services/accountDeletionService'
+import * as chatService from '../../services/chatService'
 import Prisma from '../../utils/prismaClient'
 
 const SIGNUP_URL = `/api/${serverConfig.apiVersion}/auth/signup`
@@ -224,5 +226,56 @@ describe('Account deletion — Integration', () => {
         const post = await forumModel.getPost(stayerPost.id)
         expect(post!.replies).toHaveLength(1)
         expect(post!._count!.replies).toBe(1)
+    })
+
+    describe('purge running while the owner signs in', () => {
+        const dueForPurge = async (name: string) => {
+            const account = await setupUser(name)
+            await markDeleted(account.dbUser.id, ACCOUNT_DELETION_GRACE_DAYS + 1)
+            return account
+        }
+        const signIn = ({ email, password }: ReturnType<typeof makeUser>) =>
+            supertest(App).post(LOGIN_URL).send({ email, password })
+        const findUser = (id: string) =>
+            Prisma.user.findUnique({ where: { id } })
+
+        beforeEach(() => {
+            jest.spyOn(chatClient, 'isChatEnabled').mockReturnValue(true)
+        })
+
+        afterEach(() => {
+            jest.restoreAllMocks()
+        })
+
+        it('refuses to restore an account whose chat is being erased', async () => {
+            const { user, dbUser } = await dueForPurge('claimed')
+            let status: number | undefined
+            jest.spyOn(chatService, 'deleteAllChatData')
+                .mockImplementation(async () => {
+                    status = (await signIn(user)).status
+                })
+
+            await purgeExpiredAccounts()
+
+            expect(status).toBe(HttpStatusCodes.UNAUTHORIZED)
+            expect(await findUser(dbUser.id)).toBeNull()
+        })
+
+        it('retries a claimed account whose chat erase failed', async () => {
+            const { user, dbUser } = await dueForPurge('retried')
+            const erase = jest.spyOn(chatService, 'deleteAllChatData')
+                .mockRejectedValueOnce(new Error('chat down'))
+                .mockResolvedValue(undefined)
+
+            await purgeExpiredAccounts()
+
+            expect((await signIn(user)).status).toBe(HttpStatusCodes.UNAUTHORIZED)
+            expect(await findUser(dbUser.id)).not.toBeNull()
+
+            await purgeExpiredAccounts()
+
+            expect(erase).toHaveBeenCalledTimes(2)
+            expect(await findUser(dbUser.id)).toBeNull()
+        })
     })
 })

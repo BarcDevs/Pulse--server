@@ -1,0 +1,1 @@
+ALTER TABLE "User" ADD COLUMN "purgeStartedAt" TIMESTAMP(3);

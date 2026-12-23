@@ -27,6 +27,8 @@ model User {
   resetPasswordAttempts   Int       @default(0)
   passwordUpdatedAt       DateTime  @default(now())
   deletedAt               DateTime?
+  // Set when the purge takes the account: from then on it cannot be restored
+  purgeStartedAt          DateTime?
   emailVerifiedAt         DateTime?
   // When the user accepted the terms and privacy policy at signup, and which
   // version of each (the two documents are dated separately). Null for accounts made before this was recorded.
