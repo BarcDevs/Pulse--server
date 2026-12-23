@@ -1,3 +1,4 @@
+import argon2 from 'argon2'
 import bcrypt from 'bcrypt'
 import jwt from 'jsonwebtoken'
 
@@ -10,14 +11,20 @@ export const hashPassword = (
 ): Promise<string> =>
     bcrypt.hash(password, 12)
 
+const ARGON2_HASH_PREFIX = '$argon2'
+
+// Verifies both stored formats: new accounts may carry argon2id hashes
+// while older ones are still bcrypt. Writes stay bcrypt (see hashPassword)
 export const comparePassword = (
     password: string,
     hashedPassword: string
 ): Promise<boolean> =>
-    bcrypt.compare(
-        password,
-        hashedPassword
-    )
+    hashedPassword.startsWith(ARGON2_HASH_PREFIX)
+        ? argon2.verify(hashedPassword, password)
+        : bcrypt.compare(
+            password,
+            hashedPassword
+        )
 
 export const createToken = (
     user: ServerUserType,
