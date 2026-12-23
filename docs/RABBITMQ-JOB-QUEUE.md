@@ -47,7 +47,7 @@ Flow for one job:
 2. Node publishes the job id to RabbitMQ and waits for the broker's confirmation. Only then is the row marked as published.
 3. A consumer receives the message, claims the row, does the work, writes the result, marks the row done, then acknowledges the message. The acknowledgement comes last.
 4. A failure moves the message to a retry path with a delay, and after a set number of tries to the dead-letter queue. The row records the reason.
-5. The sweeper, every few minutes, republishes rows that are still pending or published but not done after a timeout.
+5. The sweeper republishes rows that are still pending, or published and unclaimed after a timeout. It first releases rows left running past the stale timeout (their worker died, and the redelivered message was acknowledged while the claim still looked live): back to pending, or failed when no attempts are left or the check-in is more than a day old.
 
 Rules:
 - Messages carry ids, never check-in text or health content.

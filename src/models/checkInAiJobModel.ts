@@ -46,16 +46,9 @@ export const enqueueJob = async (
 const staleCutoff = (staleMs: number) =>
     PrismaNamespace.sql`now() - ${staleMs} * interval '1 millisecond'`
 
-// SKIP LOCKED lets several instances claim different jobs without waiting on
-// each other; a PENDING job waits for its runAfter (retry backoff);
-// a RUNNING job locked longer than staleMs is taken over (dead worker).
-// lockedAt is written with the database clock, so the cutoff is computed in
-// SQL with the same clock and app clock skew cannot make a live job look dead.
-// A stale job that already used all its attempts is failed first, so a job
-// that keeps killing the process is not retried forever.
-export const claimNextJob = async (
-    staleMs: number
-): Promise<ClaimedCheckInAiJob | null> => {
+// A stale job that already used all its attempts is failed, so a job that keeps
+// killing the process is not retried forever.
+const failExhaustedStaleJobs = async (staleMs: number): Promise<void> => {
     await Prisma.$executeRaw`
         UPDATE "CheckInAiJob"
         SET "status" = 'FAILED',
@@ -66,6 +59,55 @@ export const claimNextJob = async (
             AND "attempts" >= ${CHECK_IN_AI_JOB_MAX_ATTEMPTS}
             AND "lockedAt" < ${staleCutoff(staleMs)}
     `
+}
+
+// Broker mode recovery of dead workers: a redelivered message arrives while the
+// claim still looks live and is acknowledged, so a stale RUNNING job goes back
+// to PENDING and unpublished, for the sweeper to publish again. A job of a
+// check-in older than lookbackMs is failed instead: running it now would replace
+// the user's current insights and recommendations with stale ones.
+export const releaseStaleJobs = async (
+    staleMs: number,
+    lookbackMs: number
+): Promise<void> => {
+    await failExhaustedStaleJobs(staleMs)
+
+    await Prisma.$executeRaw`
+        UPDATE "CheckInAiJob" j
+        SET "status" = 'FAILED',
+            "lockedAt" = NULL,
+            "lastError" = ${CHECK_IN_AI_JOB_STALE_ERROR},
+            "updatedAt" = now()
+        FROM "DailyCheckIn" c
+        WHERE c."id" = j."checkInId"
+            AND j."status" = 'RUNNING'
+            AND j."lockedAt" < ${staleCutoff(staleMs)}
+            AND c."createdAt" <= ${staleCutoff(lookbackMs)}
+    `
+
+    await Prisma.$executeRaw`
+        UPDATE "CheckInAiJob"
+        SET "status" = 'PENDING',
+            "lockedAt" = NULL,
+            "lastError" = ${CHECK_IN_AI_JOB_STALE_ERROR},
+            "publishedAt" = NULL,
+            "runAfter" = now(),
+            "updatedAt" = now()
+        WHERE "status" = 'RUNNING'
+            AND "attempts" < ${CHECK_IN_AI_JOB_MAX_ATTEMPTS}
+            AND "lockedAt" < ${staleCutoff(staleMs)}
+    `
+}
+
+// SKIP LOCKED lets several instances claim different jobs without waiting on
+// each other; a PENDING job waits for its runAfter (retry backoff);
+// a RUNNING job locked longer than staleMs is taken over (dead worker).
+// lockedAt is written with the database clock, so the cutoff is computed in
+// SQL with the same clock and app clock skew cannot make a live job look dead.
+export const claimNextJob = async (
+    staleMs: number
+): Promise<ClaimedCheckInAiJob | null> => {
+    await failExhaustedStaleJobs(staleMs)
 
     const [job] = await Prisma.$queryRaw<ClaimedCheckInAiJob[]>`
         UPDATE "CheckInAiJob"
@@ -173,7 +215,7 @@ export const markJobFailed = (
 // or the job exhausted its attempts. Only check-ins created within lookbackMs
 // are considered. FAILED jobs are re-queued once their updatedAt is older than
 // failedAfterMs; PENDING, RUNNING and DONE jobs are left alone (a stale
-// RUNNING job is taken over by claimNextJob). Both cutoffs use the database
+// RUNNING job is handled by claimNextJob or releaseStaleJobs). Both cutoffs use the database
 // clock, the one every job timestamp is written with.
 export const requeueMissedJobs = async (
     lookbackMs: number,
@@ -234,6 +276,7 @@ export const claimJobById = async (
                 OR (
                     "status" = 'RUNNING'
                     AND "lockedAt" < ${staleCutoff(staleMs)}
+                    AND "attempts" < ${CHECK_IN_AI_JOB_MAX_ATTEMPTS}
                 )
             )
         RETURNING "id", "checkInId", "userId", "attempts", "lockedAt"

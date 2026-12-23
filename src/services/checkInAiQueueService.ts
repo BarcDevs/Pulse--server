@@ -110,6 +110,10 @@ const sweepOnce = async (): Promise<void> => {
             CHECK_IN_AI_JOB_SWEEP_LOOKBACK_MS,
             CHECK_IN_AI_JOB_FAILED_RETRY_AFTER_MS
         )
+        await jobModel.releaseStaleJobs(
+            CHECK_IN_AI_JOB_STALE_MS,
+            CHECK_IN_AI_JOB_SWEEP_LOOKBACK_MS
+        )
         const published = await sweepUnpublishedJobs()
 
         if (published > 0) {

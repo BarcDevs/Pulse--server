@@ -128,7 +128,7 @@ export const startConsumer = (options: ConsumerOptions): RunningConsumer => {
     return {
         // Stops taking new messages, waits for the jobs in flight, then closes the channel.
         // A job still running after shutdownWaitMs is left unacknowledged: the broker
-        // redelivers it and the stale claim in the table lets another consumer take it over.
+        // redelivers it, and the job sweeper publishes it again once its claim is stale.
         stop: async () => {
             stopped = true
 

@@ -337,6 +337,82 @@ describe('Check-in AI job — Integration', () => {
         expect(claims.find(Boolean)!.attempts).toBe(1)
     })
 
+    // Broker mode: the redelivered message arrives while the claim still looks
+    // live and is acknowledged, so only the sweeper can bring the job back
+    describe('releasing the jobs of dead workers', () => {
+        const claimPublishedJob = async () => {
+            await postCheckIn()
+            const { id } = await Prisma.checkInAiJob.findFirstOrThrow()
+            await jobModel.markJobPublished(id)
+
+            return (await jobModel.claimJobById(id, CHECK_IN_AI_JOB_STALE_MS))!
+        }
+
+        it('returns a stale RUNNING job to the publish list', async () => {
+            const claimed = await claimPublishedJob()
+
+            // The redelivered message of a dead worker gets nothing and is acked
+            expect(await jobModel.claimJobById(claimed.id, CHECK_IN_AI_JOB_STALE_MS))
+                .toBeNull()
+
+            await jobModel.releaseStaleJobs(ALL_STALE_MS, CHECK_IN_AI_JOB_SWEEP_LOOKBACK_MS)
+
+            const job = await Prisma.checkInAiJob.findFirstOrThrow()
+            expect(job.status).toBe('PENDING')
+            expect(job.lockedAt).toBeNull()
+            expect(job.publishedAt).toBeNull()
+            expect(job.attempts).toBe(1)
+            expect(await jobModel.findJobIdsToPublish(10, 0, ALL_STALE_MS))
+                .toEqual([claimed.id])
+            const rerun = await jobModel.claimJobById(claimed.id, CHECK_IN_AI_JOB_STALE_MS)
+            expect(rerun!.attempts).toBe(2)
+        })
+
+        it('leaves a job with a live claim alone', async () => {
+            await claimPublishedJob()
+
+            await jobModel.releaseStaleJobs(
+                CHECK_IN_AI_JOB_STALE_MS,
+                CHECK_IN_AI_JOB_SWEEP_LOOKBACK_MS
+            )
+
+            const job = await Prisma.checkInAiJob.findFirstOrThrow()
+            expect(job.status).toBe('RUNNING')
+        })
+
+        it('fails, and does not re-run, the stale job of an old check-in', async () => {
+            const claimed = await claimPublishedJob()
+            await ageCheckIn(claimed.checkInId, CHECK_IN_AI_JOB_SWEEP_LOOKBACK_MS + hourInMs)
+
+            await jobModel.releaseStaleJobs(ALL_STALE_MS, CHECK_IN_AI_JOB_SWEEP_LOOKBACK_MS)
+
+            const job = await Prisma.checkInAiJob.findFirstOrThrow()
+            expect(job.status).toBe('FAILED')
+        })
+
+        it('fails a stale job that used all its attempts', async () => {
+            await claimPublishedJob()
+            await Prisma.checkInAiJob.updateMany({
+                data: { attempts: CHECK_IN_AI_JOB_MAX_ATTEMPTS }
+            })
+
+            await jobModel.releaseStaleJobs(ALL_STALE_MS, CHECK_IN_AI_JOB_SWEEP_LOOKBACK_MS)
+
+            const job = await Prisma.checkInAiJob.findFirstOrThrow()
+            expect(job.status).toBe('FAILED')
+            expect(job.lockedAt).toBeNull()
+        })
+
+        it('does not let a message take over a job with no attempts left', async () => {
+            const claimed = await claimPublishedJob()
+            await Prisma.checkInAiJob.updateMany({
+                data: { attempts: CHECK_IN_AI_JOB_MAX_ATTEMPTS }
+            })
+
+            expect(await jobModel.claimJobById(claimed.id, ALL_STALE_MS)).toBeNull()
+        })
+    })
+
     it('takes over a RUNNING job whose worker died, but not a fresh one', async () => {
         await postCheckIn()
         await jobModel.claimNextJob(CHECK_IN_AI_JOB_STALE_MS)
