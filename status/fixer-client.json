@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "routine": "fixer",
+  "profile": "client",
+  "runId": "20261223T190007-fixer-client",
+  "startedAt": "2026-12-23T19:00:07+02:00",
+  "finishedAt": "2026-12-23T19:32:47+02:00",
+  "outcome": "partial",
+  "parts": [
+    {
+      "repo": "client",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "client": "success"
+  },
+  "issuesOpened": [
+    "C#154"
+  ],
+  "fixesMerged": [
+    "C#146",
+    "C#90"
+  ],
+  "releaseQueue": [
+    {
+      "pr": "C#153",
+      "state": "waiting"
+    }
+  ],
+  "needsOwner": [
+    {
+      "kind": "ship-ok",
+      "ref": "C#153"
+    },
+    {
+      "kind": "approve",
+      "ref": "C#97"
+    }
+  ]
+}
