@@ -2,10 +2,12 @@ import { appConfig } from '../../../config'
 import { startBackgroundWorkers } from '../../lib/backgroundWorkers'
 import { scheduleAccountPurge } from '../../services/accountDeletionService'
 import { startCheckInAiWorker } from '../../services/checkInAiWorkerService'
+import { scheduleIdempotencyKeyRetention } from '../../services/idempotencyRetentionService'
 import { scheduleSupportTicketRetention } from '../../services/supportTicketRetentionService'
 
 jest.mock('../../services/accountDeletionService')
 jest.mock('../../services/checkInAiWorkerService')
+jest.mock('../../services/idempotencyRetentionService')
 jest.mock('../../services/supportTicketRetentionService')
 
 describe('startBackgroundWorkers', () => {
@@ -26,6 +28,7 @@ describe('startBackgroundWorkers', () => {
 
         expect(scheduleAccountPurge).toHaveBeenCalledTimes(1)
         expect(scheduleSupportTicketRetention).toHaveBeenCalledTimes(1)
+        expect(scheduleIdempotencyKeyRetention).toHaveBeenCalledTimes(1)
         expect(startCheckInAiWorker).toHaveBeenCalledTimes(1)
         expect(stop).toBe(stopWorker)
     })
@@ -37,6 +40,7 @@ describe('startBackgroundWorkers', () => {
 
         expect(scheduleAccountPurge).not.toHaveBeenCalled()
         expect(scheduleSupportTicketRetention).not.toHaveBeenCalled()
+        expect(scheduleIdempotencyKeyRetention).not.toHaveBeenCalled()
         expect(startCheckInAiWorker).not.toHaveBeenCalled()
         await expect(stop()).resolves.toBeUndefined()
     })

@@ -108,9 +108,10 @@ export const getPostsCount = async (
 
 export const getPost = async (
     id: string,
-    replies?: number
+    replies?: number,
+    client: PrismaTypes.TransactionClient = Prisma
 ): Promise<PostType | null> => {
-    const post = await Prisma.post.findUnique({
+    const post = await client.post.findUnique({
         where: {
             id,
             author: {
@@ -127,7 +128,8 @@ export const getPost = async (
 }
 
 export const createPost = async (
-    post: Omit<NewPostType, 'tags'> & { tags?: TagConnectionType[] }
+    post: Omit<NewPostType, 'tags'> & { tags?: TagConnectionType[] },
+    client: PrismaTypes.TransactionClient = Prisma
 ): Promise<PostType> => {
     const {
         authorId,
@@ -135,7 +137,7 @@ export const createPost = async (
         ...postData
     } = post
 
-    const created = await Prisma.post.create({
+    const created = await client.post.create({
         data: {
             ...postData,
             author: {
@@ -203,9 +205,10 @@ export const incrementShareCount = async (
 
 export const getReply = async (
     postId: string,
-    replyId: string
+    replyId: string,
+    client: PrismaTypes.TransactionClient = Prisma
 ): Promise<ReplyType | null> => {
-    const reply = await Prisma.reply.findUnique({
+    const reply = await client.reply.findUnique({
         where: {
             id: replyId,
             postId,
@@ -725,7 +728,8 @@ export const getProfileInteractions = async (
 }
 
 export const createReply = async (
-    reply: NewReplyType
+    reply: NewReplyType,
+    client?: PrismaTypes.TransactionClient
 ): Promise<ReplyType> => {
     const {
         authorId,
@@ -734,7 +738,7 @@ export const createReply = async (
         isAnonymous
     } = reply
 
-    return Prisma.$transaction(async (tx: PrismaTypes.TransactionClient) => {
+    const write = async (tx: PrismaTypes.TransactionClient) => {
         const created = await tx.reply.create({
             data: {
                 body,
@@ -756,5 +760,9 @@ export const createReply = async (
             data: { replyCount: { increment: 1 } }
         })
         return created as unknown as ReplyType
-    })
+    }
+
+    return client
+        ? write(client)
+        : Prisma.$transaction(write)
 }

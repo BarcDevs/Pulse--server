@@ -11,6 +11,17 @@ Error responses follow `{ message: string, error: string }`.
 
 ---
 
+## Idempotency-Key
+
+Optional header on `POST /forum/posts`, `POST /forum/posts/:postId/replies`, `POST /recovery-goals`, `POST /recovery-goals/:goalId/milestones` and `POST /support/contact`. Up to 64 characters of `A-Za-z0-9_-`; make one per form submission and reuse it when sending that same submission again.
+
+- A repeat with the same key returns the result of the first request and creates nothing (support: no second email).
+- The same key with different content answers `409`.
+- Keys are per user and per operation (anonymous support requests share one scope) and are kept for 24 hours.
+- Without the header every request creates, as before.
+
+---
+
 ## Server
 
 ### `GET /api/status`

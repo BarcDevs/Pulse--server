@@ -2,7 +2,9 @@ import type { Request, Response } from 'express'
 
 import { type GoalStatus } from '../../prisma/generated/prisma/enums'
 import { HttpStatusCodes } from '../constants/httpStatusCodes'
+import { idempotentOperations } from '../constants/idempotency'
 import { errorFactory } from '../errors/factory/ErrorFactory'
+import { readClaim } from '../lib/idempotency'
 import { successResponse } from '../responses/success'
 import type { GetGoalsQueryType } from '../schemas/recoveryGoal/getGoalsQuerySchema'
 import { getGoalsQuerySchema } from '../schemas/recoveryGoal/getGoalsQuerySchema'
@@ -50,7 +52,12 @@ export const createGoal = async (
     const goal = await (
         recoveryGoalService.createGoal(
             userId,
-            validatedData
+            validatedData,
+            readClaim(
+                req,
+                idempotentOperations.createGoal,
+                validatedData
+            )
         )
     )
     successResponse<RecoveryGoalWithProgress>(
@@ -178,10 +185,6 @@ export const createMilestones = async (
     >
     validateId(goalId, 'goalId')
 
-    const nextOrder = await (
-        recoveryGoalService
-            .getMaxMilestoneOrder(goalId, userId)
-    )
     const milestones = await (
         recoveryGoalService.createMilestones(
             goalId,
@@ -193,11 +196,14 @@ export const createMilestones = async (
                         description: (
                             validatedData
                                 .description
-                        ),
-                        order: nextOrder
+                        )
                     }
                 ]
-            }
+            },
+            readClaim(req, idempotentOperations.createMilestone, {
+                ...validatedData,
+                goalId
+            })
         )
     )
     successResponse(

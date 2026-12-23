@@ -79,18 +79,7 @@ describe('RecoveryGoalController', () => {
             await expect(recoveryGoalController.deleteGoal(req, res)).rejects.toThrow('DB error')
         })
 
-        it('createMilestones propagates getMaxMilestoneOrder error', async () => {
-            jest.spyOn(recoveryGoalService, 'getMaxMilestoneOrder').mockRejectedValue(new Error('DB error'))
-            const req = createMockRequest({
-                userId: USER_ID,
-                params: { goalId: GOAL_ID },
-                body: { title: 'Milestone' }
-            }) as unknown as Request
-            await expect(recoveryGoalController.createMilestones(req, res)).rejects.toThrow('DB error')
-        })
-
         it('createMilestones propagates createMilestones error', async () => {
-            jest.spyOn(recoveryGoalService, 'getMaxMilestoneOrder').mockResolvedValue(0)
             jest.spyOn(recoveryGoalService, 'createMilestones').mockRejectedValue(new Error('limit exceeded'))
             const req = createMockRequest({
                 userId: USER_ID,
@@ -169,7 +158,8 @@ describe('RecoveryGoalController', () => {
 
             expect(recoveryGoalService.createGoal).toHaveBeenCalledWith(
                 USER_ID,
-                expect.objectContaining({ title: 'Sleep Better' })
+                expect.objectContaining({ title: 'Sleep Better' }),
+                undefined
             )
             expect(res.status).toHaveBeenCalledWith(HttpStatusCodes.CREATED)
         })
@@ -330,9 +320,8 @@ describe('RecoveryGoalController', () => {
             ).rejects.toThrow()
         })
 
-        it('creates milestone with next order', async () => {
+        it('creates the milestone', async () => {
             const milestone = createMockMilestone()
-            jest.spyOn(recoveryGoalService, 'getMaxMilestoneOrder').mockResolvedValue(2)
             jest.spyOn(recoveryGoalService, 'createMilestones').mockResolvedValue([milestone])
 
             const req = createMockRequest({
@@ -343,15 +332,15 @@ describe('RecoveryGoalController', () => {
 
             await recoveryGoalController.createMilestones(req, res)
 
-            expect(recoveryGoalService.getMaxMilestoneOrder).toHaveBeenCalledWith(GOAL_ID, USER_ID)
             expect(recoveryGoalService.createMilestones).toHaveBeenCalledWith(
                 GOAL_ID,
                 USER_ID,
                 expect.objectContaining({
                     milestones: expect.arrayContaining([
-                        expect.objectContaining({ title: 'New Milestone', order: 2 })
+                        expect.objectContaining({ title: 'New Milestone' })
                     ])
-                })
+                }),
+                undefined
             )
             expect(res.status).toHaveBeenCalledWith(HttpStatusCodes.CREATED)
         })

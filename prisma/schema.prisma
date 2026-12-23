@@ -59,6 +59,7 @@ model User {
 
   profile        Profile?
   supportTickets SupportTicket[]
+  idempotencyKeys IdempotencyKey[]
   referral       UserReferral?
 
   @@index([username(ops: raw("gin_trgm_ops"))], type: Gin, map: "User_username_trgm_idx")
@@ -452,6 +453,8 @@ model SupportTicket {
   createdAt   DateTime            @default(now())
   updatedAt   DateTime            @updatedAt
   closedAt    DateTime?
+  // When support was emailed: a repeated request sends it only while unset
+  emailedAt   DateTime?
 
   replies SupportTicketReply[]
 
@@ -513,4 +516,20 @@ model ChangelogEntry {
   itemsHe     String[]
   itemsEn     String[]
   publishedAt DateTime @default(now())
+}
+
+// One row per create request that carried an Idempotency-Key header
+model IdempotencyKey {
+  scope       String
+  operation   String
+  key         String   @db.VarChar(64)
+  payloadHash String
+  resourceId  String?
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@id([scope, operation, key])
+  @@index([createdAt])
+  @@index([userId])
 }

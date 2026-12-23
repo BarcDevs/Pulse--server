@@ -1,6 +1,6 @@
 import bcrypt from 'bcrypt'
 import Csrf from 'csrf'
-import type { NextFunction } from 'express'
+import type { NextFunction, Request } from 'express'
 
 import {
     GoalStatus,
@@ -28,6 +28,7 @@ export type MockRequest = {
     method?: string
     originalUrl?: string
     ip?: string
+    header?: Request['header']
 }
 
 export type MockResponse = {
@@ -234,6 +235,7 @@ export const createMockRequest = (
     body: {},
     params: {},
     query: {},
+    header: jest.fn() as never,
     ...overrides
 })
 

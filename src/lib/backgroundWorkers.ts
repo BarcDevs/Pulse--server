@@ -2,6 +2,7 @@ import { appConfig } from '../../config'
 import { scheduleAccountPurge } from '../services/accountDeletionService'
 import { isBrokerBackend, startCheckInAiConsumer } from '../services/checkInAiQueueService'
 import { startCheckInAiWorker } from '../services/checkInAiWorkerService'
+import { scheduleIdempotencyKeyRetention } from '../services/idempotencyRetentionService'
 import { scheduleEmbeddingSweep } from '../services/postEmbeddingSweepService'
 import { scheduleRiskSweep } from '../services/postRiskSweepService'
 import { scheduleSupportTicketRetention } from '../services/supportTicketRetentionService'
@@ -20,6 +21,7 @@ export const startBackgroundWorkers = (): (() => Promise<void>) => {
 
     scheduleAccountPurge()
     scheduleSupportTicketRetention()
+    scheduleIdempotencyKeyRetention()
     scheduleEmbeddingSweep()
     scheduleRiskSweep()
 

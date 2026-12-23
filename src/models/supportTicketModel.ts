@@ -1,3 +1,4 @@
+import type { Prisma as PrismaTypes } from '../../prisma/generated/prisma/client'
 import {
     SupportTicketStatus
 } from '../../prisma/generated/prisma/enums'
@@ -27,8 +28,9 @@ export const createTicket = ({
     message,
     senderEmail,
     userId
-}: NewTicketParams) =>
-    Prisma.supportTicket.create({
+}: NewTicketParams,
+client: PrismaTypes.TransactionClient = Prisma) =>
+    client.supportTicket.create({
         data: {
             topic,
             message,
@@ -119,5 +121,23 @@ export const deleteTicketsExpiredBefore = (
                     createdAt: { lte: openCutoff }
                 }
             ]
+        }
+    })
+
+export const markTicketEmailed = (id: string) =>
+    Prisma.supportTicket.update({
+        where: { id },
+        data: { emailedAt: new Date() }
+    })
+
+export const findTicketDelivery = (
+    id: string,
+    client: PrismaTypes.TransactionClient
+) =>
+    client.supportTicket.findUnique({
+        where: { id },
+        select: {
+            id: true,
+            emailedAt: true
         }
     })
