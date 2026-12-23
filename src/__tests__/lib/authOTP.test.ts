@@ -1,19 +1,16 @@
+import { MAX_RESET_PASSWORD_ATTEMPTS } from '../../constants/auth/authRules'
+import { otpFlows } from '../../constants/auth/otpFlows'
 import {
-    completeEmailConfirmation,
+    assertResetPasswordOTP,
+    checkOtp,
     generateOTP,
-    recordFailedConfirmEmailAttempt,
-    recordFailedDeleteAccountAttempt,
-    recordFailedEmailChangeAttempt,
-    recordFailedResetPasswordAttempt,
-    removeConfirmEmailOTP,
-    removeEmailChangeOTP,
-    removeResetPasswordOTP,
     sendConfirmEmailOTP,
     sendEmailChangeOTP,
     sendForgotPasswordOTP,
     verifyOTP
 } from '../../lib/authOTP'
 import * as authModel from '../../models/authModel'
+import type { ServerUserType } from '../../types/data/UserType'
 import { sendEmail } from '../../utils/emailSender'
 import { createMockUser } from '../setup/testSetup'
 
@@ -32,26 +29,13 @@ const mockSetConfirmEmailOTP =
     authModel.setConfirmEmailOTP as jest.Mock
 const mockGetUserByEmail =
     authModel.getUserByEmail as jest.Mock
-const mockIncrementResetPasswordAttempts =
-    authModel.incrementResetPasswordAttempts as jest.Mock
-const mockIncrementConfirmEmailAttempts =
-    authModel.incrementConfirmEmailAttempts as jest.Mock
-const mockIncrementEmailChangeAttempts =
-    authModel.incrementEmailChangeAttempts as jest.Mock
-const mockSetDeleteAccountOTP =
-    authModel.setDeleteAccountOTP as jest.Mock
-const mockIncrementDeleteAccountAttempts =
-    authModel.incrementDeleteAccountAttempts as jest.Mock
 const mockSendEmail = sendEmail as jest.Mock
-const mockMarkEmailVerified = authModel.markEmailVerified as jest.Mock
 
 beforeEach(() => {
     jest.clearAllMocks()
     mockSetUserOTP.mockResolvedValue(undefined)
     mockSetEmailChangeOTP.mockResolvedValue(undefined)
     mockSetConfirmEmailOTP.mockResolvedValue(undefined)
-    mockIncrementResetPasswordAttempts.mockResolvedValue(undefined)
-    mockIncrementConfirmEmailAttempts.mockResolvedValue(undefined)
     mockSendEmail.mockResolvedValue(undefined)
 })
 
@@ -130,183 +114,6 @@ describe('authOTP', () => {
                 verifyOTP(otp, expiration, '123456' as unknown as number)
             ).toBe(true)
         })
-    })
-
-    // ==================== removeResetPasswordOTP ====================
-    describe('removeResetPasswordOTP', () => {
-        it('should call setUserOTP with null values and reset attempts', async () => {
-            await removeResetPasswordOTP('user-123')
-
-            expect(mockSetUserOTP).toHaveBeenCalledWith(
-                'user-123',
-                {
-                    resetPasswordOTP: null,
-                    resetPasswordExpiration: null,
-                    resetPasswordAttempts: 0
-                }
-            )
-        })
-    })
-
-    // ==================== recordFailedResetPasswordAttempt ====================
-    describe('recordFailedResetPasswordAttempt', () => {
-        it('increments the attempt counter when below the max', async () => {
-            await recordFailedResetPasswordAttempt('user-123', 2)
-
-            expect(mockIncrementResetPasswordAttempts)
-                .toHaveBeenCalledWith('user-123')
-            expect(mockSetUserOTP).not.toHaveBeenCalled()
-        })
-
-        it('invalidates the OTP once the max attempts is reached', async () => {
-            await recordFailedResetPasswordAttempt('user-123', 4)
-
-            expect(mockSetUserOTP).toHaveBeenCalledWith(
-                'user-123',
-                {
-                    resetPasswordOTP: null,
-                    resetPasswordExpiration: null,
-                    resetPasswordAttempts: 0
-                }
-            )
-            expect(mockIncrementResetPasswordAttempts).not.toHaveBeenCalled()
-        })
-    })
-
-    // ==================== removeConfirmEmailOTP ====================
-    describe('removeConfirmEmailOTP', () => {
-        it('should call setConfirmEmailOTP with null values and reset attempts', async () => {
-            await removeConfirmEmailOTP('user-123')
-
-            expect(mockSetConfirmEmailOTP).toHaveBeenCalledWith(
-                'user-123',
-                {
-                    confirmEmailOTP: null,
-                    confirmEmailExpiration: null,
-                    confirmEmailAttempts: 0
-                }
-            )
-        })
-
-        it('does not mark the email verified', async () => {
-            await removeConfirmEmailOTP('user-123')
-
-            expect(mockMarkEmailVerified).not.toHaveBeenCalled()
-        })
-    })
-
-    // ==================== completeEmailConfirmation ====================
-    describe('completeEmailConfirmation', () => {
-        it('clears the OTP and marks the email verified', async () => {
-            await completeEmailConfirmation('user-123')
-
-            expect(mockSetConfirmEmailOTP).toHaveBeenCalledWith(
-                'user-123',
-                {
-                    confirmEmailOTP: null,
-                    confirmEmailExpiration: null,
-                    confirmEmailAttempts: 0
-                }
-            )
-            expect(mockMarkEmailVerified).toHaveBeenCalledWith('user-123')
-        })
-    })
-
-    // ==================== recordFailedConfirmEmailAttempt ====================
-    describe('recordFailedConfirmEmailAttempt', () => {
-        it('increments the attempt counter when below the max', async () => {
-            await recordFailedConfirmEmailAttempt('user-123', 2)
-
-            expect(mockIncrementConfirmEmailAttempts)
-                .toHaveBeenCalledWith('user-123')
-            expect(mockSetConfirmEmailOTP).not.toHaveBeenCalled()
-        })
-
-        it('invalidates the OTP once the max attempts is reached', async () => {
-            await recordFailedConfirmEmailAttempt('user-123', 4)
-
-            expect(mockSetConfirmEmailOTP).toHaveBeenCalledWith(
-                'user-123',
-                {
-                    confirmEmailOTP: null,
-                    confirmEmailExpiration: null,
-                    confirmEmailAttempts: 0
-                }
-            )
-            expect(mockIncrementConfirmEmailAttempts).not.toHaveBeenCalled()
-            expect(mockMarkEmailVerified).not.toHaveBeenCalled()
-        })
-    })
-
-    // ==================== recordFailedDeleteAccountAttempt ====================
-    describe('recordFailedDeleteAccountAttempt', () => {
-        it('increments the attempt counter when below the max', async () => {
-            await recordFailedDeleteAccountAttempt('user-123', 2)
-
-            expect(mockIncrementDeleteAccountAttempts)
-                .toHaveBeenCalledWith('user-123')
-            expect(mockSetDeleteAccountOTP).not.toHaveBeenCalled()
-        })
-
-        it('invalidates the code once the max attempts is reached', async () => {
-            await recordFailedDeleteAccountAttempt('user-123', 4)
-
-            expect(mockSetDeleteAccountOTP).toHaveBeenCalledWith(
-                'user-123',
-                {
-                    deleteAccountOTP: null,
-                    deleteAccountExpiration: null,
-                    deleteAccountAttempts: 0
-                }
-            )
-            expect(mockIncrementDeleteAccountAttempts).not.toHaveBeenCalled()
-        })
-    })
-
-    // ==================== recordFailedEmailChangeAttempt ====================
-    describe('recordFailedEmailChangeAttempt', () => {
-        it('increments the attempt counter when below the max', async () => {
-            await recordFailedEmailChangeAttempt('user-123', 2)
-
-            expect(mockIncrementEmailChangeAttempts)
-                .toHaveBeenCalledWith('user-123')
-            expect(mockSetEmailChangeOTP).not.toHaveBeenCalled()
-        })
-
-        it('cancels the pending change once the max attempts is reached', async () => {
-            await recordFailedEmailChangeAttempt('user-123', 4)
-
-            expect(mockSetEmailChangeOTP).toHaveBeenCalledWith(
-                'user-123',
-                {
-                    pendingEmail: null,
-                    emailChangeOTP: null,
-                    emailChangeExpiration: null,
-                    emailChangeAttempts: 0
-                }
-            )
-            expect(mockIncrementEmailChangeAttempts).not.toHaveBeenCalled()
-        })
-    })
-
-    // ==================== removeEmailChangeOTP ====================
-    describe('removeEmailChangeOTP', () => {
-        it(
-            'should call setEmailChangeOTP with null values',
-            async () => {
-                await removeEmailChangeOTP('user-123')
-
-                expect(mockSetEmailChangeOTP).toHaveBeenCalledWith(
-                    'user-123',
-                    {
-                        pendingEmail: null,
-                        emailChangeOTP: null,
-                        emailChangeExpiration: null,
-                        emailChangeAttempts: 0
-                    }
-                )
-            }
-        )
     })
 
     // ==================== sendForgotPasswordOTP ====================
@@ -511,6 +318,59 @@ describe('authOTP', () => {
             await expect(
                 sendEmailChangeOTP('user-123', 'new@test.com')
             ).rejects.toThrow('DB error')
+        })
+    })
+
+    describe('checkOtp', () => {
+        const userWithCode = (attempts: number) => ({
+            id: 'user-123',
+            resetPasswordOTP: 123456,
+            resetPasswordExpiration: new Date(Date.now() + 60_000),
+            resetPasswordAttempts: attempts
+        }) as ServerUserType
+
+        const reserve = (user: ServerUserType | null) =>
+            jest.mocked(authModel.reserveOtpAttempt).mockResolvedValue(user)
+
+        const check = (input: number) =>
+            checkOtp('user-123', otpFlows.resetPassword, input)
+
+        it('returns the reserved row for a correct code', async () => {
+            const user = userWithCode(1)
+            reserve(user)
+
+            await expect(check(123456)).resolves.toBe(user)
+            expect(authModel.consumeOtp).not.toHaveBeenCalled()
+        })
+
+        it('keeps the code after a wrong one below the limit', async () => {
+            reserve(userWithCode(2))
+
+            await expect(check(654321)).resolves.toBeNull()
+            expect(authModel.consumeOtp).not.toHaveBeenCalled()
+        })
+
+        it('clears the code after the last allowed wrong one', async () => {
+            reserve(userWithCode(MAX_RESET_PASSWORD_ATTEMPTS))
+
+            await expect(check(654321)).resolves.toBeNull()
+            expect(authModel.consumeOtp)
+                .toHaveBeenCalledWith('user-123', otpFlows.resetPassword, 123456)
+        })
+
+        it('does not compare when no attempt is left', async () => {
+            reserve(null)
+
+            await expect(check(123456)).resolves.toBeNull()
+        })
+
+        it('gives the attempt back when only verifying a correct code', async () => {
+            reserve(userWithCode(1))
+
+            await assertResetPasswordOTP('user-123', 123456)
+
+            expect(authModel.refundOtpAttempt)
+                .toHaveBeenCalledWith('user-123', otpFlows.resetPassword, 123456)
         })
     })
 })

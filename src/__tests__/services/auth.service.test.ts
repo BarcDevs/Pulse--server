@@ -17,6 +17,7 @@ import { verifyOTP } from '../../lib/authOTP'
 import { getTimezoneFromIp } from '../../lib/geoLocation'
 import { getSessionState } from '../../models/sessionModel'
 import {
+    confirmEmail,
     createGuest,
     deactivateUser,
     getUser,
@@ -663,84 +664,36 @@ describe('Auth Service', () => {
         })
     })
 
-    // ==================== resetPassword ====================
-    describe('resetPassword', () => {
-        it('calls updatePassword with hashed password', async () => {
-            const user = createMockUser()
-            prismaMock.user.update.mockResolvedValue(user as never)
+    // ==================== code confirmed changes ====================
+    describe('changes unlocked by a one-time code', () => {
+        const changes = [
+            ['resetPassword', () => resetPassword('user-id', 123456, 'NewPassword123!')],
+            ['updateEmail', () => updateEmail('user-id', 123456, 'new@test.com')],
+            ['deactivateUser', () => deactivateUser('user-id', 123456)]
+        ] as const
 
-            const result = await resetPassword('user-id', 'NewPassword123!')
+        it.each(changes)('%s rejects a code that was already used', async (_name, change) => {
+            prismaMock.user.updateMany.mockResolvedValue({ count: 0 })
 
-            expect(prismaMock.user.update).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    where: expect.objectContaining({ id: 'user-id' })
-                })
-            )
-            expect(result).toEqual(user)
+            await expect(change()).rejects.toThrow()
+        })
+
+        it.each(changes)('%s writes only while the same code is stored', async (_name, change) => {
+            prismaMock.user.updateMany.mockResolvedValue({ count: 1 })
+            prismaMock.user.findUnique.mockResolvedValue(createMockUser() as never)
+
+            await change()
+
+            expect(prismaMock.user.updateMany).toHaveBeenCalledTimes(1)
+        })
+
+        it('reports whether the email was confirmed', async () => {
+            prismaMock.user.updateMany.mockResolvedValue({ count: 1 })
+
+            await expect(confirmEmail('user-id', 123456)).resolves.toBe(true)
         })
     })
 
-    // ==================== updateEmail ====================
-    describe('updateEmail', () => {
-        it('delegates to authModel.updateEmail', async () => {
-            const user = createMockUser({ email: 'new@test.com' })
-            prismaMock.user.update.mockResolvedValue(user as never)
-
-            const result = await updateEmail('user-id', 'new@test.com')
-
-            expect(prismaMock.user.update).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    where: expect.objectContaining({ id: 'user-id' }),
-                    data: expect.objectContaining({ email: 'new@test.com' })
-                })
-            )
-            expect(result).toEqual(user)
-        })
-
-        it('propagates DB error', async () => {
-            prismaMock.user.update
-                .mockRejectedValue(new Error('DB error'))
-
-            await expect(
-                updateEmail('user-id', 'new@test.com')
-            ).rejects.toThrow('DB error')
-        })
-    })
-
-    // ==================== deactivateUser ====================
-    describe('deactivateUser', () => {
-        it('throws NotFoundError when user does not exist', async () => {
-            prismaMock.user.findUnique.mockResolvedValue(null as never)
-
-            await expect(
-                deactivateUser('nonexistent-id')
-            ).rejects.toThrow('User not found')
-        })
-
-        it('calls disableUser when user exists', async () => {
-            const user = createMockUser()
-            prismaMock.user.findUnique.mockResolvedValue(user as never)
-            prismaMock.user.update.mockResolvedValue({ ...user, active: false } as never)
-
-            await deactivateUser(user.id)
-
-            expect(prismaMock.user.update).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    where: { id: user.id }
-                })
-            )
-        })
-
-        it('propagates DB error from disableUser', async () => {
-            const user = createMockUser()
-            prismaMock.user.findUnique.mockResolvedValue(user as never)
-            prismaMock.user.update.mockRejectedValue(new Error('DB error'))
-
-            await expect(
-                deactivateUser(user.id)
-            ).rejects.toThrow('DB error')
-        })
-    })
     // ==================== guests ====================
     describe('createGuest', () => {
         const stubCreatedGuest = () => {

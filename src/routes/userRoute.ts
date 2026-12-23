@@ -13,6 +13,7 @@ import {
 import { isAuthenticated } from '../middlewares/isAuthenticated'
 import {
     deleteAccountCodeRateLimiter,
+    deleteAccountConfirmRateLimiter,
     passwordChangeRateLimiter
 } from '../middlewares/rateLimiting'
 
@@ -225,6 +226,7 @@ router
         isAuthenticated,
         extractCsrfToken,
         csrfMiddleware,
+        deleteAccountConfirmRateLimiter,
         deleteUser
     )
 

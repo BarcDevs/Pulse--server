@@ -1,3 +1,4 @@
+import { otpFlows } from '../../constants/auth/otpFlows'
 import * as authModel from '../../models/authModel'
 import { prismaMock } from '../setup/jestSetup'
 import { createMockUser } from '../setup/testSetup'
@@ -137,29 +138,6 @@ describe('AuthModel', () => {
         })
     })
 
-    describe('disableUser', () => {
-        it('deactivates and starts the deletion countdown without requiring active constraint', async () => {
-            const user = createMockUser()
-            prismaMock.user.update.mockResolvedValue({ ...user, active: false } as never)
-
-            await authModel.disableUser(user.id)
-
-            expect(prismaMock.user.update).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    where: { id: user.id },
-                    data: {
-                        active: false,
-                        deletedAt: expect.any(Date),
-                        deleteAccountOTP: null,
-                        deleteAccountExpiration: null,
-                        deleteAccountAttempts: 0
-                    }
-                })
-            )
-        })
-    })
-
-
     describe('getUserTimezone', () => {
         it('returns timezone from profile', async () => {
             prismaMock.profile.findUnique.mockResolvedValue({ timezone: 'Asia/Jerusalem' } as never)
@@ -294,22 +272,6 @@ describe('AuthModel', () => {
         })
     })
 
-    describe('incrementResetPasswordAttempts', () => {
-        it('increments the attempt counter with active constraint', async () => {
-            const user = createMockUser()
-            prismaMock.user.update.mockResolvedValue(user as never)
-
-            await authModel.incrementResetPasswordAttempts(user.id)
-
-            expect(prismaMock.user.update).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    where: { id: user.id, active: true },
-                    data: { resetPasswordAttempts: { increment: 1 } }
-                })
-            )
-        })
-    })
-
     describe('setConfirmEmailOTP', () => {
         it('calls update with confirm-email OTP data and active constraint', async () => {
             const user = createMockUser()
@@ -328,22 +290,6 @@ describe('AuthModel', () => {
                         confirmEmailOTP: 654321,
                         confirmEmailExpiration: expiration
                     })
-                })
-            )
-        })
-    })
-
-    describe('incrementConfirmEmailAttempts', () => {
-        it('increments the attempt counter with active constraint', async () => {
-            const user = createMockUser()
-            prismaMock.user.update.mockResolvedValue(user as never)
-
-            await authModel.incrementConfirmEmailAttempts(user.id)
-
-            expect(prismaMock.user.update).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    where: { id: user.id, active: true },
-                    data: { confirmEmailAttempts: { increment: 1 } }
                 })
             )
         })
@@ -388,27 +334,6 @@ describe('AuthModel', () => {
             expect(prismaMock.user.update).toHaveBeenCalledWith(
                 expect.objectContaining({
                     data: expect.objectContaining({
-                        pendingEmail: null,
-                        emailChangeOTP: null,
-                        emailChangeExpiration: null
-                    })
-                })
-            )
-        })
-    })
-
-    describe('updateEmail', () => {
-        it('sets new email and clears all OTP fields', async () => {
-            const user = createMockUser()
-            prismaMock.user.update.mockResolvedValue(user as never)
-
-            await authModel.updateEmail(user.id, 'new@test.com')
-
-            expect(prismaMock.user.update).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    where: { id: user.id, active: true },
-                    data: expect.objectContaining({
-                        email: 'new@test.com',
                         pendingEmail: null,
                         emailChangeOTP: null,
                         emailChangeExpiration: null
@@ -540,6 +465,40 @@ describe('AuthModel', () => {
 
             await expect(authModel.convertGuest('gone', {}))
                 .rejects.toThrow('P2025')
+        })
+    })
+
+    describe('consumeOtp', () => {
+        it('applies the effect only while the same code is stored', async () => {
+            prismaMock.user.updateMany.mockResolvedValue({ count: 1 })
+
+            const consumed = await authModel.consumeOtp(
+                'user-123',
+                otpFlows.confirmEmail,
+                123456,
+                { active: false }
+            )
+
+            expect(consumed).toBe(true)
+            expect(prismaMock.user.updateMany).toHaveBeenCalledWith({
+                where: {
+                    id: 'user-123',
+                    active: true,
+                    confirmEmailOTP: 123456
+                },
+                data: {
+                    ...otpFlows.confirmEmail.cleared,
+                    active: false
+                }
+            })
+        })
+
+        it('reports a code that was already used', async () => {
+            prismaMock.user.updateMany.mockResolvedValue({ count: 0 })
+
+            await expect(
+                authModel.consumeOtp('user-123', otpFlows.confirmEmail, 123456)
+            ).resolves.toBe(false)
         })
     })
 })
