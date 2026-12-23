@@ -123,3 +123,21 @@ export const deleteTicketsExpiredBefore = (
             ]
         }
     })
+
+export const markTicketEmailed = (id: string) =>
+    Prisma.supportTicket.update({
+        where: { id },
+        data: { emailedAt: new Date() }
+    })
+
+export const findTicketDelivery = (
+    id: string,
+    client: PrismaTypes.TransactionClient
+) =>
+    client.supportTicket.findUnique({
+        where: { id },
+        select: {
+            id: true,
+            emailedAt: true
+        }
+    })

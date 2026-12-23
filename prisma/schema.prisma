@@ -451,6 +451,8 @@ model SupportTicket {
   createdAt   DateTime            @default(now())
   updatedAt   DateTime            @updatedAt
   closedAt    DateTime?
+  // When support was emailed: a repeated request sends it only while unset
+  emailedAt   DateTime?
 
   replies SupportTicketReply[]
 

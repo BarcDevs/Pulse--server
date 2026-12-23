@@ -105,7 +105,8 @@ describe('toReaderTicketDetail', () => {
         status: 'NEW' as const,
         createdAt: new Date('2026-10-01T10:00:00Z'),
         updatedAt: new Date('2026-10-02T10:00:00Z'),
-        closedAt: null
+        closedAt: null,
+        emailedAt: null
     })
 
     it('returns only the allow-listed fields with a masked email', () => {

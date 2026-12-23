@@ -15,3 +15,5 @@ CREATE INDEX "IdempotencyKey_createdAt_idx" ON "IdempotencyKey"("createdAt");
 CREATE INDEX "IdempotencyKey_userId_idx" ON "IdempotencyKey"("userId");
 
 ALTER TABLE "IdempotencyKey" ADD CONSTRAINT "IdempotencyKey_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "SupportTicket" ADD COLUMN "emailedAt" TIMESTAMP(3);

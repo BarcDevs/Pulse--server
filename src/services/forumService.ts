@@ -143,7 +143,11 @@ export const createPost = async (
             const { resource } = await createOnce(claim, tx, {
                 create: () => forumModel.createPost(data, tx),
                 idOf: ({ id }) => id,
-                load: (id) => forumModel.getPost(id)
+                load: (id) => forumModel.getPost(
+                    id,
+                    undefined,
+                    tx
+                )
             })
 
             return resource
@@ -334,7 +338,11 @@ export const createReply = async (
         const { resource } = await createOnce(claim, tx, {
             create: () => forumModel.createReply(data, tx),
             idOf: ({ id }) => id,
-            load: (id) => forumModel.getReply(reply.postId, id)
+            load: (id) => forumModel.getReply(
+                reply.postId,
+                id,
+                tx
+            )
         })
 
         return resource

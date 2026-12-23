@@ -108,9 +108,10 @@ export const getPostsCount = async (
 
 export const getPost = async (
     id: string,
-    replies?: number
+    replies?: number,
+    client: PrismaTypes.TransactionClient = Prisma
 ): Promise<PostType | null> => {
-    const post = await Prisma.post.findUnique({
+    const post = await client.post.findUnique({
         where: {
             id,
             author: {
@@ -204,9 +205,10 @@ export const incrementShareCount = async (
 
 export const getReply = async (
     postId: string,
-    replyId: string
+    replyId: string,
+    client: PrismaTypes.TransactionClient = Prisma
 ): Promise<ReplyType | null> => {
-    const reply = await Prisma.reply.findUnique({
+    const reply = await client.reply.findUnique({
         where: {
             id: replyId,
             postId,

@@ -12,6 +12,9 @@ import Prisma from '../../utils/prismaClient'
 
 const API = `/api/${serverConfig.apiVersion}`
 const HEADER = 'Idempotency-Key'
+// More than the connection pool holds, so a replay that needed a second
+// connection inside its transaction would stall
+const PARALLEL = 15
 
 const csrfLib = new Csrf()
 
@@ -119,7 +122,7 @@ describe.each(creates)('Repeating a %s create', (_name, prepare) => {
         const key = nextKey()
 
         const responses = await Promise.all(
-            Array.from({ length: 4 }, () => post(
+            Array.from({ length: PARALLEL }, () => post(
                 user,
                 path,
                 body,
@@ -191,6 +194,28 @@ describe('Idempotency keys', () => {
         )
 
         expect(sendEmail).toHaveBeenCalledTimes(1)
+    })
+
+    it('sends the email on a repeat when the first one failed', async () => {
+        const user = await setupUser()
+        const key = nextKey()
+        const body = { topic: 'feedback', message: 'Nice app' }
+        jest.mocked(sendEmail).mockClear()
+        jest.mocked(sendEmail).mockRejectedValueOnce(new Error('mail down'))
+        const send = () => post(
+            user,
+            '/support/contact',
+            body,
+            key
+        )
+
+        const first = await send()
+        const second = await send()
+
+        expect(first.status).toBeGreaterThanOrEqual(HttpStatusCodes.BAD_REQUEST)
+        expect(second.status).toBe(HttpStatusCodes.OK)
+        expect(sendEmail).toHaveBeenCalledTimes(2)
+        await expect(Prisma.supportTicket.count()).resolves.toBe(1)
     })
 
     it('belongs to one user', async () => {
