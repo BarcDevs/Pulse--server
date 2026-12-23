@@ -1,3 +1,4 @@
+import type { Prisma as PrismaTypes } from '../../prisma/generated/prisma/client'
 import { Prisma } from '../../prisma/generated/prisma/client'
 import { errorFactory } from '../errors/factory/ErrorFactory'
 import {
@@ -6,8 +7,10 @@ import {
     validateOwnerHelper
 } from '../lib/forumHelpers'
 import { buildTagConnections } from '../lib/forumTags'
+import { createOnce } from '../lib/idempotency'
 import * as forumModel from '../models/forumModel'
 import * as profileModel from '../models/profileModel'
+import type { IdempotencyClaim } from '../types/data/IdempotencyType'
 import type {
     NewPostType,
     UpdatePostType
@@ -17,6 +20,7 @@ import type {
     UpdateReplyType
 } from '../types/data/ReplyType'
 import type { PostQuery, TagQuery } from '../types/query'
+import db from '../utils/prismaClient'
 
 // region Validation
 export const validateOwner = async (
@@ -102,7 +106,8 @@ const resolveAnonymity = async (
 }
 
 export const createPost = async (
-    post: NewPostType
+    post: NewPostType,
+    claim?: IdempotencyClaim
 ) => {
     const { authorId: userId } = post
 
@@ -120,12 +125,30 @@ export const createPost = async (
         post.isAnonymous
     )
 
-    return retryOnTagRace(async () => forumModel.createPost({
+    const toPost = async () => ({
         ...post,
         tags: await toTagConnections(post.tags),
         authorId: profile.id,
         isAnonymous
-    }))
+    })
+
+    if (!claim)
+        return retryOnTagRace(async () =>
+            forumModel.createPost(await toPost()))
+
+    return retryOnTagRace(async () => {
+        const data = await toPost()
+
+        return db.$transaction(async (tx: PrismaTypes.TransactionClient) => {
+            const { resource } = await createOnce(claim, tx, {
+                create: () => forumModel.createPost(data, tx),
+                idOf: ({ id }) => id,
+                load: (id) => forumModel.getPost(id)
+            })
+
+            return resource
+        })
+    })
 }
 
 export const updatePost = async (
@@ -278,7 +301,8 @@ export const getSavedPosts = async (
 
 // region Replies
 export const createReply = async (
-    reply: NewReplyType
+    reply: NewReplyType,
+    claim?: IdempotencyClaim
 ) => {
     const { authorId: userId } = reply
 
@@ -298,10 +322,22 @@ export const createReply = async (
         reply.isAnonymous
     )
 
-    return forumModel.createReply({
+    const data = {
         ...reply,
         authorId: profile.id,
         isAnonymous
+    }
+
+    if (!claim) return forumModel.createReply(data)
+
+    return db.$transaction(async (tx: PrismaTypes.TransactionClient) => {
+        const { resource } = await createOnce(claim, tx, {
+            create: () => forumModel.createReply(data, tx),
+            idOf: ({ id }) => id,
+            load: (id) => forumModel.getReply(reply.postId, id)
+        })
+
+        return resource
     })
 }
 

@@ -2,7 +2,9 @@ import type { Request, Response } from 'express'
 
 import { FORUM_PAGINATION } from '../constants/forum/pagination'
 import { HttpStatusCodes } from '../constants/httpStatusCodes'
+import { idempotentOperations } from '../constants/idempotency'
 import { errorFactory } from '../errors/factory/ErrorFactory'
+import { readClaim } from '../lib/idempotency'
 import { buildPagination } from '../lib/pagination'
 import { successResponse } from '../responses/success'
 import type { NewPostType } from '../schemas/forum/newPostSchema'
@@ -83,10 +85,17 @@ export const createPost = async (
     )
     const userId = extractUserId(req)
 
-    const data = await forumService.createPost({
-        ...validatedData,
-        authorId: userId
-    })
+    const data = await forumService.createPost(
+        {
+            ...validatedData,
+            authorId: userId
+        },
+        readClaim(
+            req,
+            idempotentOperations.createPost,
+            validatedData
+        )
+    )
     return successResponse<PostType>(
         res,
         data,
@@ -216,11 +225,17 @@ export const createReply = async (
     if (!userId)
         throw errorFactory.auth.unauthorized()
 
-    const data = await forumService.createReply({
-        ...validatedData,
-        postId,
-        authorId: userId
-    })
+    const data = await forumService.createReply(
+        {
+            ...validatedData,
+            postId,
+            authorId: userId
+        },
+        readClaim(req, idempotentOperations.createReply, {
+            ...validatedData,
+            postId
+        })
+    )
 
     return successResponse<ReplyType>(
         res,

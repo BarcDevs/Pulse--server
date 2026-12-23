@@ -1,3 +1,4 @@
+import type { Prisma as PrismaTypes } from '../../prisma/generated/prisma/client'
 import {
     SupportTicketStatus
 } from '../../prisma/generated/prisma/enums'
@@ -27,8 +28,9 @@ export const createTicket = ({
     message,
     senderEmail,
     userId
-}: NewTicketParams) =>
-    Prisma.supportTicket.create({
+}: NewTicketParams,
+client: PrismaTypes.TransactionClient = Prisma) =>
+    client.supportTicket.create({
         data: {
             topic,
             message,

@@ -367,6 +367,8 @@ graph TD
 
 ---
 
+Create requests (post, reply, goal, milestone, support message) accept an optional `Idempotency-Key` header, so a repeat creates nothing. Keys last 24 hours, see `docs/API.md`.
+
 ## API Endpoints
 
 All endpoints are prefixed with `/api/{version}` (`{version}` comes from the required `SERVER_API_VERSION` env var; there is no default, and the server will not start without it. Production uses `v2`). Full interactive documentation is available at `/api-docs` in development.

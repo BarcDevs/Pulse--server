@@ -158,7 +158,8 @@ describe('RecoveryGoalController', () => {
 
             expect(recoveryGoalService.createGoal).toHaveBeenCalledWith(
                 USER_ID,
-                expect.objectContaining({ title: 'Sleep Better' })
+                expect.objectContaining({ title: 'Sleep Better' }),
+                undefined
             )
             expect(res.status).toHaveBeenCalledWith(HttpStatusCodes.CREATED)
         })
@@ -338,7 +339,8 @@ describe('RecoveryGoalController', () => {
                     milestones: expect.arrayContaining([
                         expect.objectContaining({ title: 'New Milestone' })
                     ])
-                })
+                }),
+                undefined
             )
             expect(res.status).toHaveBeenCalledWith(HttpStatusCodes.CREATED)
         })

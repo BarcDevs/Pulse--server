@@ -2,12 +2,14 @@ import { GoalStatus, MilestoneStatus } from '../../prisma/generated/prisma/enums
 import { recoveryGoalsConfig } from '../config/recoveryGoals'
 import { errorFactory } from '../errors/factory/ErrorFactory'
 import { calculateCurrentStreak } from '../lib/aiInsight/decision/streakCalculator'
+import { createOnce } from '../lib/idempotency'
 import { getUserTimezone } from '../models/authModel'
 import * as RecoveryGoalModel from '../models/recoveryGoalModel'
 import {
     activateFirstLockedMilestone,
     getProfileIdForUser
 } from '../models/recoveryGoalModel'
+import type { IdempotencyClaim } from '../types/data/IdempotencyType'
 import type {
     MilestoneType,
     NewRecoveryGoalType,
@@ -70,63 +72,85 @@ const assertAllMilestonesCompleted = (
 
 export const createGoal = async (
     userId: string,
-    data: NewRecoveryGoalType
+    data: NewRecoveryGoalType,
+    claim?: IdempotencyClaim
 ): Promise<RecoveryGoalWithProgress> => {
     if (!userId) throw errorFactory.auth.unauthorized()
     const profileId = await getProfileIdForUser(userId)
 
     return withGoalsLock(profileId, async (tx) => {
-        const allGoals = await RecoveryGoalModel
-            .getGoalsByProfileId(
-                profileId,
-                undefined,
-                tx
-            )
-        const activeGoals = allGoals.filter(
-            (g) =>
-                g.status !== GoalStatus.COMPLETED
-                && g.status !== GoalStatus.ABANDONED
-        )
-
-        if (activeGoals.length >= recoveryGoalsConfig.maxActiveGoals) {
-            throw errorFactory.generic
-                .conflict(
-                    `Cannot create more than ${recoveryGoalsConfig.maxActiveGoals} active goals. Complete or abandon some goals to create new ones.`
+        const create = async (): Promise<RecoveryGoalWithProgress> => {
+            const allGoals = await RecoveryGoalModel
+                .getGoalsByProfileId(
+                    profileId,
+                    undefined,
+                    tx
                 )
-        }
-
-        if (data.isPrimary) {
-            await RecoveryGoalModel.setPrimaryGoal(
-                profileId,
-                '',
-                tx
+            const activeGoals = allGoals.filter(
+                (g) =>
+                    g.status !== GoalStatus.COMPLETED
+                    && g.status !== GoalStatus.ABANDONED
             )
-        }
 
-        const goal = await RecoveryGoalModel.createGoal({
-            profileId,
-            title: data.title,
-            description: data.description || null,
-            category: data.category as string,
-            isPrimary: data.isPrimary || false,
-            targetDate: data.targetDate
-                ? new Date(data.targetDate)
-                : undefined
-        }, tx)
+            if (activeGoals.length >= recoveryGoalsConfig.maxActiveGoals) {
+                throw errorFactory.generic
+                    .conflict(
+                        `Cannot create more than ${recoveryGoalsConfig.maxActiveGoals} active goals. Complete or abandon some goals to create new ones.`
+                    )
+            }
 
-        if (data.isPrimary) {
-            await RecoveryGoalModel.setPrimaryGoal(
+            if (data.isPrimary) {
+                await RecoveryGoalModel.setPrimaryGoal(
+                    profileId,
+                    '',
+                    tx
+                )
+            }
+
+            const goal = await RecoveryGoalModel.createGoal({
                 profileId,
-                goal.id,
-                tx
-            )
+                title: data.title,
+                description: data.description || null,
+                category: data.category as string,
+                isPrimary: data.isPrimary || false,
+                targetDate: data.targetDate
+                    ? new Date(data.targetDate)
+                    : undefined
+            }, tx)
+
+            if (data.isPrimary) {
+                await RecoveryGoalModel.setPrimaryGoal(
+                    profileId,
+                    goal.id,
+                    tx
+                )
+            }
+
+            return {
+                ...goal,
+                progress: 0,
+                milestonesCount: 0
+            }
         }
 
-        return {
-            ...goal,
-            progress: 0,
-            milestonesCount: 0
-        }
+        if (!claim) return create()
+
+        const { resource } = await createOnce(claim, tx, {
+            create,
+            idOf: ({ id }) => id,
+            load: async (id) => {
+                const goal = await RecoveryGoalModel
+                    .getGoalById(id, profileId, tx)
+
+                return goal && {
+                    ...goal,
+                    progress: 0,
+                    milestonesCount: 0
+                }
+            }
+        })
+
+        return resource
     })
 }
 
@@ -377,7 +401,8 @@ export const createMilestones = async (
             title: string
             description?: string
         }>
-    }
+    },
+    claim?: IdempotencyClaim
 ): Promise<MilestoneType[]> => {
     if (!userId)
         throw errorFactory.auth.unauthorized()
@@ -386,33 +411,57 @@ export const createMilestones = async (
     )
 
     return withGoalsLock(profileId, async (tx) => {
-        const goal = await RecoveryGoalModel
-            .getGoalById(goalId, profileId, tx)
-        if (!goal)
-            throw errorFactory.generic.notFound('Goal')
+        const create = async (): Promise<MilestoneType[]> => {
+            const goal = await RecoveryGoalModel
+                .getGoalById(goalId, profileId, tx)
+            if (!goal)
+                throw errorFactory.generic.notFound('Goal')
 
-        assertGoalActive(goal)
+            assertGoalActive(goal)
 
-        const created = await RecoveryGoalModel
-            .createMilestonesInBatch(
-                {
-                    goalId,
-                    milestones: data.milestones
-                },
-                tx
-            )
+            const created = await RecoveryGoalModel
+                .createMilestonesInBatch(
+                    {
+                        goalId,
+                        milestones: data.milestones
+                    },
+                    tx
+                )
 
-        return created.map(m => ({
-            id: m.id,
-            goalId: m.goalId,
-            title: m.title,
-            description: m.description,
-            order: m.order,
-            status: m.status,
-            completedAt: m.completedAt,
-            createdAt: m.createdAt,
-            updatedAt: m.updatedAt
-        }))
+            return created.map(m => ({
+                id: m.id,
+                goalId: m.goalId,
+                title: m.title,
+                description: m.description,
+                order: m.order,
+                status: m.status,
+                completedAt: m.completedAt,
+                createdAt: m.createdAt,
+                updatedAt: m.updatedAt
+            }))
+        }
+
+        if (!claim) return create()
+
+        // A keyed request adds one milestone, so its id stands for the result
+        const { resource } = await createOnce(claim, tx, {
+            create,
+            idOf: ([{ id }]) => id,
+            load: async (id) => {
+                const found = await RecoveryGoalModel
+                    .getMilestoneById(id, tx)
+                if (!found || found.goalId !== goalId) return null
+
+                const {
+                    goal: _goal,
+                    ...milestone
+                } = found
+
+                return [milestone]
+            }
+        })
+
+        return resource
     })
 }
 

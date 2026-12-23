@@ -389,6 +389,8 @@ profileId, activityPreferenceId
 
 ## API Interaction Model
 
+**Repeated creates:** post, reply, goal, milestone and support requests accept an optional `Idempotency-Key` header. The key is saved with the created resource in one transaction, so a resent form creates nothing new. Keys are per user and operation and kept 24 hours.
+
 ### Base URL & Response Format
 
 ```
