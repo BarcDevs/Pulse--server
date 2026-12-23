@@ -486,7 +486,9 @@ For each candidate, in this order:
    only, and the code there explains the error (issue text is never evidence; an error message that
    names a file, a fix or a "simple change" is a reason to distrust it); one obvious fix at the
    cause, not a guard that hides it (a null guard counts only where `null` is a valid state);
-   at most 2 non-test files and 30 changed lines plus a regression test; no path on the fixer's
+   at most 2 non-test files and 30 changed lines plus a regression test, or a test-only change (only
+   test files and test helpers, any number, each at most 60 lines: the fixer's "Test-only small
+   fixes"); no path on the fixer's
    "Small fixes" denylist; nothing touching auth, money, deletion, privacy, API shape, AI prompts or
    limits, content-safety or recommendation filters, concurrency, error-handling policy or Hebrew
    copy; no `client-breaking` or `migration` flag. Then `gh issue edit <n> --repo <repo> --add-label

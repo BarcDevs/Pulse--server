@@ -152,6 +152,18 @@ path in `.github/`, `prisma/`, `alembic/`, `scripts/deploy/`, `src/config/`, `sr
 it in the record, remove `small-fix`, add `needs-plan`, comment one line naming the limit, notify.
 The collector never adds `small-fix` back. Steps 3 to 7 and Ship unchanged (`development` only).
 
+**Test-only small fixes (Bar, 2026-12-23).** When every changed file (same `numstat`, same
+exclusions) is a test file or a test helper, the file-count limits above do not apply: any number of
+files, each at most 60 changed lines. A test file or helper is a path under a `__tests__/` folder or a
+file named `*.test.*` or `*.spec.*`; nothing else counts (no `jest.config.*`, `vitest.config.*`,
+`playwright.config.*`, `tsconfig*`, `package*.json`, lockfile or production code). The other limits
+all still hold: the denylist, no new `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `.skip`,
+`.only` or `as unknown as`, typecheck, lint and tests green. "Seen failing first" means the failure
+the change addresses was reproduced before it (for a flaky test, a repeat run that shows it) and is
+gone after it; say how in the record. This widens the size limit only: an issue that carries a
+specific decision the owner agreed on still goes as a plan page and `approved`, never `small-fix`
+(correction 23/12/2026).
+
 1. **Verify the approval is real.** (Issues labelled `approved` only; a `small-fix` issue skips to step 3.) Fetch `gh api repos/$REPO/issues/<n>/events --paginate`. The
    newest `labeled` event for `approved` must have `actor.login == $OWNER`, and must be newer than
    the newest plan comment. The plan comment is the newest comment that starts with
