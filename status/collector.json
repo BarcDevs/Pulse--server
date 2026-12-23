@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "routine": "collector",
+  "profile": null,
+  "runId": "20261223T200013-collector",
+  "startedAt": "2026-12-23T20:00:13+02:00",
+  "finishedAt": "2026-12-23T20:03:14+02:00",
+  "outcome": "ok",
+  "parts": [
+    {
+      "repo": "server",
+      "state": "done"
+    },
+    {
+      "repo": "client",
+      "state": "done"
+    },
+    {
+      "repo": "chat",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "server": "success",
+    "client": "success",
+    "chat": "success"
+  },
+  "drafts": {
+    "written": [],
+    "cap": 3
+  },
+  "needsOwner": [
+    {
+      "kind": "approve",
+      "ref": "S#186"
+    },
+    {
+      "kind": "approve",
+      "ref": "S#120"
+    },
+    {
+      "kind": "approve",
+      "ref": "S#117"
+    },
+    {
+      "kind": "approve",
+      "ref": "S#111"
+    },
+    {
+      "kind": "approve",
+      "ref": "S#101"
+    },
+    {
+      "kind": "approve",
+      "ref": "S#100"
+    },
+    {
+      "kind": "approve",
+      "ref": "S#99"
+    },
+    {
+      "kind": "approve",
+      "ref": "S#74"
+    },
+    {
+      "kind": "approve",
+      "ref": "S#73"
+    },
+    {
+      "kind": "approve",
+      "ref": "C#73"
+    },
+    {
+      "kind": "approve",
+      "ref": "C#62"
+    },
+    {
+      "kind": "approve",
+      "ref": "C#57"
+    },
+    {
+      "kind": "answer",
+      "ref": "S#123"
+    },
+    {
+      "kind": "answer",
+      "ref": "S#110"
+    },
+    {
+      "kind": "answer",
+      "ref": "S#107"
+    },
+    {
+      "kind": "answer",
+      "ref": "S#106"
+    },
+    {
+      "kind": "answer",
+      "ref": "S#75"
+    }
+  ]
+}
