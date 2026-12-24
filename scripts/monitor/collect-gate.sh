@@ -187,7 +187,7 @@ check_drafts() {
 report_guardrails() {
     local report="$GATE_DIR/guardrail-report.txt" marker="$GATE_DIR/guardrail-unusual.txt" fresh
     [ -f "$marker" ] && REASONS+=("guardrails: unusual week")
-    [ "$(hours_since "$report")" -ge "$GUARDRAIL_REPORT_HOURS" ] || return
+    gap_passed "$report" "$GUARDRAIL_REPORT_HOURS" || return
     fresh=$(bash "$SCRIPT_DIR/guardrail-stats.sh" 7 2> /dev/null) || { log "guardrails: counts not read"; return; }
     if [ "$DRY_RUN" -eq 1 ]; then log "guardrails: report is due"; return; fi
     bash "$SCRIPT_DIR/ntfy.sh" "Pulse chat guardrails, 7 days" "$(grep -v '^Rule ' <<< "$fresh")" > /dev/null 2>&1 \
