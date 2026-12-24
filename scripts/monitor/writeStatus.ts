@@ -12,11 +12,13 @@ import { z } from 'zod'
 //   tsx scripts/monitor/writeStatus.ts run <name> <file>
 //       validate the run's status file and push it
 //   tsx scripts/monitor/writeStatus.ts check-run <name> <runId> <exitCode> <startedAt> <file>
-//       gate, after a run exits: when <file> is missing or holds another runId,
-//       the run died before writing, so push a `died` status for it
+//       gate, after a run exits: when <file> is missing or holds another runId, push
+//       `died` (non-zero exit) or `no-status` (clean exit); when it fails the schema,
+//       push `invalid-status` with the rejected field names; when it is valid but
+//       was not published (the run's own push failed), push it
 //   tsx scripts/monitor/writeStatus.ts heartbeat <gate> <woke: true|false>
-//       gate, every check: update status/gates.json when this gate's entry is
-//       older than 6 hours, or the gate woke a run
+//       gate, every hourly check: update status/gates.json when this gate's entry
+//       is from an earlier check, or the gate woke a run
 // <name> is collector, fixer-server or fixer-client; <gate> is collector,
 // fixerServer or fixerClient. Exit code 1 on a rejected file or a failed push.
 
@@ -24,7 +26,8 @@ const REPO = 'BarcDevs/Pulse--server'
 const BRANCH = 'monitor/status'
 const STATUS_DIR = 'status'
 const MAX_PUT_ATTEMPTS = 3
-const HEARTBEAT_GAP_MS = 6 * 60 * 60 * 1000
+// The gates run hourly; a few minutes under an hour so a check that lands early still writes
+const HEARTBEAT_GAP_MS = 55 * 60 * 1000
 const MAX_LIST_LENGTH = 20
 
 const RUN_NAMES = ['collector', 'fixer-server', 'fixer-client'] as const
@@ -41,6 +44,8 @@ const repoPath = z.string()
     .refine(value => !value.includes('..'))
 const timestamp = z.iso.datetime({ offset: true })
 const ciState = z.enum(['success', 'failure', 'pending', 'none'])
+// A schema path such as needsOwner.0.kind; the names come from this schema, never from a file
+const fieldPath = z.string().regex(/^[A-Za-z0-9.]{1,60}$|^\(unknown key\)$/)
 
 const toRunName = (routine: string, profile: string | null): string =>
     routine === 'collector' ? 'collector' : `fixer-${profile ?? 'none'}`
@@ -52,8 +57,9 @@ const runStatusSchema = z.strictObject({
     runId: z.string().regex(/^\d{8}T\d{6}-(collector|fixer-server|fixer-client)$/),
     startedAt: timestamp,
     finishedAt: timestamp,
-    outcome: z.enum(['ok', 'partial', 'stopped', 'died']),
+    outcome: z.enum(['ok', 'partial', 'stopped', 'died', 'no-status', 'invalid-status']),
     exitCode: z.number().int().min(0).max(255).optional(),
+    invalidFields: z.array(fieldPath).max(10).optional(),
     parts: z.array(z.strictObject({
         repo: z.enum(['server', 'client', 'chat']),
         state: z.enum(['done', 'stopped', 'skipped']),
@@ -122,11 +128,16 @@ type GatesStatus = z.infer<typeof gatesSchema>
 
 const validateRunStatus = (raw: unknown): RunStatus => runStatusSchema.parse(raw)
 
-const buildDiedStatus = (
+type MissingOutcome = 'died' | 'no-status' | 'invalid-status'
+
+// A status the gate writes for a run that left no valid status of its own
+const buildGateStatus = (
     name: RunName,
     runId: string,
     exitCode: number,
     startedAt: string,
+    outcome: MissingOutcome,
+    invalidFields: string[] = [],
     now: Date = new Date()
 ): RunStatus => validateRunStatus({
     schema: 1,
@@ -135,10 +146,45 @@ const buildDiedStatus = (
     runId,
     startedAt,
     finishedAt: now.toISOString(),
-    outcome: 'died',
+    outcome,
     exitCode,
+    ...(invalidFields.length ? { invalidFields } : {}),
     parts: []
 })
+
+const buildDiedStatus = (
+    name: RunName,
+    runId: string,
+    exitCode: number,
+    startedAt: string,
+    now: Date = new Date()
+): RunStatus => buildGateStatus(
+    name,
+    runId,
+    exitCode,
+    startedAt,
+    'died',
+    [],
+    now
+)
+
+// The schema paths a status fails on, e.g. needsOwner.0.kind. A path is built only from
+// schema keys and list positions; an unknown key's name comes from the file, so it is
+// never printed or published.
+const invalidFieldPaths = (validate: () => unknown): string[] => {
+    try {
+        validate()
+        return []
+    } catch (error) {
+        if (!(error instanceof z.ZodError)) return ['(unknown key)']
+        const paths = error.issues.map(issue => issue.code === 'unrecognized_keys'
+            ? '(unknown key)'
+            : issue.path.map(String).join('.'))
+        return [...new Set(paths)]
+            .map(value => (/^[A-Za-z0-9.]{1,60}$/.test(value) ? value : '(unknown key)'))
+            .slice(0, 10)
+    }
+}
 
 const mergeHeartbeat = (
     current: unknown,
@@ -270,12 +316,67 @@ const pushHeartbeat = (
     gate
 )
 
-const readRunId = (file: string): string | null => {
+const readLocal = (file: string): unknown => {
     try {
-        return (JSON.parse(fs.readFileSync(file, 'utf8')) as { runId?: string }).runId ?? null
+        return JSON.parse(fs.readFileSync(file, 'utf8'))
     } catch {
         return null
     }
+}
+
+const runIdOf = (data: unknown): string | null =>
+    data && typeof data === 'object' && typeof (data as { runId?: unknown }).runId === 'string'
+        ? (data as { runId: string }).runId
+        : null
+
+// The gate's check after a run exits. The run itself should have pushed a valid status;
+// anything else is published here, so a failed run never looks like a quiet one.
+const checkRun = (
+    name: RunName,
+    runId: string,
+    exitCode: number,
+    startedAt: string,
+    file: string,
+    gh: Gh = runGh
+): void => {
+    const local = readLocal(file)
+    if (runIdOf(local) !== runId) {
+        pushStatus(
+            name,
+            buildGateStatus(
+                name,
+                runId,
+                exitCode,
+                startedAt,
+                exitCode === 0 ? 'no-status' : 'died'
+            ),
+            gh
+        )
+        return
+    }
+    const invalid = invalidFieldPaths(() => validateRunStatus(local))
+    if (invalid.length) {
+        pushStatus(
+            name,
+            buildGateStatus(
+                name,
+                runId,
+                exitCode,
+                startedAt,
+                'invalid-status',
+                invalid
+            ),
+            gh
+        )
+        return
+    }
+    const remote = readFile(`${name}.json`, gh)
+    if (remote && runIdOf(JSON.parse(remote.content)) === runId) return
+    pushStatus(
+        name,
+        local,
+        gh
+    )
 }
 
 const isRunName = (value: string): value is RunName => (RUN_NAMES as readonly string[]).includes(value)
@@ -285,17 +386,23 @@ const main = () => {
     const [command, ...args] = process.argv.slice(2)
     try {
         if (command === 'run' && isRunName(args[0]) && args[1]) {
-            pushStatus(args[0], JSON.parse(fs.readFileSync(args[1], 'utf8')))
+            const raw = JSON.parse(fs.readFileSync(args[1], 'utf8'))
+            const invalid = invalidFieldPaths(() => validateRunStatus(raw))
+            if (invalid.length) {
+                console.error(`writeStatus run rejected: invalid ${invalid.join(', ')}`)
+                process.exitCode = 1
+                return
+            }
+            pushStatus(args[0], raw)
         } else if (command === 'check-run' && isRunName(args[0]) && args.length === 5) {
             const [name, runId, exitCode, startedAt, file] = args
-            if (readRunId(file) !== runId) {
-                pushStatus(name, buildDiedStatus(
-                    name as RunName,
-                    runId,
-                    Number(exitCode),
-                    startedAt
-                ))
-            }
+            checkRun(
+                name as RunName,
+                runId,
+                Number(exitCode),
+                startedAt,
+                file
+            )
         } else if (command === 'heartbeat' && isGateName(args[0]) && ['true', 'false'].includes(args[1])) {
             pushHeartbeat(args[0], args[1] === 'true')
         } else {
@@ -313,4 +420,12 @@ if (require.main === module) {
     main()
 }
 
-export { buildDiedStatus, mergeHeartbeat, pushHeartbeat, pushStatus, validateRunStatus }
+export {
+    buildDiedStatus,
+    checkRun,
+    invalidFieldPaths,
+    mergeHeartbeat,
+    pushHeartbeat,
+    pushStatus,
+    validateRunStatus
+}

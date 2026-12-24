@@ -6,8 +6,8 @@ set -uo pipefail
 # costs no quota. It reads only: CloudWatch (server errors), Sentry (client errors), the support
 # ticket reader (feedback), GitHub CI runs (all 3 repos) and the needs-plan issues. It never moves
 # a collector checkpoint. Its only GitHub writes go to the orphan branch monitor/status through
-# writeStatus.ts: a heartbeat at most every 6 hours (or when it wakes a run), and a `died` status
-# when a run it started ended without writing its own.
+# writeStatus.ts: a heartbeat on every hourly check, and a status for a run it started that ended
+# without a valid status of its own (`died`, `no-status` or `invalid-status`).
 #
 # Task Scheduler does not get the env from .watchers/.claude/settings.local.json, so this script
 # sets GH_CONFIG_DIR itself (otherwise gh runs as the owner) and loads aws-log-reader.env.
@@ -51,6 +51,8 @@ log() { printf '%s %s\n' "$(date -u +%FT%TZ)" "$*" >> "$LOG"; [ "$DRY_RUN" -eq 1
 export GH_CONFIG_DIR="${GATE_GH_CONFIG_DIR:-$WATCHERS/gh-bot}"
 export GIT_TERMINAL_PROMPT=0
 
+# shellcheck source=gate-lib.sh
+source "$SCRIPT_DIR/gate-lib.sh"
 hours_since() { # file -> whole hours since it was modified, 9999 when missing
     [ -f "$1" ] || { echo 9999; return; }
     echo $(( ( $(date +%s) - $(date -r "$1" +%s) ) / 3600 ))
@@ -63,8 +65,8 @@ write_status() {
     ( cd "$SCRIPT_DIR/../.." && npx tsx scripts/monitor/writeStatus.ts "$@" ) >> "$LOG" 2>&1 \
         || log "status write failed: $1"
 }
-beat() { # woke: true|false. A quiet heartbeat goes out at most every 6 hours.
-    if [ "$1" = "true" ] || [ "$(hours_since "$GATE_DIR/last-beat.txt")" -ge 6 ]; then
+beat() { # woke: true|false. A quiet heartbeat goes out once per hourly check.
+    if [ "$1" = "true" ] || beat_due "$GATE_DIR/last-beat.txt"; then
         write_status heartbeat collector "$1" && touch "$GATE_DIR/last-beat.txt"
     fi
 }
@@ -150,7 +152,8 @@ check_feedback() {
     [ -r "$secret_file" ] || { log "feedback: no secret file, skipped"; return; }
     secret="$(sed -n 's/^SUPPORT_READER_SECRET=//p' "$secret_file" | head -1 | tr -d '\r"')"
     [ -n "$secret" ] || { log "feedback: SUPPORT_READER_SECRET missing, skipped"; return; }
-    body=$(curl -sS --max-time 30 -H "Authorization: Bearer $secret" \
+    # --fail: an error answer (401, 500) is a failed call, not an empty list of tickets
+    body=$(curl -sS --fail --max-time 30 -H "Authorization: Bearer $secret" \
         "https://pulserehab.app/api/v2/support/claude/tickets?status=NEW&limit=50") || { log "feedback: call failed"; return; }
     fresh=$(printf '%s' "$body" | node_json 'const fs=require("fs");let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s);const list=Array.isArray(r)?r:(r.data&&r.data.items||r.items||[]);const rd=f=>{try{return fs.readFileSync(f,"utf8").trim()}catch(e){return""}};const cp=Date.parse(rd(process.argv[1]))||0;const seen=new Set(rd(process.argv[2]).split(/\r?\n/).filter(Boolean));process.stdout.write(String(list.filter(t=>t.topic==="feedback"&&Date.parse(t.createdAt)>cp&&!seen.has(String(t.id))).length))})' "$WATCHERS/feedback-checkpoint.txt" "$WATCHERS/feedback-seen.txt")
     [ -n "$fresh" ] || { log "feedback: unexpected response, skipped"; return; }

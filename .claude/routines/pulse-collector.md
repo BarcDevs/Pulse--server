@@ -560,8 +560,12 @@ from step 1b, `drafts` (refs written, `cap: 3`), `issuesOpened` (filed or reopen
 `needsOwner` (`approve` for each `plan-ready` issue without `approved`, `answer` for each
 `awaiting-answer`). Refs only (`S#185`); no titles, text, log lines or paths outside the repo. A
 run started by hand without a `runId` uses `<YYYYMMDDTHHMMSS>-collector` from its own start. If the
-script exits 1, add `status push failed` to the push below. When the run stops early (bot check
-aside), still write the file with `outcome: stopped` before stopping.
+script exits 1, it names the rejected fields (`invalid needsOwner.0.kind`): set each to an allowed
+value and run it once more; if it still fails, add `status push failed` to the push below. When
+the run stops early (bot check aside), still write the file with `outcome: stopped` before
+stopping. After the run the gate checks the file itself: no file for this `runId` is published as
+`died` (non-zero exit) or `no-status` (clean exit), a file the schema rejects as `invalid-status`
+with the field names, and a valid file that was not pushed is pushed.
 
 **Phone push.** Send one push at the end, only if anything was filed, reopened, drafted or failed. Quiet runs send
 nothing.

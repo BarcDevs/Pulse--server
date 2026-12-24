@@ -553,11 +553,17 @@ schema `reason` and, for a conflict or a dirty tree, the repo paths), `ci` for t
 `development` run), `fixesMerged`, `fixesFailed`, `plansPublished`, `issuesOpened`, `releaseQueue`
 (each open release PR in order: `cleared`, `waiting`, `merged` this run, or `blocked`), and
 `needsOwner` (`approve`, `answer`, `ship-ok`, `deploy-approval`, `push-waiting`, `needs-human`, each
-with its ref). A quiet run writes `outcome: ok` with empty lists. Refs only (`S#185`, PRs share the
-numbering); never titles, plan text, log lines or paths outside the repo. A run started by hand
-without a `runId` uses `<YYYYMMDDTHHMMSS>-fixer-$PROFILE`. If the script exits 1, add
-`status push failed` to the phone push. A run that dies before this step is recorded by the gate
-(`outcome: died`).
+with its ref). Use only these kinds: an item blocked on work outside this profile's repo (for
+example a client plan that also needs server changes) is `needs-human` with the item's ref. Every
+run writes the file, also one that found nothing to do or only reported: a quiet run writes
+`outcome: ok` with empty lists. Refs only (`S#185`, PRs share the numbering); never titles, plan
+text, log lines or paths outside the repo. A run started by hand without a `runId` uses
+`<YYYYMMDDTHHMMSS>-fixer-$PROFILE`. If the script exits 1, it names the rejected fields
+(`invalid needsOwner.0.kind`): set each to an allowed value and run it once more; if it still
+fails, add `status push failed` to the phone push. After the run the gate checks the file itself:
+no file for this `runId` is published as `died` (non-zero exit) or `no-status` (clean exit), a file
+the schema rejects as `invalid-status` with the field names, and a valid file that was not pushed
+is pushed.
 
 ## Phone push (every run, last step)
 

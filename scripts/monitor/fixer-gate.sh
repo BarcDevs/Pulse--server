@@ -10,8 +10,9 @@ set -uo pipefail
 # Runs from .watchers/fixer, which holds the fixer's own permission file (.claude/settings.local.json).
 # Sets GH_CONFIG_DIR itself (otherwise gh runs as the owner) and the Claude login token for
 # unattended runs (claude-oauth.env). State and logs: .watchers/fixer/ (gate.log, runs/, last-wake-<profile>.txt).
-# Its only GitHub writes go to the orphan branch monitor/status through writeStatus.ts: a heartbeat at
-# most every 6 hours (or when it wakes a run), and a `died` status when a run ended without its own.
+# Its only GitHub writes go to the orphan branch monitor/status through writeStatus.ts: a heartbeat on
+# every hourly check, and a status for a run that ended without a valid status of its own (`died`,
+# `no-status` or `invalid-status`).
 
 PULSE="C:/Users/66bar/Claude/work/projects/pulse"
 WATCHERS="$PULSE/.watchers"
@@ -38,6 +39,8 @@ log() { printf '%s [%s] %s\n' "$(date -u +%FT%TZ)" "$PROFILE" "$*" >> "$LOG"; [ 
 export GH_CONFIG_DIR="${GATE_GH_CONFIG_DIR:-$WATCHERS/gh-bot}"
 export GIT_TERMINAL_PROMPT=0
 
+# shellcheck source=gate-lib.sh
+source "$SCRIPT_DIR/gate-lib.sh"
 hours_since() { [ -f "$1" ] || { echo 9999; return; }; echo $(( ( $(date +%s) - $(date -r "$1" +%s) ) / 3600 )); }
 fresh_lock() { [ -f "$1" ] && [ -n "$(find "$1" -mmin -"$LOCK_STALE_MIN" 2>/dev/null)" ]; }
 
@@ -48,8 +51,8 @@ write_status() {
     ( cd "$SCRIPT_DIR/../.." && npx tsx scripts/monitor/writeStatus.ts "$@" ) >> "$LOG" 2>&1 \
         || log "status write failed: $1"
 }
-beat() { # woke: true|false. A quiet heartbeat goes out at most every 6 hours.
-    if [ "$1" = "true" ] || [ "$(hours_since "$DIR/last-beat-$PROFILE.txt")" -ge 6 ]; then
+beat() { # woke: true|false. A quiet heartbeat goes out once per hourly check.
+    if [ "$1" = "true" ] || beat_due "$DIR/last-beat-$PROFILE.txt"; then
         write_status heartbeat "$GATE_NAME" "$1" && touch "$DIR/last-beat-$PROFILE.txt"
     fi
 }

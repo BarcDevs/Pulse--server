@@ -1,5 +1,11 @@
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
+
 import {
     buildDiedStatus,
+    checkRun,
+    invalidFieldPaths,
     mergeHeartbeat,
     pushHeartbeat,
     pushStatus,
@@ -87,13 +93,26 @@ describe('writeStatus', () => {
             })
         })
 
-        it('skips a quiet check when the gate wrote less than 6 hours ago', () => {
+        it('skips a second quiet write within the same hourly check', () => {
             const current = {
                 schema: 1,
-                gates: { collector: { lastCheck: '2026-12-23T08:00:00.000Z', woke: false } }
+                gates: { collector: { lastCheck: '2026-12-23T11:30:00.000Z', woke: false } }
             }
 
             expect(mergeHeartbeat(current, 'collector', false, now)).toBeNull()
+        })
+
+        // A quiet gate wrote only every 6 hours, so a healthy gate looked dead for most of the day
+        it('writes a quiet check at the next hourly run', () => {
+            const current = {
+                schema: 1,
+                gates: { collector: { lastCheck: '2026-12-23T11:00:05.000Z', woke: false } }
+            }
+
+            expect(mergeHeartbeat(current, 'collector', false, now)?.gates.collector).toEqual({
+                lastCheck: now.toISOString(),
+                woke: false
+            })
         })
 
         it('writes when the gate woke a run, keeping the other gates', () => {
@@ -109,6 +128,117 @@ describe('writeStatus', () => {
                 collector: { lastCheck: now.toISOString(), woke: true },
                 fixerServer: { lastCheck: '2026-12-23T10:00:00.000Z', woke: false }
             })
+        })
+    })
+
+    describe('invalidFieldPaths', () => {
+        it('names the rejected field without its value', () => {
+            const paths = invalidFieldPaths(() => validateRunStatus({
+                ...validStatus,
+                needsOwner: [{ kind: 'server-work', ref: 'C#97' }]
+            }))
+
+            expect(paths).toEqual(['needsOwner.0.kind'])
+        })
+
+        it('never prints an unknown key name, which comes from the file', () => {
+            const paths = invalidFieldPaths(() => validateRunStatus({ ...validStatus, 'Secret Title Here': 1 }))
+
+            expect(paths).toEqual(['(unknown key)'])
+        })
+    })
+
+    describe('checkRun', () => {
+        const runId = '20261224T040008-fixer-server'
+        const startedAt = '2026-12-24T04:00:08+02:00'
+        const fixerStatus = {
+            schema: 1,
+            routine: 'fixer',
+            profile: 'server',
+            runId,
+            startedAt,
+            finishedAt: '2026-12-24T04:01:20+02:00',
+            outcome: 'ok',
+            parts: [{ repo: 'server', state: 'done' }]
+        }
+        let dir: string
+        let file: string
+
+        // A contents API double: answers GET with `remote` (or 404) and records each PUT
+        const fakeGh = (remote: object | null) => {
+            const puts: Record<string, unknown>[] = []
+            const gh = jest.fn((args: string[], input?: string) => {
+                if (args.includes('PUT')) {
+                    const body = JSON.parse(input ?? '{}')
+                    puts.push(JSON.parse(Buffer.from(body.content, 'base64').toString('utf8')))
+                    return '{}'
+                }
+                if (!remote) throw httpError(404)
+                return JSON.stringify({ sha: 'one', content: Buffer.from(JSON.stringify(remote)).toString('base64') })
+            })
+            return { gh, puts }
+        }
+
+        beforeEach(() => {
+            dir = fs.mkdtempSync(path.join(os.tmpdir(), 'check-run-'))
+            file = path.join(dir, 'fixer-server.json')
+        })
+
+        afterEach(() => {
+            fs.rmSync(dir, { recursive: true, force: true })
+        })
+
+        // 24/12 04:00: the run succeeded with nothing to do but wrote no status, and was published as died
+        it('records a clean exit with no status as no-status, not died', () => {
+            const { gh, puts } = fakeGh(null)
+
+            checkRun('fixer-server', runId, 0, startedAt, file, gh)
+
+            expect(puts).toHaveLength(1)
+            expect(puts[0]).toMatchObject({ runId, outcome: 'no-status', exitCode: 0 })
+        })
+
+        it('still records a failed exit with no status as died', () => {
+            const { gh, puts } = fakeGh(null)
+
+            checkRun('fixer-server', runId, 1, startedAt, file, gh)
+
+            expect(puts[0]).toMatchObject({ runId, outcome: 'died', exitCode: 1 })
+        })
+
+        // 24/12 05:00: the run wrote its file but the push was rejected, and the gate compared only the runId
+        it('publishes invalid-status with the rejected field when the run wrote a bad file', () => {
+            fs.writeFileSync(file, JSON.stringify({
+                ...fixerStatus,
+                needsOwner: [{ kind: 'server-work', ref: 'C#97' }]
+            }))
+            const { gh, puts } = fakeGh(null)
+
+            checkRun('fixer-server', runId, 0, startedAt, file, gh)
+
+            expect(puts[0]).toMatchObject({
+                runId,
+                outcome: 'invalid-status',
+                invalidFields: ['needsOwner.0.kind']
+            })
+        })
+
+        it('pushes a valid file the run could not publish', () => {
+            fs.writeFileSync(file, JSON.stringify(fixerStatus))
+            const { gh, puts } = fakeGh({ ...fixerStatus, runId: '20261224T000009-fixer-server' })
+
+            checkRun('fixer-server', runId, 0, startedAt, file, gh)
+
+            expect(puts).toEqual([fixerStatus])
+        })
+
+        it('writes nothing when the run already published its status', () => {
+            fs.writeFileSync(file, JSON.stringify(fixerStatus))
+            const { gh, puts } = fakeGh(fixerStatus)
+
+            checkRun('fixer-server', runId, 0, startedAt, file, gh)
+
+            expect(puts).toEqual([])
         })
     })
 
