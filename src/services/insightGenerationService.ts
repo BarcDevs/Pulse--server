@@ -77,7 +77,20 @@ const storeInsight = async (
         content = getFallbackContent(decision.type, userLanguage)
     }
 
-    if (!await canWrite()) {
+    const stored = await canWrite(async (db) => {
+        await aiInsightModel.createInsight({
+            userId,
+            checkInId,
+            insightType: decision.type,
+            title,
+            content,
+            classification: 'baseline',
+            priority: 'normal',
+            metadata: decision.metadata
+        }, db)
+    })
+
+    if (!stored) {
         logger.warn('Insight dropped, job superseded', {
             userId,
             checkInId,
@@ -85,17 +98,6 @@ const storeInsight = async (
         })
         return
     }
-
-    await aiInsightModel.createInsight({
-        userId,
-        checkInId,
-        insightType: decision.type,
-        title,
-        content,
-        classification: 'baseline',
-        priority: 'normal',
-        metadata: decision.metadata
-    })
 
     logger.info('Insight created', {
         userId,
@@ -196,25 +198,27 @@ const generateInterventionInsightInternal = async (
     const interventionTitle = getMessages(userLanguage)
         .insights.titles.BAD_DAY_SUPPORT
 
-    if (!await canWrite()) {
+    // SILENT mode has empty message but still tracks intervention
+    const stored = await canWrite(async (db) => {
+        await aiInsightModel.createInsight({
+            userId,
+            checkInId,
+            insightType: 'BAD_DAY_SUPPORT',
+            title: interventionTitle,
+            content: supportMessage.message,
+            classification: 'intervention',
+            priority: supportMessage.priority,
+            metadata: supportMessage.metadata
+        }, db)
+    })
+
+    if (!stored) {
         logger.warn('Intervention insight dropped, job superseded', {
             userId,
             checkInId
         })
         return false
     }
-
-    // SILENT mode has empty message but still tracks intervention
-    await aiInsightModel.createInsight({
-        userId,
-        checkInId,
-        insightType: 'BAD_DAY_SUPPORT',
-        title: interventionTitle,
-        content: supportMessage.message,
-        classification: 'intervention',
-        priority: supportMessage.priority,
-        metadata: supportMessage.metadata
-    })
 
     logger.info('Intervention insight created', {
         userId,
@@ -305,7 +309,11 @@ export const generateInsightForCheckIn = async (
     // Regenerating after an edit must not leave insights from the previous
     // version of this check-in (e.g. an old bad-day message) next to the new ones.
     // A superseded job wrote nothing, so it must not delete anything either
-    if (!await canWrite()) return
-
-    await aiInsightModel.deleteInsightsExceptTypes(checkInId, producedTypes)
+    await canWrite((db) =>
+        aiInsightModel.deleteInsightsExceptTypes(
+            checkInId,
+            producedTypes,
+            db
+        )
+    )
 }

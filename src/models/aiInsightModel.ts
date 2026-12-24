@@ -1,3 +1,4 @@
+import type { Prisma as PrismaTypes } from '../../prisma/generated/prisma/client'
 import type {
     AIInsightType,
     CreateAIInsightInput
@@ -5,7 +6,8 @@ import type {
 import Prisma from '../utils/prismaClient'
 
 export const createInsight = async (
-    input: CreateAIInsightInput
+    input: CreateAIInsightInput,
+    db: PrismaTypes.TransactionClient = Prisma
 ): Promise<AIInsightType> => {
     const {
         userId,
@@ -18,7 +20,7 @@ export const createInsight = async (
         metadata
     } = input
 
-    return (await Prisma.aIInsight.upsert({
+    return (await db.aIInsight.upsert({
         where: {
             checkInId_type: {
                 checkInId,
@@ -47,9 +49,10 @@ export const createInsight = async (
 
 export const deleteInsightsExceptTypes = async (
     checkInId: string,
-    keepTypes: CreateAIInsightInput['insightType'][]
+    keepTypes: CreateAIInsightInput['insightType'][],
+    db: PrismaTypes.TransactionClient = Prisma
 ): Promise<void> => {
-    await Prisma.aIInsight.deleteMany({
+    await db.aIInsight.deleteMany({
         where: {
             checkInId,
             type: { notIn: keepTypes }

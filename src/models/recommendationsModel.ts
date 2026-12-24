@@ -18,9 +18,10 @@ import { mapTag } from './queries/tagQuery'
 export const saveSnapshot = async (
     userId: string,
     checkInId: string,
-    items: PostRecommendationItem[]
+    items: PostRecommendationItem[],
+    db: PrismaTypes.TransactionClient = Prisma
 ): Promise<void> => {
-    await Prisma.postRecommendation.upsert({
+    await db.postRecommendation.upsert({
         where: { checkInId },
         create: {
             userId,

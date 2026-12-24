@@ -447,16 +447,21 @@ describe('Check-in AI job — Integration', () => {
         const { res, userId } = await postCheckIn()
         const first = await jobModel.claimNextJob(CHECK_IN_AI_JOB_STALE_MS)
 
-        expect(await jobModel.holdsClaim(first!)).toBe(true)
+        const write = jest.fn()
+        const holdsClaim = (job: jobModel.ClaimedCheckInAiJob) =>
+            jobModel.writeUnderClaim(job, write)
+
+        expect(await holdsClaim(first!)).toBe(true)
 
         await jobModel.enqueueJob(res.body.data.id, userId)
-        expect(await jobModel.holdsClaim(first!)).toBe(false)
+        expect(await holdsClaim(first!)).toBe(false)
 
         const second = await jobModel.claimNextJob(CHECK_IN_AI_JOB_STALE_MS)
-        expect(await jobModel.holdsClaim(second!)).toBe(true)
+        expect(await holdsClaim(second!)).toBe(true)
 
         await jobModel.claimNextJob(ALL_STALE_MS)
-        expect(await jobModel.holdsClaim(second!)).toBe(false)
+        expect(await holdsClaim(second!)).toBe(false)
+        expect(write).toHaveBeenCalledTimes(2)
     })
 
     it('fails a stale job that used all its attempts instead of retrying it', async () => {
