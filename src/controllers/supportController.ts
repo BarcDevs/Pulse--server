@@ -1,5 +1,7 @@
 import type { Request, Response } from 'express'
 
+import { idempotentOperations } from '../constants/idempotency'
+import { readClaim } from '../lib/idempotency'
 import { successResponse } from '../responses/success'
 import type { SupportContactType } from '../schemas/support/supportContactSchema'
 import { supportContactSchema } from '../schemas/support/supportContactSchema'
@@ -23,10 +25,17 @@ export const contactSupport = async (
         req.body
     )
 
-    await sendSupportMessage({
-        ...validatedData,
-        userId: req.userId
-    })
+    await sendSupportMessage(
+        {
+            ...validatedData,
+            userId: req.userId
+        },
+        readClaim(
+            req,
+            idempotentOperations.contactSupport,
+            validatedData
+        )
+    )
 
     successResponse(
         res,

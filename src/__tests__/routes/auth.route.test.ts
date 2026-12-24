@@ -6,6 +6,7 @@ import { MAX_CONFIRM_EMAIL_ATTEMPTS } from '../../constants/auth/authRules'
 import { HttpStatusCodes } from '../../constants/httpStatusCodes'
 import { sendEmail } from '../../utils/emailSender'
 import { prismaMock } from '../setup/jestSetup'
+import { mockOtpWrites } from '../setup/mockOtpWrites'
 import {
     createAuthenticatedRequest,
     createAuthToken,
@@ -725,6 +726,8 @@ describe('Auth Routes', () => {
 
     // ==================== CONFIRM EMAIL ====================
     describe(`POST /api/${serverConfig.apiVersion}/auth/confirm-email`, () => {
+        beforeEach(() => mockOtpWrites('findFirst'))
+
         const confirmEmailEndpoint = `/api/${serverConfig.apiVersion}/auth/confirm-email`
 
         it(
@@ -866,7 +869,7 @@ describe('Auth Routes', () => {
                     })
 
                 expect(response.status).toBe(HttpStatusCodes.BAD_REQUEST)
-                const updates = prismaMock.user.update.mock.calls
+                const updates = prismaMock.user.updateMany.mock.calls
                     .map(([args]) => args.data)
                 expect(updates).toContainEqual(
                     expect.objectContaining({ confirmEmailOTP: null })
@@ -1079,6 +1082,8 @@ describe('Auth Routes', () => {
 
     // ==================== CONFIRM EMAIL CHANGE ====================
     describe(`POST /api/${serverConfig.apiVersion}/auth/confirm-email-change`, () => {
+        beforeEach(() => mockOtpWrites('findUnique'))
+
         const endpoint = `/api/${serverConfig.apiVersion}/auth/confirm-email-change`
 
         it(
@@ -1098,8 +1103,11 @@ describe('Auth Routes', () => {
 
                 prismaMock.user.findUnique
                     .mockResolvedValue(mockUser as never)
-                prismaMock.user.update
-                    .mockResolvedValue({ ...mockUser, email: pendingEmail } as never)
+                prismaMock.user.updateMany.mockImplementation((async () => {
+                    prismaMock.user.findUnique
+                        .mockResolvedValue({ ...mockUser, email: pendingEmail } as never)
+                    return { count: 1 }
+                }) as never)
 
                 const response = await withCsrfAuth(
                     supertest(App).post(endpoint),
@@ -1194,7 +1202,7 @@ describe('Auth Routes', () => {
                 ).send({ OTP: 999999 })
 
                 expect(response.status).toBe(HttpStatusCodes.BAD_REQUEST)
-                expect(prismaMock.user.update).toHaveBeenCalledWith(
+                expect(prismaMock.user.updateMany).toHaveBeenCalledWith(
                     expect.objectContaining({
                         data: {
                             pendingEmail: null,
@@ -1257,6 +1265,8 @@ describe('Auth Routes', () => {
 
     // ==================== RESET PASSWORD ====================
     describe(`POST /api/${serverConfig.apiVersion}/auth/verify-reset-code`, () => {
+        beforeEach(() => mockOtpWrites('findFirst'))
+
         const verifyResetCodeEndpoint = `/api/${serverConfig.apiVersion}/auth/verify-reset-code`
         const OTP = 123456
 
@@ -1279,7 +1289,11 @@ describe('Auth Routes', () => {
                 .send({ email: mockUser.email, userOTP: OTP })
 
             expect(response.status).toBe(HttpStatusCodes.OK)
-            expect(prismaMock.user.update).not.toHaveBeenCalled()
+            expect(prismaMock.user.updateMany).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    data: { resetPasswordAttempts: { decrement: 1 } }
+                })
+            )
         })
 
         it('returns 400 and counts the attempt for a wrong code', async () => {
@@ -1290,7 +1304,7 @@ describe('Auth Routes', () => {
                 .send({ email: mockUser.email, userOTP: 654321 })
 
             expect(response.status).toBe(HttpStatusCodes.BAD_REQUEST)
-            expect(prismaMock.user.update).toHaveBeenCalledWith(
+            expect(prismaMock.user.updateManyAndReturn).toHaveBeenCalledWith(
                 expect.objectContaining({
                     data: { resetPasswordAttempts: { increment: 1 } }
                 })
@@ -1327,6 +1341,8 @@ describe('Auth Routes', () => {
     })
 
     describe(`PUT /api/${serverConfig.apiVersion}/auth/reset-password`, () => {
+        beforeEach(() => mockOtpWrites('findFirst'))
+
         const resetPasswordEndpoint = `/api/${serverConfig.apiVersion}/auth/reset-password`
 
         it(
@@ -1346,7 +1362,7 @@ describe('Auth Routes', () => {
                     } as never
                 )
 
-                prismaMock.user.update.mockResolvedValue({
+                prismaMock.user.findUnique.mockResolvedValue({
                     ...mockUser,
                     password: 'hashed-password',
                     passwordUpdatedAt: new Date()
@@ -1365,12 +1381,13 @@ describe('Auth Routes', () => {
                     mockUser.email
                 )
                 expect(
-                    prismaMock.user.update
+                    prismaMock.user.updateMany
                 ).toHaveBeenCalledWith(
                     expect.objectContaining({
                         where: {
                             id: mockUser.id,
-                            active: true
+                            active: true,
+                            resetPasswordOTP: OTP
                         }
                     })
                 )

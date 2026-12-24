@@ -986,20 +986,8 @@ describe('Recovery Goals Routes', () => {
                 _max: { order: 0 }
             } as never)
             prismaMock.milestone.count.mockResolvedValue(0 as never)
-            prismaMock.$transaction.mockImplementation(async (callback) => {
-                const tx = {
-                    $executeRaw: jest.fn(),
-                    milestone: {
-                        count: jest.fn().mockResolvedValue(0 as never),
-                        createManyAndReturn: jest.fn().mockResolvedValue([mockMilestone] as never)
-                    },
-                    recoveryGoal: {
-                        findUnique: jest.fn()
-                            .mockResolvedValue(mockGoal as never)
-                    }
-                }
-                return callback(tx as never)
-            })
+            prismaMock.milestone.createManyAndReturn
+                .mockResolvedValue([mockMilestone] as never)
 
             const response = await withCsrfAuth(
                 supertest(App).post(`${API_BASE}/goal-123/milestones`),
@@ -1039,20 +1027,8 @@ describe('Recovery Goals Routes', () => {
                 _max: { order: 0 }
             } as never)
             prismaMock.milestone.count.mockResolvedValue(0 as never)
-            prismaMock.$transaction.mockImplementation(async (callback) => {
-                const tx = {
-                    $executeRaw: jest.fn(),
-                    milestone: {
-                        count: jest.fn().mockResolvedValue(0 as never),
-                        createManyAndReturn: jest.fn().mockResolvedValue([mockMilestone] as never)
-                    },
-                    recoveryGoal: {
-                        findUnique: jest.fn()
-                            .mockResolvedValue(mockGoal as never)
-                    }
-                }
-                return callback(tx as never)
-            })
+            prismaMock.milestone.createManyAndReturn
+                .mockResolvedValue([mockMilestone] as never)
 
             const response = await withCsrfAuth(
                 supertest(App).post(`${API_BASE}/goal-123/milestones`),
@@ -1401,28 +1377,14 @@ describe('Recovery Goals Routes', () => {
             } as never)
             prismaMock.recoveryGoal.findFirst.mockReset()
             prismaMock.recoveryGoal.findFirst.mockResolvedValue(mockGoal as never)
-            prismaMock.$transaction.mockImplementation(async (callback) => {
-                return callback({
-                    $executeRaw: jest.fn().mockResolvedValue(undefined as never),
-                    milestone: {
-                        findUnique: jest.fn()
-                            .mockResolvedValue(mockMilestone as never),
-                        update: jest.fn()
-                            .mockResolvedValue({
-                                ...mockMilestone,
-                                status: GoalStatus.COMPLETED
-                            } as never),
-                        findFirst: jest.fn()
-                            .mockResolvedValue({
-                                id: 'm-2',
-                                status: MilestoneStatus.LOCKED
-                            } as never)
-                    },
-                    recoveryGoal: {
-                        update: jest.fn()
-                    }
-                } as never)
-            })
+            prismaMock.milestone.update.mockResolvedValue({
+                ...mockMilestone,
+                status: GoalStatus.COMPLETED
+            } as never)
+            prismaMock.milestone.findFirst.mockResolvedValue({
+                id: 'm-2',
+                status: MilestoneStatus.LOCKED
+            } as never)
 
             const response = await withCsrfAuth(
                 supertest(App)

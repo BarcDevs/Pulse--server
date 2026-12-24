@@ -13,6 +13,7 @@ import {
     GUEST_USERNAME_PREFIX,
     USERNAME_TAKEN_MESSAGE
 } from '../constants/auth/authRules'
+import { otpFlows } from '../constants/auth/otpFlows'
 import {
     PRISMA_RECORD_NOT_FOUND,
     PRISMA_UNIQUE_VIOLATION
@@ -151,8 +152,12 @@ export const isEmailTaken = async (
 export const restoreIfPendingDeletion = async (
     user: ServerUserType
 ): Promise<void> => {
-    if (!user.active)
-        await authModel.restoreUser(user.id)
+    // An account purged since it was read answers like an unknown one
+    if (
+        !user.active
+        && !await authModel.restoreUser(user.id)
+    )
+        throw errorFactory.auth.credentials()
 }
 
 export const applyDetectedTimezone = async (
@@ -364,29 +369,74 @@ export const upgradeGuest = async (
 
 export const resetPassword = async (
     userId: string,
+    code: number,
     newPassword: string
 ): Promise<ServerUserType> => {
-    await authModel.updatePassword(
-        userId,
-        await hashPassword(newPassword)
-    )
+    const password = await hashPassword(newPassword)
+    const now = new Date()
 
-    return authModel.markEmailVerified(userId)
+    const consumed = await authModel.consumeOtp(
+        userId,
+        otpFlows.resetPassword,
+        code,
+        {
+            password,
+            passwordUpdatedAt: now,
+            emailVerifiedAt: now
+        }
+    )
+    if (!consumed)
+        throw errorFactory.auth.resetPassword()
+
+    return (await authModel.getUserById(userId))!
 }
 
-export const updateEmail = (
+// Only a correct code verifies the email. Clearing the code after too many
+// failures must not, or 5 junk codes would verify any address
+export const confirmEmail = (
     userId: string,
+    code: number
+): Promise<boolean> =>
+    authModel.consumeOtp(
+        userId,
+        otpFlows.confirmEmail,
+        code,
+        { emailVerifiedAt: new Date() }
+    )
+
+export const updateEmail = async (
+    userId: string,
+    code: number,
     newEmail: string
-): Promise<ServerUserType> =>
-    authModel.updateEmail(userId, newEmail)
+): Promise<ServerUserType> => {
+    const consumed = await authModel.consumeOtp(
+        userId,
+        otpFlows.emailChange,
+        code,
+        {
+            email: newEmail,
+            emailVerifiedAt: new Date()
+        }
+    )
+    if (!consumed)
+        throw errorFactory.validation.otpError()
+
+    return (await authModel.getUserById(userId))!
+}
 
 export const deactivateUser = async (
-    userId: string
+    userId: string,
+    code: number
 ): Promise<void> => {
-    const user = await authModel.getUserById(userId)
-
-    if (!user)
-        throw errorFactory.generic.notFound('User')
-
-    await authModel.disableUser(userId)
+    const consumed = await authModel.consumeOtp(
+        userId,
+        otpFlows.deleteAccount,
+        code,
+        {
+            active: false,
+            deletedAt: new Date()
+        }
+    )
+    if (!consumed)
+        throw errorFactory.validation.otpError()
 }

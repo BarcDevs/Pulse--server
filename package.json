@@ -1,6 +1,6 @@
 {
   "name": "pulse-api",
-  "version": "1.91.0",
+  "version": "1.93.0",
   "description": "",
   "lint-staged": {
     "src/**/*.ts": [
@@ -12,9 +12,9 @@
   "scripts": {
     "prepare": "husky || true",
     "prestart": "node scripts/prestart.cjs",
-    "start": "node dist/src/app.js",
+    "start": "node --require ./dist/src/tracing.js dist/src/app.js",
     "build": "npx prisma generate && tsc",
-    "start:dev": "NODE_ENV=development node --watch --import tsx src/app.ts",
+    "start:dev": "NODE_ENV=development node --watch --import tsx --import ./src/tracing.ts src/app.ts",
     "dev": "tsx scripts/dev.ts",
     "release": "npx prisma migrate deploy --schema=prisma/schema.prisma",
     "pretypecheck": "DEV_DATABASE_URL=${DEV_DATABASE_URL:-postgresql://dummy:dummy@localhost:5432/dummy} prisma generate --schema=prisma/schema.prisma",
@@ -43,6 +43,16 @@
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "3.1151.0",
     "@aws-sdk/client-cloudwatch-logs": "3.1151.0",
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/context-async-hooks": "3.2.0",
+    "@opentelemetry/core": "3.2.0",
+    "@opentelemetry/exporter-trace-otlp-http": "0.303.0",
+    "@opentelemetry/instrumentation": "0.303.0",
+    "@opentelemetry/instrumentation-amqplib": "0.74.0",
+    "@opentelemetry/instrumentation-express": "0.75.0",
+    "@opentelemetry/instrumentation-http": "0.303.0",
+    "@opentelemetry/resources": "3.2.0",
+    "@opentelemetry/sdk-trace": "3.2.0",
     "@prisma/adapter-pg": "^7.7.0",
     "@prisma/client": "^7.7.0",
     "amqplib": "^2.4.1",

@@ -15,5 +15,16 @@ services:
       timeout: 5s
       retries: 10
 
+  # Optional: docker compose -f docker-compose.dev.yml --profile tracing up -d
+  # UI: http://localhost:16687
+  jaeger-dev:
+    profiles: [tracing]
+    image: jaegertracing/jaeger:2.23.0
+    command: ['--set=extensions.jaeger_storage.backends.some_storage.memory.max_traces=5000']
+    ports:
+      - '127.0.0.1:16687:16686'
+      - '127.0.0.1:4318:4318'
+    mem_limit: 256m
+
 volumes:
   pulse-dev-db:

@@ -3,12 +3,8 @@ import ms from 'ms'
 
 import { authConfig } from '../../config'
 import { brandConfig } from '../config/app'
-import {
-    MAX_CONFIRM_EMAIL_ATTEMPTS,
-    MAX_DELETE_ACCOUNT_ATTEMPTS,
-    MAX_EMAIL_CHANGE_ATTEMPTS,
-    MAX_RESET_PASSWORD_ATTEMPTS
-} from '../constants/auth/authRules'
+import type { OtpFlow } from '../constants/auth/otpFlows'
+import { otpFlows } from '../constants/auth/otpFlows'
 import { errorFactory } from '../errors/factory/ErrorFactory'
 import { getMessages } from '../locales'
 import * as authModel from '../models/authModel'
@@ -46,137 +42,44 @@ export const verifyOTP = (
     )
 }
 
-export const removeResetPasswordOTP = async (
-    userId: string
-): Promise<void> => {
-    await authModel.setUserOTP(
-        userId,
-        {
-            resetPasswordOTP: null,
-            resetPasswordExpiration: null,
-            resetPasswordAttempts: 0
-        }
-    )
-}
-
-export const recordFailedResetPasswordAttempt = async (
+// The only way to check a code. Returns the row the attempt was counted on,
+// or null for a wrong, expired, missing or exhausted code
+export const checkOtp = async (
     userId: string,
-    currentAttempts: number
-): Promise<void> => {
-    if (currentAttempts + 1 >= MAX_RESET_PASSWORD_ATTEMPTS) {
-        await removeResetPasswordOTP(userId)
-        return
-    }
+    flow: OtpFlow,
+    input: number
+): Promise<ServerUserType | null> => {
+    const user = await authModel.reserveOtpAttempt(userId, flow)
+    if (!user) return null
 
-    await authModel.incrementResetPasswordAttempts(userId)
+    const code = user[flow.code]!
+    if (verifyOTP(code, user[flow.expiration]!, input))
+        return user
+
+    if (user[flow.attempts] >= flow.maxAttempts)
+        await authModel.consumeOtp(userId, flow, code)
+
+    return null
 }
 
-// Shared by the verify-code step and the reset itself, so both count
-// failed attempts toward the same limit
+// Checks without using the code up, so a correct one does not cost an attempt
 export const assertResetPasswordOTP = async (
-    user: ServerUserType,
+    userId: string,
     userOTP: number
 ): Promise<void> => {
-    if (
-        verifyOTP(
-            user.resetPasswordOTP!,
-            user.resetPasswordExpiration!,
-            userOTP
-        )
-    ) return
-
-    await recordFailedResetPasswordAttempt(
-        user.id,
-        user.resetPasswordAttempts
-    )
-    throw errorFactory.auth.resetPassword()
-}
-
-export const removeConfirmEmailOTP = async (
-    userId: string
-): Promise<void> => {
-    await authModel.setConfirmEmailOTP(
+    const user = await checkOtp(
         userId,
-        {
-            confirmEmailOTP: null,
-            confirmEmailExpiration: null,
-            confirmEmailAttempts: 0
-        }
+        otpFlows.resetPassword,
+        userOTP
     )
-}
+    if (!user)
+        throw errorFactory.auth.resetPassword()
 
-// Only a correct code verifies the email. Clearing the OTP after too many
-// failures must not, or 5 junk codes would verify any address
-export const completeEmailConfirmation = async (
-    userId: string
-): Promise<void> => {
-    await removeConfirmEmailOTP(userId)
-    await authModel.markEmailVerified(userId)
-}
-
-export const recordFailedConfirmEmailAttempt = async (
-    userId: string,
-    currentAttempts: number
-): Promise<void> => {
-    if (currentAttempts + 1 >= MAX_CONFIRM_EMAIL_ATTEMPTS) {
-        await removeConfirmEmailOTP(userId)
-        return
-    }
-
-    await authModel.incrementConfirmEmailAttempts(userId)
-}
-
-export const removeEmailChangeOTP = async (
-    userId: string
-): Promise<void> => {
-    await authModel.setEmailChangeOTP(
+    await authModel.refundOtpAttempt(
         userId,
-        {
-            pendingEmail: null,
-            emailChangeOTP: null,
-            emailChangeExpiration: null,
-            emailChangeAttempts: 0
-        }
+        otpFlows.resetPassword,
+        user.resetPasswordOTP!
     )
-}
-
-// Clears the pending change after too many wrong codes, so the 6-digit
-// code can't be brute-forced by spreading guesses over time
-export const recordFailedEmailChangeAttempt = async (
-    userId: string,
-    currentAttempts: number
-): Promise<void> => {
-    if (currentAttempts + 1 >= MAX_EMAIL_CHANGE_ATTEMPTS) {
-        await removeEmailChangeOTP(userId)
-        return
-    }
-
-    await authModel.incrementEmailChangeAttempts(userId)
-}
-
-export const removeDeleteAccountOTP = async (
-    userId: string
-): Promise<void> => {
-    await authModel.setDeleteAccountOTP(
-        userId,
-        {
-            deleteAccountOTP: null,
-            deleteAccountExpiration: null,
-            deleteAccountAttempts: 0
-        }
-    )
-}
-
-export const recordFailedDeleteAccountAttempt = async (
-    userId: string,
-    currentAttempts: number
-): Promise<void> => {
-    if (currentAttempts + 1 >= MAX_DELETE_ACCOUNT_ATTEMPTS) {
-        await removeDeleteAccountOTP(userId)
-        return
-    }
-
-    await authModel.incrementDeleteAccountAttempts(userId)
 }
 
 export const sendForgotPasswordOTP = async (

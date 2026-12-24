@@ -1,4 +1,5 @@
 import { emailConfig } from '../../config'
+import type { Prisma as PrismaTypes } from '../../prisma/generated/prisma/client'
 import { SupportTicketStatus } from '../../prisma/generated/prisma/enums'
 import { ErrorCodes } from '../constants/errorCodes'
 import {
@@ -7,6 +8,7 @@ import {
 } from '../constants/support/supportTickets'
 import { errorFactory } from '../errors/factory/ErrorFactory'
 import { ValidationError } from '../errors/ValidationError'
+import { createOnce } from '../lib/idempotency'
 import {
     toReaderTicket,
     toReaderTicketDetail
@@ -14,15 +16,19 @@ import {
 import {
     addReplyAndMarkAnswered,
     createTicket,
+    findTicketDelivery,
     getTicketById,
     getTicketForReply,
     listTickets,
+    markTicketEmailed,
     ticketIdExists
 } from '../models/supportTicketModel'
 import type { SupportContactType } from '../schemas/support/supportContactSchema'
 import type { SupportTicketQueryType } from '../schemas/support/supportTicketQuerySchema'
+import type { IdempotencyClaim } from '../types/data/IdempotencyType'
 import { sendEmail } from '../utils/emailSender'
 import logger from '../utils/logger'
+import Prisma from '../utils/prismaClient'
 
 import { getUser } from './authService'
 
@@ -36,6 +42,22 @@ type RecordTicketReplyParams = {
     body: string
 }
 
+type TicketDelivery = {
+    id: string
+    emailedAt: Date | null
+}
+
+const createKeyedTicket = (
+    ticket: Parameters<typeof createTicket>[0],
+    claim: IdempotencyClaim
+) =>
+    Prisma.$transaction((tx: PrismaTypes.TransactionClient) =>
+        createOnce<TicketDelivery>(claim, tx, {
+            create: () => createTicket(ticket, tx),
+            idOf: ({ id }) => id,
+            load: (id) => findTicketDelivery(id, tx)
+        }))
+
 // The ticket is stored before the email, so a failed email keeps the
 // message. Logs carry the ticket id only: never the email or the message
 export const sendSupportMessage = async ({
@@ -43,7 +65,8 @@ export const sendSupportMessage = async ({
     message,
     email,
     userId
-}: SendSupportMessageParams): Promise<void> => {
+}: SendSupportMessageParams,
+claim?: IdempotencyClaim): Promise<void> => {
     const user = userId
         ? await getUser('id', userId)
         : null
@@ -52,12 +75,18 @@ export const sendSupportMessage = async ({
     if (!senderEmail)
         throw new ValidationError('Email is required', ErrorCodes.VALIDATION_GENERIC, 'email')
 
-    const ticket = await createTicket({
+    const newTicket = {
         topic,
         message,
         senderEmail,
         userId: user?.id
-    })
+    }
+    const { resource: ticket, replayed } = claim
+        ? await createKeyedTicket(newTicket, claim)
+        : { resource: await createTicket(newTicket), replayed: false }
+
+    // A repeat sends only what the first request failed to send
+    if (replayed && ticket.emailedAt) return
 
     const text = [
         `Ticket: ${ticket.id}`,
@@ -76,6 +105,7 @@ export const sendSupportMessage = async ({
             undefined,
             senderEmail
         )
+        await markTicketEmailed(ticket.id)
     } catch (error) {
         logger.error(`Support email failed, ticket ${ticket.id} kept`)
         throw error

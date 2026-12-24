@@ -6,6 +6,7 @@ import {
 import { HttpStatusCodes } from '../../constants/httpStatusCodes'
 import { errorFactory } from '../../errors/factory/ErrorFactory'
 import logger from '../../utils/logger'
+import { tracedFetch } from '../tracing/tracedFetch'
 
 export type ChatCallContext = {
     userId: string
@@ -127,12 +128,12 @@ export const callChat = async <T>(
         timeoutMs = chatConfig.timeoutMs
     } = options
 
-    const response = await fetch(buildUrl(path, query), {
+    const response = await tracedFetch(buildUrl(path, query), {
         method,
         headers: buildHeaders(context, body !== undefined),
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: AbortSignal.timeout(timeoutMs)
-    }).catch((error: Error) => {
+    }, { name: 'chat request', isInternal: true }).catch((error: Error) => {
         logger.error(
             `Chat service unreachable: ${error.message} `
             + `requestId=${context.requestId}`

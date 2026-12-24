@@ -165,7 +165,8 @@ describe('ForumController', () => {
                             'tag2'
                         ],
                         authorId: 'test-user-id-123'
-                    })
+                    }),
+                    undefined
                 )
                 expect(res.status)
                     .toHaveBeenCalledWith(HttpStatusCodes.CREATED)
@@ -403,7 +404,8 @@ describe('ForumController', () => {
                         body: 'Reply content',
                         postId: 'test-post-id-123',
                         authorId: 'test-user-id-123'
-                    })
+                    }),
+                    undefined
                 )
                 expect(res.status)
                     .toHaveBeenCalledWith(HttpStatusCodes.CREATED)

@@ -13,7 +13,6 @@ import {
     deleteGoal,
     deleteMilestone,
     getGoal,
-    getMaxMilestoneOrder,
     getStats,
     getUserGoals,
     updateGoal,
@@ -223,10 +222,10 @@ describe('RecoveryGoalService', () => {
 
             await updateGoal(GOAL_ID, USER_ID, { status: GoalStatus.PAUSED })
 
-            expect(updateSpy).toHaveBeenCalledWith(
+            expect(updateSpy.mock.calls[0].slice(0, 2)).toEqual([
                 GOAL_ID,
                 expect.objectContaining({ status: GoalStatus.PAUSED, pausedAt: expect.any(Date) })
-            )
+            ])
         })
 
         it('locks non-completed milestones when transitioning to ABANDONED', async () => {
@@ -242,7 +241,7 @@ describe('RecoveryGoalService', () => {
 
             await updateGoal(GOAL_ID, USER_ID, { status: GoalStatus.ABANDONED })
 
-            expect(lockSpy).toHaveBeenCalledWith(GOAL_ID)
+            expect(lockSpy.mock.calls[0].slice(0, 1)).toEqual([GOAL_ID])
         })
 
         it('returns goal with computed progress after update', async () => {
@@ -280,37 +279,7 @@ describe('RecoveryGoalService', () => {
 
             await deleteGoal(GOAL_ID, USER_ID)
 
-            expect(deleteSpy).toHaveBeenCalledWith(GOAL_ID)
-        })
-    })
-
-    // ==================== getMaxMilestoneOrder ====================
-    describe('getMaxMilestoneOrder', () => {
-        it('throws not found when goal does not exist', async () => {
-            mockGetProfileId()
-            jest.spyOn(RecoveryGoalModel, 'getGoalById').mockResolvedValue(null as never)
-
-            await expect(getMaxMilestoneOrder(GOAL_ID, USER_ID)).rejects.toThrow(/Goal/)
-        })
-
-        it('returns maxOrder + 1', async () => {
-            mockGetProfileId()
-            jest.spyOn(RecoveryGoalModel, 'getGoalById').mockResolvedValue(createMockRecoveryGoal())
-            jest.spyOn(RecoveryGoalModel, 'getMaxMilestoneOrder').mockResolvedValue(3 as never)
-
-            const result = await getMaxMilestoneOrder(GOAL_ID, USER_ID)
-
-            expect(result).toBe(4)
-        })
-
-        it('returns 1 when no milestones exist (null maxOrder)', async () => {
-            mockGetProfileId()
-            jest.spyOn(RecoveryGoalModel, 'getGoalById').mockResolvedValue(createMockRecoveryGoal())
-            jest.spyOn(RecoveryGoalModel, 'getMaxMilestoneOrder').mockResolvedValue(null as never)
-
-            const result = await getMaxMilestoneOrder(GOAL_ID, USER_ID)
-
-            expect(result).toBe(1)
+            expect(deleteSpy.mock.calls[0].slice(0, 1)).toEqual([GOAL_ID])
         })
     })
 
@@ -478,7 +447,7 @@ describe('RecoveryGoalService', () => {
 
             await completeMilestone(MILESTONE_ID, GOAL_ID, USER_ID)
 
-            expect(completeSpy).toHaveBeenCalledWith(MILESTONE_ID, GOAL_ID)
+            expect(completeSpy.mock.calls[0].slice(0, 2)).toEqual([MILESTONE_ID, GOAL_ID])
         })
     })
 
@@ -524,7 +493,7 @@ describe('RecoveryGoalService', () => {
 
             await deleteMilestone(MILESTONE_ID, USER_ID)
 
-            expect(deleteSpy).toHaveBeenCalledWith(MILESTONE_ID)
+            expect(deleteSpy.mock.calls[0].slice(0, 1)).toEqual([MILESTONE_ID])
         })
     })
 

@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express'
 
 import { isDev } from '../../config'
+import { otpFlows } from '../constants/auth/otpFlows'
 import { HttpStatusCodes } from '../constants/httpStatusCodes'
 import { errorFactory } from '../errors/factory/ErrorFactory'
 import { createToken } from '../lib/authCrypto'
@@ -11,9 +12,8 @@ import {
     updateUserPassword
 } from '../lib/authHelpers'
 import {
-    recordFailedDeleteAccountAttempt,
-    sendDeleteAccountOTP,
-    verifyOTP
+    checkOtp,
+    sendDeleteAccountOTP
 } from '../lib/authOTP'
 import { successResponse } from '../responses/success'
 import type { DeleteAccountType } from '../schemas/user/deleteAccountSchema'
@@ -119,28 +119,15 @@ export const deleteUser = async (
     if (!user)
         throw errorFactory.auth.unauthorized()
 
-    if (
-        !user.deleteAccountOTP
-        || !user.deleteAccountExpiration
+    const checked = await checkOtp(
+        user.id,
+        otpFlows.deleteAccount,
+        OTP
     )
+    if (!checked)
         throw errorFactory.validation.otpError()
 
-    if (
-        !verifyOTP(
-            user.deleteAccountOTP,
-            user.deleteAccountExpiration,
-            OTP
-        )
-    ) {
-        await recordFailedDeleteAccountAttempt(
-            user.id,
-            user.deleteAccountAttempts
-        )
-        throw errorFactory.validation.otpError()
-    }
-
-    // disableUser also clears the code
-    await deactivateUser(user.id)
+    await deactivateUser(user.id, checked.deleteAccountOTP!)
 
     res.clearCookie('accessToken')
     res.clearCookie('_csrf')

@@ -220,6 +220,8 @@ graph TD
 | reminderEmailsConsentAt, reminderEmailsUnsubAt, reminderUnsubToken | DateTime, DateTime, String (unique) | Separate opt-in for reminder emails and the unsubscribe link secret. No reminder is sent without consent or after an unsubscribe |
 | deleted_at | DateTime | Set on account deletion (confirmed with a code emailed to the account); hard-deleted 30 days later unless the user logs back in |
 
+An account past the grace period is deleted first; its id is kept in `PendingChatErasure` until the chat service has erased its history.
+
 ### Profile
 | Field | Type | Notes |
 |---|---|---|
@@ -367,6 +369,8 @@ graph TD
 
 ---
 
+Create requests (post, reply, goal, milestone, support message) accept an optional `Idempotency-Key` header, so a repeat creates nothing. Keys last 24 hours, see `docs/API.md`.
+
 ## API Endpoints
 
 All endpoints are prefixed with `/api/{version}` (`{version}` comes from the required `SERVER_API_VERSION` env var; there is no default, and the server will not start without it. Production uses `v2`). Full interactive documentation is available at `/api-docs` in development.
@@ -499,6 +503,7 @@ Login keeps the older rule (8+ characters, a letter and a digit) so existing acc
 | `POST` | `/api/{version}/support/contact` | Optional (no CSRF) | 5/15min | Store the message as a support ticket, then email it to support (`SUPPORT_EMAIL`, default `support@pulserehab.app`); signed-in users' account email is used as sender, otherwise `email` is required. Tickets are deleted 6 months after being closed (24 months if never closed) |
 | `GET` | `/api/{version}/support/tickets` | Cookie, `ADMIN` | - | Stored support tickets, newest first (`?status=`, `?limit=`, `?cursor=`) |
 | `GET` | `/api/{version}/support/tickets/:ticketId` | Cookie, `ADMIN` | - | One ticket with its replies |
+| `GET` | `/api/{version}/chat/claude/guardrail-stats` | Bearer `SUPPORT_READER_SECRET` | same bucket as the ticket reader | Anonymous counts of the chat guardrail for the Claude reader: passed, failed and the rules that matched in the last `days` (1 to 365, default 7) |
 | `GET` | `/api/{version}/support/claude/tickets` | Bearer `SUPPORT_READER_SECRET` | 30 valid reads/15min in total, 10 failed (401) attempts/15min/IP | Ticket summaries for the Claude reader: id, topic, createdAt, status, short redacted excerpt, masked sender email, no user id |
 | `GET` | `/api/{version}/support/claude/tickets/:ticketId` | Bearer `SUPPORT_READER_SECRET` | same as the list | One ticket for the Claude reader with the full message redacted (emails, phones, long numbers; links cut to domain and the first path segment when it reads as a page name), masked sender email, no replies, no user id |
 | `GET` | `/api/{version}/ai/model` | None (open for now, to be locked to the admin dashboard) | 30/min/IP | The AI models running now: `checkIn.chain` (provider and model, primary first, from the server config) and `chat` (`status` `ok` with `primary` and `fallback` read from the chat service, `disabled` when chat is not configured, `unavailable` when it does not answer in 3 s). Always 200, names only |
@@ -709,6 +714,8 @@ GOOGLE_AI_API_KEY / OPENAI_API_KEY (ANTHROPIC_API_KEY only if the `anthropic` pr
 Optional flags, both default off: `RAG_ENABLED` (post embeddings and search by meaning; needs the Bedrock permission for the embedding model) and `RISK_FLAG_ENABLED` (model risk flag for low-mood recommendations). Production sets `RAG_ENABLED=true` in `scripts/deploy/ec2-redeploy.sh`.
 
 Required: `SERVER_API_VERSION` (no default). Optional chat: `CHAT_SERVICE_URL` (for example `http://chat:8080`), `CHAT_SERVICE_API_VERSION` (the chat service's own API version, same value as its `CHAT_API_VERSION`; both URL and version must be set for chat to be on) and `CHAT_INTERNAL_API_KEY` (same value as the chat service). Chat events also need `REDIS_HOST`.
+
+Optional tracing (OpenTelemetry): set `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` and each request is recorded as one trace, with its database queries, queue messages and calls to chat and the AI models. Locally: `docker compose -f docker-compose.dev.yml --profile tracing up -d`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://localhost:4318/v1/traces`, `OTEL_TRACES_SAMPLER_ARG=1`, then http://localhost:16687. Details in `docs/DEPLOYMENT.md`.
 
 `DATABASE_URL` needs `?uselibpqcompat=true&sslmode=require` appended — RDS enforces
 SSL by default, and omitting it fails with a misleading Prisma "denied access" error.

@@ -14,19 +14,24 @@ const expiredIds = (...ids: string[]) =>
         ids.map((id) => ({ id })) as never
     )
 
+const pendingIds = (...ids: string[]) =>
+    prismaMock.pendingChatErasure.findMany.mockResolvedValue(
+        ids.map((userId) => ({ userId })) as never
+    )
+
 describe('accountDeletionService', () => {
     beforeEach(() => {
         chatConfig.url = ''
         chatConfig.apiVersion = ''
         fetchMock.mockReset()
         global.fetch = fetchMock
+        prismaMock.user.deleteMany.mockResolvedValue({ count: 1 })
+        pendingIds()
     })
 
     describe('purgeExpiredAccounts', () => {
         it('looks only at deactivated accounts past the grace period', async () => {
             expiredIds('u1', 'u2')
-            prismaMock.user.deleteMany
-                .mockResolvedValue({ count: 2 })
             const before = Date.now()
 
             const count = await purgeExpiredAccounts()
@@ -35,10 +40,6 @@ describe('accountDeletionService', () => {
             expect(count).toBe(2)
             const { where } = prismaMock.user.findMany
                 .mock.calls[0][0]!
-            expect(where).toEqual({
-                active: false,
-                deletedAt: { lte: expect.any(Date) }
-            })
             const cutoff = (where!.deletedAt as { lte: Date }).lte
             const grace = ACCOUNT_DELETION_GRACE_DAYS * dayInMs
             expect(cutoff.getTime())
@@ -46,28 +47,43 @@ describe('accountDeletionService', () => {
             expect(cutoff.getTime())
                 .toBeLessThanOrEqual(after - grace)
             expect(prismaMock.user.deleteMany).toHaveBeenCalledWith({
-                where: { id: { in: ['u1', 'u2'] }, active: false }
+                where: {
+                    id: 'u1',
+                    active: false,
+                    deletedAt: { lte: cutoff }
+                }
             })
+            expect(prismaMock.pendingChatErasure.create).toHaveBeenCalledTimes(2)
         })
 
-        it('deletes nothing when no account has expired', async () => {
-            expiredIds()
+        it('notes nothing for an account restored in the meantime', async () => {
+            expiredIds('u1')
+            prismaMock.user.deleteMany.mockResolvedValue({ count: 0 })
 
             expect(await purgeExpiredAccounts()).toBe(0)
-            expect(prismaMock.user.deleteMany).not.toHaveBeenCalled()
+            expect(prismaMock.pendingChatErasure.create).not.toHaveBeenCalled()
+        })
+
+        it('keeps the list while chat is off', async () => {
+            expiredIds()
+            pendingIds('u1')
+
+            await purgeExpiredAccounts()
+
+            expect(fetchMock).not.toHaveBeenCalled()
+            expect(prismaMock.pendingChatErasure.delete).not.toHaveBeenCalled()
         })
 
         describe('with chat on', () => {
             beforeEach(() => {
                 chatConfig.url = 'http://chat:8080'
                 chatConfig.apiVersion = 'v1'
+                expiredIds()
             })
 
-            it('erases the chat data of each account before deleting it', async () => {
-                expiredIds('u1', 'u2')
+            it('erases the chat data of each listed account', async () => {
+                pendingIds('u1', 'u2')
                 fetchMock.mockResolvedValue(new Response(null, { status: 204 }))
-                prismaMock.user.deleteMany
-                    .mockResolvedValue({ count: 2 })
 
                 await purgeExpiredAccounts()
 
@@ -78,32 +94,21 @@ describe('accountDeletionService', () => {
                 expect((init as RequestInit).headers).toMatchObject({
                     'X-User-ID': 'u1'
                 })
-                expect(prismaMock.user.deleteMany).toHaveBeenCalledWith({
-                    where: { id: { in: ['u1', 'u2'] }, active: false }
-                })
+                expect(prismaMock.pendingChatErasure.delete).toHaveBeenCalledTimes(2)
             })
 
-            it('postpones an account whose chat data could not be erased', async () => {
-                expiredIds('u1', 'u2')
+            it('keeps an account listed when its erase failed', async () => {
+                pendingIds('u1', 'u2')
                 fetchMock
                     .mockRejectedValueOnce(new Error('chat down'))
                     .mockResolvedValueOnce(new Response(null, { status: 204 }))
-                prismaMock.user.deleteMany
-                    .mockResolvedValue({ count: 1 })
 
                 await purgeExpiredAccounts()
 
-                expect(prismaMock.user.deleteMany).toHaveBeenCalledWith({
-                    where: { id: { in: ['u2'] }, active: false }
+                expect(prismaMock.pendingChatErasure.delete).toHaveBeenCalledTimes(1)
+                expect(prismaMock.pendingChatErasure.delete).toHaveBeenCalledWith({
+                    where: { userId: 'u2' }
                 })
-            })
-
-            it('deletes no account when chat is down for all of them', async () => {
-                expiredIds('u1')
-                fetchMock.mockRejectedValue(new Error('chat down'))
-
-                expect(await purgeExpiredAccounts()).toBe(0)
-                expect(prismaMock.user.deleteMany).not.toHaveBeenCalled()
             })
         })
     })

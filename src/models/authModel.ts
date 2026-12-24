@@ -1,3 +1,5 @@
+import type { Prisma as PrismaTypes } from '../../prisma/generated/prisma/client'
+import type { OtpFlow } from '../constants/auth/otpFlows'
 import type {
     NewUserType,
     ServerUserType
@@ -196,21 +198,6 @@ export const setUserOTP = (
         data
     }) as Promise<ServerUserType>
 
-export const incrementResetPasswordAttempts = (
-    userId: string
-): Promise<ServerUserType> =>
-    Prisma.user.update({
-        where: {
-            id: userId,
-            active: true
-        },
-        data: {
-            resetPasswordAttempts: {
-                increment: 1
-            }
-        }
-    }) as Promise<ServerUserType>
-
 export const setConfirmEmailOTP = (
     userId: string,
     data: {
@@ -225,21 +212,6 @@ export const setConfirmEmailOTP = (
             active: true
         },
         data
-    }) as Promise<ServerUserType>
-
-export const incrementConfirmEmailAttempts = (
-    userId: string
-): Promise<ServerUserType> =>
-    Prisma.user.update({
-        where: {
-            id: userId,
-            active: true
-        },
-        data: {
-            confirmEmailAttempts: {
-                increment: 1
-            }
-        }
     }) as Promise<ServerUserType>
 
 export const updatePassword = (
@@ -257,37 +229,11 @@ export const updatePassword = (
         }
     }) as Promise<ServerUserType>
 
-export const markEmailVerified = (
-    userId: string
-): Promise<ServerUserType> =>
-    Prisma.user.update({
-        where: {
-            id: userId,
-            active: true
-        },
-        data: {
-            emailVerifiedAt: new Date(Date.now())
-        }
-    }) as Promise<ServerUserType>
-
-export const disableUser = (id: string): Promise<ServerUserType> =>
-    Prisma.user.update({
-        where: {
-            id
-        },
-        data: {
-            active: false,
-            deletedAt: new Date(Date.now()),
-            deleteAccountOTP: null,
-            deleteAccountExpiration: null,
-            deleteAccountAttempts: 0
-        }
-    }) as Promise<ServerUserType>
-
-// Cancels a pending deletion. Bumping passwordUpdatedAt keeps tokens issued
-// before the deletion revoked (see getSessionUserId).
-export const restoreUser = (id: string): Promise<ServerUserType> =>
-    Prisma.user.update({
+// Cancels a pending deletion; false when the purge already removed the
+// account. Bumping passwordUpdatedAt keeps tokens issued before the deletion revoked
+// (see getSessionUserId).
+export const restoreUser = async (id: string): Promise<boolean> => {
+    const { count } = await Prisma.user.updateMany({
         where: {
             id
         },
@@ -296,7 +242,10 @@ export const restoreUser = (id: string): Promise<ServerUserType> =>
             deletedAt: null,
             passwordUpdatedAt: new Date(Date.now())
         }
-    }) as Promise<ServerUserType>
+    })
+
+    return count > 0
+}
 
 export const setEmailChangeOTP = (
     userId: string,
@@ -315,40 +264,6 @@ export const setEmailChangeOTP = (
         data
     }) as Promise<ServerUserType>
 
-export const incrementEmailChangeAttempts = (
-    userId: string
-): Promise<ServerUserType> =>
-    Prisma.user.update({
-        where: {
-            id: userId,
-            active: true
-        },
-        data: {
-            emailChangeAttempts: {
-                increment: 1
-            }
-        }
-    }) as Promise<ServerUserType>
-
-export const updateEmail = (
-    userId: string,
-    newEmail: string
-): Promise<ServerUserType> =>
-    Prisma.user.update({
-        where: {
-            id: userId,
-            active: true
-        },
-        data: {
-            email: newEmail,
-            pendingEmail: null,
-            emailChangeOTP: null,
-            emailChangeExpiration: null,
-            emailChangeAttempts: 0,
-            emailVerifiedAt: new Date(Date.now())
-        }
-    }) as Promise<ServerUserType>
-
 export const setDeleteAccountOTP = (
     userId: string,
     data: {
@@ -363,21 +278,6 @@ export const setDeleteAccountOTP = (
             active: true
         },
         data
-    }) as Promise<ServerUserType>
-
-export const incrementDeleteAccountAttempts = (
-    userId: string
-): Promise<ServerUserType> =>
-    Prisma.user.update({
-        where: {
-            id: userId,
-            active: true
-        },
-        data: {
-            deleteAccountAttempts: {
-                increment: 1
-            }
-        }
     }) as Promise<ServerUserType>
 
 export const linkGoogleId = (
@@ -531,4 +431,65 @@ export const getUserShareNotesWithAI = async (
         }
     })
     return profile?.shareNotesWithAI ?? false
+}
+
+// Counts the attempt before the code is compared, in one conditional write, so
+// parallel requests cannot all pass the limit on the same stale row
+export const reserveOtpAttempt = async (
+    userId: string,
+    flow: OtpFlow
+): Promise<ServerUserType | null> => {
+    const [user] = await Prisma.user.updateManyAndReturn({
+        where: {
+            id: userId,
+            active: true,
+            [flow.code]: { not: null },
+            [flow.attempts]: { lt: flow.maxAttempts }
+        },
+        data: {
+            [flow.attempts]: { increment: 1 }
+        }
+    })
+
+    return (user ?? null) as ServerUserType | null
+}
+
+export const refundOtpAttempt = async (
+    userId: string,
+    flow: OtpFlow,
+    code: number
+): Promise<void> => {
+    await Prisma.user.updateMany({
+        where: {
+            id: userId,
+            [flow.code]: code,
+            [flow.attempts]: { gt: 0 }
+        },
+        data: {
+            [flow.attempts]: { decrement: 1 }
+        }
+    })
+}
+
+// Clears the code and applies what it unlocks in the same write, so it works
+// once. False when another request already used or replaced it
+export const consumeOtp = async (
+    userId: string,
+    flow: OtpFlow,
+    code: number,
+    effect: PrismaTypes.UserUpdateManyMutationInput = {}
+): Promise<boolean> => {
+    const { count } = await Prisma.user.updateMany({
+        where: {
+            id: userId,
+            active: true,
+            [flow.code]: code
+        },
+        data: {
+            ...flow.cleared,
+            ...effect
+        }
+    })
+
+    return count > 0
 }
