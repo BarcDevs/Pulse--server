@@ -251,3 +251,15 @@ mmit/co**How to apply:** `languageInstruction` lives once in `src/lib/prompts/sh
 **Why over alternatives:** Bar: memory management is a whole feature; only the memory itself can be built initially.
 
 **Source:** user, auto-recorded: "recorded by the session"
+
+---
+
+## 24/12/2026 — Check-in and its AI job are saved atomically
+
+**Decision:** In pulse--server a check-in and its CheckInAiJob row are saved in one transaction, so a failed job save now fails the request (it used to be logged and ignored). AI results are written only in a transaction that first locks the job row and re-checks the claim; no transaction is held during the AI call.
+
+**Why over alternatives:** A separate enqueue could leave stale insights with nothing to redo them, and a separate claim check let an old job overwrite newer insights. The database must enforce this because two server copies may run.
+
+**Rejected:** Keeping the swallowed enqueue error and relying on the sweeper (it skips check-ins whose job is already DONE); an in-process lock.
+
+**Source:** Implemented on fix/checkin-ai-races from the task's requirements; the fail-the-request consequence is pending Bar's review.

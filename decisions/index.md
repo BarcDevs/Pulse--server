@@ -31,6 +31,7 @@ Behavioral/algorithmic design choices inside app features — intervention logic
 | 29/11/2026 | Referral attribution: one `UserReferral` row per user, first touch wins, from `ref`/`utm_*` kept in an httpOnly cookie |
 | 01/12/2026 | Referral rows are never deleted: own id, userId nullable with ON DELETE SET NULL, stats count rows whose user is gone |
 | 03/12/2026 | Chat model keeps memories about the user |
+| 24/12/2026 | Check-in and its AI job are saved atomically; a failed job save fails the request |
 
 ## AI Providers & RAG — [[decisions/ai-and-rag]]
 Whether/where to use RAG or embeddings, AI provider fallback strategy, and the infra picked to support them (pgvector, embedding model).

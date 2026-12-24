@@ -20,7 +20,7 @@ Rejected, with the reason:
 
 ## 2. What exists today (checked in code, 18 Nov)
 
-- `checkInService` saves the check-in, then queues the AI job in a separate call. A queue failure is only logged. The check-in is not affected.
+- `checkInService` saves the check-in, then queues the AI job in a separate call. A queue failure is only logged. The check-in is not affected. (Changed 24/12/2026: both are saved in one transaction, so a queue failure fails the request and nothing is saved.)
 - The job table is read by a polling worker (`checkInAiWorkerService`). Rows are claimed atomically, so several instances can run it. Concurrency is 2 jobs at a time (`CHECK_IN_AI_JOB_CONCURRENCY`).
 - Failed jobs are retried up to a limit, then marked failed. A sweeper (`requeueMissedJobs`) creates a job for any recent check-in that has none and re-queues failed ones after a delay.
 - The worker runs the insight generation and then the recommendations step for the same check-in.
