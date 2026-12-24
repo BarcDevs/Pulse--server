@@ -38,7 +38,7 @@ console.log([
     line("Model replies", data.reply),
     line("Of them by the fallback model", data.fallback_reply),
     line("User messages", data.user_text),
-    `Passed with suspicion 2-3: ${suspicious} of ${total(suspicion)}`,
+    `Passed with suspicion 2-3: ${suspicious} of ${total(suspicion)} (watch the trend, not a count of misses)`,
     ...data.rules.map(rule =>
         `Rule ${rule.count}x (${rule.check_type}): ${rule.rule}`)
 ].join("\n"))
