@@ -3,6 +3,7 @@ import {
     CHAT_DEFAULT_LOCALE,
     CHAT_PROFILE_VALUE_MAX_LENGTH
 } from '../constants/chat/chat'
+import { CHAT_GUARDRAIL_STATS_PATH } from '../constants/chat/guardrailStats'
 import type { ChatCallContext } from '../lib/chat/chatClient'
 import { callChat } from '../lib/chat/chatClient'
 import { buildCheckinSummary } from '../lib/chat/checkinSummaryBuilder'
@@ -25,6 +26,7 @@ import type {
     ChatMessageType,
     ChatPageType
 } from '../types/data/ChatType'
+import type { GuardrailStats } from '../types/guardrailStats'
 import logger from '../utils/logger'
 
 type UpstreamPage<T> = {
@@ -229,3 +231,15 @@ export const deleteConversation = async (
         context
     })
 }
+
+// Service-level: no user id, the counts are anonymous
+export const getGuardrailStats = async (
+    days: number,
+    requestId: string
+): Promise<GuardrailStats | null> =>
+    callChat<GuardrailStats>({
+        method: 'GET',
+        path: CHAT_GUARDRAIL_STATS_PATH,
+        context: { requestId },
+        query: { days }
+    })
