@@ -188,7 +188,7 @@ report_guardrails() {
     [ "$(hours_since "$report")" -ge "$GUARDRAIL_REPORT_HOURS" ] || return
     fresh=$(bash "$SCRIPT_DIR/guardrail-stats.sh" 7 2> /dev/null) || { log "guardrails: counts not read"; return; }
     if [ "$DRY_RUN" -eq 1 ]; then log "guardrails: report is due"; return; fi
-    bash "$SCRIPT_DIR/ntfy.sh" "Pulse chat guardrails, 7 days" "$(head -n 4 <<< "$fresh")" > /dev/null 2>&1 \
+    bash "$SCRIPT_DIR/ntfy.sh" "Pulse chat guardrails, 7 days" "$(head -n 5 <<< "$fresh")" > /dev/null 2>&1 \
         || { log "guardrails: push failed"; return; }
     printf '%s\n' "$fresh" > "$report"
     log "guardrails: weekly report sent"

@@ -30,11 +30,15 @@ printf '%s' "$RESPONSE" | node -e '
 const { data } = JSON.parse(require("fs").readFileSync(0, "utf8"))
 const line = (label, { passed, failed }) =>
     `${label}: ${failed} failed of ${passed + failed}`
+const suspicion = data.passed_reply_suspicion
+const total = list => list.reduce((sum, { count }) => sum + count, 0)
+const suspicious = total(suspicion.filter(({ score }) => score >= 2))
 console.log([
     `Since ${data.since}`,
     line("Model replies", data.reply),
     line("Of them by the fallback model", data.fallback_reply),
     line("User messages", data.user_text),
+    `Passed with suspicion 2-3: ${suspicious} of ${total(suspicion)}`,
     ...data.rules.map(rule =>
         `Rule ${rule.count}x (${rule.check_type}): ${rule.rule}`)
 ].join("\n"))
