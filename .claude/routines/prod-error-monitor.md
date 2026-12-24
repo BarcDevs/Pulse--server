@@ -193,19 +193,7 @@ write `$WT`'s records. Before committing anything, read `$MAIN/GIT_RULES.md` (th
    `bash C:/Users/66bar/Claude/work/projects/pulse/pulse--server.wt/monitor-records/scripts/monitor/ntfy.sh "Pulse AWS watcher" "<short reason, no log data>"`.
    Same when the run opened or reopened issues: counts and issue numbers only, each number
    prefixed `S#` (the client watcher uses `C#`; public repo, third party). Quiet runs send nothing. A failing script is ignored.
-10. **Chat guardrail report, once a day.** Skip it when
-   `C:/Users/66bar/Claude/work/projects/pulse/.watchers/guardrail-report-day.txt` already holds
-   today's date. Otherwise run `bash "$WT/scripts/monitor/guardrail-stats.sh" 7` and add its report
-   to the final notification: how many model replies failed the guardrail in the last 7 days, how
-   many of them came from the fallback model, how many user messages were blocked, and the rules
-   that matched. `failed` counts harmless refusals too, so say which rule matched most. When at
-   least one model reply failed, also run `ntfy.sh "Pulse AWS watcher" "Guardrails, 7 days:
-   <failed> of <total> model replies failed"` (counts only). Then write today's date to that file.
-   - Report only: no issue, no record, no change to the guardrail phrases.
-   - A non-zero exit means the counts could not be read. Say so in the final notification, leave
-     the date file as it is, and carry on. It never stops the run.
-   - This step also runs on a quiet run with no new errors.
-11. **Final notification** (the second of the run) with a summary: N Known Fixes rows bumped, N new
+10. **Final notification** (the second of the run) with a summary: N Known Fixes rows bumped, N new
    404-pattern hits, N new errors, with the GitHub issue link for each (opened, commented or
    reopened) and its `count` trend. Flag any issue open for 2+ runs with no `approved` label as
    "waiting on you", and quote the new records.
