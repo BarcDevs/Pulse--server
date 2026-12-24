@@ -443,7 +443,7 @@ run covers the gap.
   the phone push and continue with the other source; never fail silently.
 
 
-# Part C: chat (`BarcDevs/Pulse--chat`), CI only
+# Part C: chat (`BarcDevs/Pulse--chat`), CI and guardrail counts
 
 There is no production error source and no `development` branch yet. Read the latest completed run on
 `main` (`gh run list --repo BarcDevs/Pulse--chat --branch main --status completed --limit 1`). Red: if
@@ -451,6 +451,19 @@ an open issue labelled `ci-failure` exists, comment only when the run id is new;
 `[urgent] CI failing on main` with labels `urgent`, `ci-failure`, `needs-human`, `needs-plan`. The body has
 no log text. Never fix and never push to chat's `main`. A rerun for an infra flake follows the same
 rule as in Part A (one `gh run rerun --failed` per run id, tracked in `$WATCHERS/ci-rerun-chat.txt`).
+
+**Guardrail counts, once a week.** The gate reads the counts every 7 days without a model, compares them
+with the 7 days before, and wakes this routine only for an unusual week. Do this step only when the wake
+reason names `guardrails: unusual week`. Read `$WATCHERS/gate/guardrail-report.txt` (this week's counts, the
+`Unusual:` lines and the matched rules; run `bash "$SERVER_WT/scripts/monitor/guardrail-stats.sh" 7` if it is missing), then:
+1. Find what changed: a rule that matches far more than the others, the fallback model, or a chat
+   release that week (`gh run list --repo BarcDevs/Pulse--chat --workflow Deploy --limit 10`). For a rule, read it in
+   `app/guardrails/` and `app/constants/` on `origin/main` of the chat repo. No reply or user text is stored, so never
+   claim that a specific reply was wrong. A good answer to a medical question also scores high.
+2. Open one issue in the chat repo, labels `guardrail` and `needs-plan` (create `guardrail` with
+   `gh label create guardrail --color b60205` if missing), or comment on an open `guardrail` issue. The body has the
+   counts of both weeks and the likely cause, marked `Hypothesis (unverified)` without evidence. No rule text.
+3. Add `guardrails unusual H#<n>` to the push in step 4.
 
 ## Step 2: draft plans (up to `DRAFT_CAP` per run)
 

@@ -181,17 +181,23 @@ check_drafts() {
     [ "$waiting" -gt 0 ] && REASONS+=("drafts: $waiting issue(s) wait for a draft plan")
 }
 
-# Weekly push with the chat guardrail counts. It never wakes the collector and costs no quota.
+# Weekly push with the chat guardrail counts. It costs no quota; only an "Unusual:" line wakes the
+# collector (Part C). The marker file keeps that wake pending through the wake gap.
 # The matched rules stay in gate/guardrail-report.txt: the push carries counts only.
 report_guardrails() {
-    local report="$GATE_DIR/guardrail-report.txt" fresh
+    local report="$GATE_DIR/guardrail-report.txt" marker="$GATE_DIR/guardrail-unusual.txt" fresh
+    [ -f "$marker" ] && REASONS+=("guardrails: unusual week")
     [ "$(hours_since "$report")" -ge "$GUARDRAIL_REPORT_HOURS" ] || return
     fresh=$(bash "$SCRIPT_DIR/guardrail-stats.sh" 7 2> /dev/null) || { log "guardrails: counts not read"; return; }
     if [ "$DRY_RUN" -eq 1 ]; then log "guardrails: report is due"; return; fi
-    bash "$SCRIPT_DIR/ntfy.sh" "Pulse chat guardrails, 7 days" "$(head -n 5 <<< "$fresh")" > /dev/null 2>&1 \
+    bash "$SCRIPT_DIR/ntfy.sh" "Pulse chat guardrails, 7 days" "$(grep -v '^Rule ' <<< "$fresh")" > /dev/null 2>&1 \
         || { log "guardrails: push failed"; return; }
     printf '%s\n' "$fresh" > "$report"
     log "guardrails: weekly report sent"
+    if grep -q '^Unusual:' <<< "$fresh" && [ ! -f "$marker" ]; then
+        touch "$marker"
+        REASONS+=("guardrails: unusual week")
+    fi
 }
 
 report_guardrails
@@ -216,6 +222,7 @@ fi
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 touch "$GATE_DIR/last-wake.txt" "$GATE_DIR/running.lock"
 case " ${REASONS[*]} " in *drafts:*) touch "$GATE_DIR/draft-wake.txt" ;; esac
+case " ${REASONS[*]} " in *guardrails:*) rm -f "$GATE_DIR/guardrail-unusual.txt" ;; esac
 trap 'rm -f "$GATE_DIR/running.lock"' EXIT
 RUN_ID="$(date +%Y%m%dT%H%M%S)-collector"
 STARTED_AT="$(date +%Y-%m-%dT%H:%M:%S%:z)"
