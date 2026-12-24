@@ -645,6 +645,8 @@ Counts the chat guardrail results of the last `days` (1 to 365, default 7), toda
 
 `reply` includes the fallback model's replies. `failed` means a keyword rule matched. `passed_reply_suspicion` counts the replies that passed by a rule-based score from 0 to 3: high means worth a look, not wrong.
 
+> **Worth knowing:** a good answer to a medical question also scores high. Follow how the number changes from week to week; do not read it as the number of misses.
+
 **Errors:** `400` invalid `days` · `401` missing or wrong secret · `429` too many requests · `502`/`503` chat failed or is off
 
 ---
