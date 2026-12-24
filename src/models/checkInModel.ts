@@ -1,3 +1,4 @@
+import type { Prisma as PrismaTypes } from '../../prisma/generated/prisma/client'
 import { CheckInAiJobStatus } from '../../prisma/generated/prisma/enums'
 import { errorFactory } from '../errors/factory/ErrorFactory'
 import type {
@@ -97,11 +98,12 @@ export const createCheckIn = async (
     data: NewCheckInType,
     profileId: string,
     checkInDate: Date,
-    createdAt?: Date
+    createdAt?: Date,
+    db: PrismaTypes.TransactionClient = Prisma
 ): Promise<CheckInType> => {
     const { userId: _userId, ...checkInData } = data
 
-    return toCheckIn(await Prisma.dailyCheckIn.create({
+    return toCheckIn(await db.dailyCheckIn.create({
         data: {
             ...checkInData,
             checkInDate,
@@ -116,9 +118,10 @@ export const updateCheckIn = async (
     profileId: string,
     checkInDate: Date,
     data: Omit<UpdateCheckInType, 'userId'>,
-    updatedAt?: Date
+    updatedAt?: Date,
+    db: PrismaTypes.TransactionClient = Prisma
 ): Promise<CheckInType> =>
-    toCheckIn(await Prisma.dailyCheckIn.update({
+    toCheckIn(await db.dailyCheckIn.update({
         where: {
             profileId_checkInDate: {
                 profileId,

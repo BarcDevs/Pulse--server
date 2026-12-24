@@ -47,6 +47,8 @@ describe('Check-in Routes', () => {
                 userId: 'test-user-id-123',
                 ...args.data
             })) as never)
+        prismaMock.checkInAiJob.upsert
+            .mockResolvedValue({ id: 'test-job-id-123' } as never)
     })
 
     // ==================== GET CHECK-INS ====================

@@ -28,7 +28,7 @@ Rejected, with the reason:
 
 ## 2a. The job table as the outbox (C1, 23 Nov)
 
-The table `CheckInAiJob` already is the outbox: one row per check-in (`checkInId` is unique), written by `enqueueJob` and read by `claimNextJob`. Its statuses map to the four outbox states like this:
+The table `CheckInAiJob` already is the outbox: one row per check-in (`checkInId` is unique), written by `enqueueJob` (in the same transaction as the check-in itself) and read by `claimNextJob`. Its statuses map to the four outbox states like this:
 
 | Outbox state | Today's row | How the code tells |
 |---|---|---|

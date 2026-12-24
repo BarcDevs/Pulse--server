@@ -27,30 +27,30 @@ import type {
     UpdateCheckInType
 } from '../types/data/CheckInType'
 import type { CheckInQuery } from '../types/query'
-import { toLoggableError } from '../utils/loggableError'
-import logger from '../utils/logger'
+import db from '../utils/prismaClient'
 
 import { isBrokerBackend, tryPublishJob } from './checkInAiQueueService'
 
-// The check-in is already saved when this runs: a queue failure must not fail
-// the request. Without a job the check-in simply reads as 'ready' with no insights.
-const queueAiJob = async (
-    checkInId: string,
-    userId: string
+// The check-in and its AI job are saved in one transaction, so a saved version
+// always has a job that will process it
+const saveWithAiJob = async (
+    userId: string,
+    withJob: boolean,
+    save: (db: Prisma.TransactionClient) => Promise<CheckInType>
 ): Promise<void> => {
-    try {
-        const jobId = await checkInAiJobModel.enqueueJob(checkInId, userId)
+    const jobId = await db.$transaction(
+        async (tx: Prisma.TransactionClient) => {
+            const { id } = await save(tx)
 
-        // Not awaited: the row is the record, publishing only speeds it up, and
-        // the sweeper publishes what this misses
-        if (jobId && isBrokerBackend()) void tryPublishJob(jobId)
-    } catch (err: unknown) {
-        logger.error('Failed to queue check-in AI job', {
-            userId,
-            checkInId,
-            error: toLoggableError(err)
-        })
-    }
+            return withJob
+                ? checkInAiJobModel.enqueueJob(id, userId, tx)
+                : null
+        }
+    )
+
+    // Not awaited: the row is the record, publishing only speeds it up, and
+    // the sweeper publishes what this misses
+    if (jobId && isBrokerBackend()) void tryPublishJob(jobId)
 }
 
 export const getCheckIns = async (
@@ -84,20 +84,6 @@ export const assertGuestCheckInAllowance = async (
         )
 }
 
-// A guest gets insights for the first submission only: every edit would queue
-// another AI run, and guests cost nothing to create
-const queueAiJobUnlessGuest = (
-    checkInId: string,
-    userId: string,
-    options: CheckInOptions
-): Promise<void> =>
-    options.isGuest
-        ? Promise.resolve()
-        : queueAiJob(
-            checkInId,
-            userId
-        )
-
 export const createCheckIn = async (
     data: NewCheckInType,
     options: CheckInOptions = {}
@@ -119,19 +105,21 @@ export const createCheckIn = async (
     )
         await assertGuestCheckInAllowance(profileId)
 
-    if (existing) {
+    const updateToday = async () => {
         const { userId: _userId, ...updateData } = data
-        await checkInModel.updateCheckIn(
-            profileId,
-            checkInDate,
-            updateData,
-            createdAt
-        )
 
-        await queueAiJobUnlessGuest(
-            existing.id,
+        // A guest gets insights for the first submission only: every edit would
+        // queue another AI run, and guests cost nothing to create
+        await saveWithAiJob(
             data.userId,
-            options
+            !options.isGuest,
+            (tx) => checkInModel.updateCheckIn(
+                profileId,
+                checkInDate,
+                updateData,
+                createdAt,
+                tx
+            )
         )
 
         const checkIn = await checkInModel
@@ -140,44 +128,38 @@ export const createCheckIn = async (
         return { checkIn: checkIn!, created: false }
     }
 
+    if (existing) return updateToday()
+
     try {
-        const checkIn = await checkInModel.createCheckIn(
-            data,
-            profileId,
-            checkInDate,
-            createdAt
+        await saveWithAiJob(
+            data.userId,
+            true,
+            (tx) => checkInModel.createCheckIn(
+                data,
+                profileId,
+                checkInDate,
+                createdAt,
+                tx
+            )
         )
-
-        await checkInModel.updateUserLastCheckIn(data.userId)
-        await queueAiJob(checkIn.id, data.userId)
-
-        const checkInWithInsights = await checkInModel
-            .findTodayCheckIn(profileId, checkInDate)
-
-        return { checkIn: checkInWithInsights!, created: true }
     } catch (err: unknown) {
+        // Another request created today's check-in first. Its transaction is
+        // over, so the update runs in a new one
         if (
             err instanceof Prisma.PrismaClientKnownRequestError
             && err.code === 'P2002'
-        ) {
-            const { userId: _userId, ...updateData } = data
-            await checkInModel.updateCheckIn(
-                profileId,
-                checkInDate,
-                updateData,
-                createdAt
-            )
-            const checkIn = await checkInModel
-                .findTodayCheckIn(profileId, checkInDate)
-            await queueAiJobUnlessGuest(
-                checkIn!.id,
-                data.userId,
-                options
-            )
-            return { checkIn: checkIn!, created: false }
-        }
+        )
+            return updateToday()
+
         throw err
     }
+
+    await checkInModel.updateUserLastCheckIn(data.userId)
+
+    const checkIn = await checkInModel
+        .findTodayCheckIn(profileId, checkInDate)
+
+    return { checkIn: checkIn!, created: true }
 }
 
 export const updateCheckIn = async (
@@ -197,18 +179,18 @@ export const updateCheckIn = async (
 
     const { userId, ...updateData } = data
 
-    await checkInModel.updateCheckIn(
-        profileId,
-        checkInDate,
-        updateData,
-        updatedAt
+    await saveWithAiJob(
+        userId,
+        !options.isGuest,
+        (tx) => checkInModel.updateCheckIn(
+            profileId,
+            checkInDate,
+            updateData,
+            updatedAt,
+            tx
+        )
     )
     await checkInModel.updateUserLastCheckIn(userId)
-    await queueAiJobUnlessGuest(
-        existing.id,
-        userId,
-        options
-    )
 
     const fetchedCheckIn = await checkInModel
         .findTodayCheckIn(profileId, checkInDate)

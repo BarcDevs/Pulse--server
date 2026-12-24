@@ -2,8 +2,10 @@ import supertest from 'supertest'
 
 import { serverConfig } from '../../../config'
 import App from '../../app'
+import { CHECK_IN_AI_JOB_STALE_MS } from '../../constants/checkInAiJob'
 import { dayInMs, minuteInMs } from '../../constants/time'
 import * as aiInsightModel from '../../models/aiInsightModel'
+import * as jobModel from '../../models/checkInAiJobModel'
 import { generateInsight } from '../../services/aiInsightGeneratorService'
 import { drainJobs } from '../../services/checkInAiWorkerService'
 import * as checkInService from '../../services/checkInService'
@@ -250,5 +252,131 @@ describe('Check-in AI races (integration)', () => {
 
             expect(violations).toEqual([])
         }, ROUNDS_TIMEOUT_MS)
+    })
+
+    describe('saving a check-in together with its job', () => {
+        const failAfterEnqueue = () => {
+            const enqueue = jobModel.enqueueJob
+            jest.spyOn(jobModel, 'enqueueJob')
+                .mockImplementation(async (...args) => {
+                    await enqueue(...args)
+                    throw new Error('enqueue failed')
+                })
+        }
+
+        const failBeforeEnqueue = () => {
+            jest.spyOn(jobModel, 'enqueueJob')
+                .mockRejectedValue(new Error('enqueue failed'))
+        }
+
+        const paths = {
+            'POST on a day that has a check-in': checkInService.createCheckIn,
+            PATCH: checkInService.updateCheckIn
+        }
+
+        it('saves no check-in when its job cannot be saved', async () => {
+            const userId = await createUser()
+            failBeforeEnqueue()
+
+            await expect(checkInService.createCheckIn({
+                userId,
+                ...GOOD_DAY,
+                activities: ['v1']
+            })).rejects.toThrow('enqueue failed')
+
+            expect(await Prisma.dailyCheckIn.count()).toBe(0)
+        })
+
+        it.each(Object.entries(paths))(
+            '%s: keeps the old version when its job cannot be saved',
+            async (_name, edit) => {
+                const userId = await createUser()
+                await checkInService.createCheckIn({
+                    userId,
+                    ...GOOD_DAY,
+                    activities: ['v1']
+                })
+                await drainJobs()
+                failBeforeEnqueue()
+
+                await expect(edit({
+                    userId,
+                    ...ORDINARY_DAY,
+                    activities: ['v2']
+                })).rejects.toThrow('enqueue failed')
+
+                const { activities } = await Prisma.dailyCheckIn.findFirstOrThrow()
+                expect(activities).toEqual(['v1'])
+            }
+        )
+
+        it.each(Object.entries(paths))(
+            '%s: rolls the job back with the check-in',
+            async (_name, edit) => {
+                const userId = await createUser()
+                await checkInService.createCheckIn({
+                    userId,
+                    ...GOOD_DAY,
+                    activities: ['v1']
+                })
+                await drainJobs()
+                failAfterEnqueue()
+
+                await expect(edit({
+                    userId,
+                    ...ORDINARY_DAY,
+                    activities: ['v2']
+                })).rejects.toThrow('enqueue failed')
+
+                const { status } = await Prisma.checkInAiJob.findFirstOrThrow()
+                expect(status).toBe('DONE')
+            }
+        )
+
+        it('creates one check-in and one job from parallel first submissions', async () => {
+            const userId = await createUser()
+            const violations: string[] = []
+
+            for (let round = 0; round < ROUNDS; round += 1) {
+                await Prisma.dailyCheckIn.deleteMany()
+
+                const results = await Promise.allSettled(Array.from(
+                    { length: PARALLEL_REQUESTS },
+                    (_, index) => checkInService.createCheckIn({
+                        userId,
+                        ...GOOD_DAY,
+                        activities: [`${round}-${index}`]
+                    })
+                ))
+                const saved = results
+                    .filter((result) => result.status === 'fulfilled')
+                const created = saved
+                    .filter(({ value }) => value.created)
+                const checkIns = await Prisma.dailyCheckIn.count()
+                const jobs = await Prisma.checkInAiJob.findMany()
+
+                if (
+                    saved.length !== PARALLEL_REQUESTS
+                    || created.length !== 1
+                    || checkIns !== 1
+                    || jobs.length !== 1
+                    || jobs[0].status !== 'PENDING'
+                )
+                    violations.push(
+                        `saved ${saved.length}, created ${created.length}, `
+                        + `check-ins ${checkIns}, jobs ${jobs.length}`
+                    )
+            }
+
+            expect(violations).toEqual([])
+        }, ROUNDS_TIMEOUT_MS)
+
+        it('hands out the job of a saved check-in at once', async () => {
+            const userId = await createUser()
+            await checkInService.createCheckIn({ userId, ...GOOD_DAY })
+
+            expect(await jobModel.claimNextJob(CHECK_IN_AI_JOB_STALE_MS))
+                .not.toBeNull()
+        })
     })
 })

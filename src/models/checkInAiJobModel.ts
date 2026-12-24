@@ -20,9 +20,10 @@ export type ClaimedCheckInAiJob = {
 // Returns the job id, which is what the broker message carries.
 export const enqueueJob = async (
     checkInId: string,
-    userId: string
+    userId: string,
+    db: PrismaNamespace.TransactionClient = Prisma
 ): Promise<string> => {
-    const job = await Prisma.checkInAiJob.upsert({
+    const job = await db.checkInAiJob.upsert({
         where: { checkInId },
         create: {
             checkInId,
