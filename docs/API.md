@@ -546,7 +546,7 @@ Returns the ticket as above plus `replies` (oldest first): `{ id, ticketId, body
 ### `GET /claude/tickets`
 > Server-to-server. Requires `Authorization: Bearer <SUPPORT_READER_SECRET>`. Rate limited: 30 valid reads per 15 minutes in total, and 10 failed (401) attempts per 15 minutes per IP (requests with a valid secret are never counted)
 
-For the Claude support-ticket reader. The credential is accepted on this route only, and no other credential works here. Same `status`, `limit` and `cursor` query as `GET /tickets`.
+For the Claude support-ticket reader. The credential is accepted on the reader routes only (this one, the single ticket and `GET /chat/claude/guardrail-stats`), and no other credential works here. Same `status`, `limit` and `cursor` query as `GET /tickets`.
 
 **Response `200`**
 ```json
@@ -619,6 +619,32 @@ Returns the models running now. Names only, never keys. Always `200`.
 ```
 
 `checkIn.chain` is the order the server tries providers (primary first, providers without an API key are left out). `chat.status` is `ok`, `disabled` (chat service not configured) or `unavailable` (no answer within 3 seconds); `primary` and `fallback` (`null` when none) exist only with `ok`.
+
+---
+
+## Chat, Claude reader — `/api/{version}/chat`
+
+### `GET /claude/guardrail-stats`
+> Server-to-server. Requires `Authorization: Bearer <SUPPORT_READER_SECRET>`, with the same rate limits as `GET /support/claude/tickets`
+
+Counts the chat guardrail results of the last `days` (1 to 365, default 7), today included. Anonymous: no user, conversation or text.
+
+**Response `200`**
+```json
+{
+  "data": {
+    "since": "2026-12-18",
+    "user_text": { "passed": 9, "failed": 1 },
+    "reply": { "passed": 8, "failed": 1 },
+    "fallback_reply": { "passed": 0, "failed": 0 },
+    "rules": [{ "check_type": "reply", "rule": "diagnosis", "count": 1 }]
+  }
+}
+```
+
+`reply` includes the fallback model's replies. `failed` means a keyword rule matched, so it includes harmless refusals.
+
+**Errors:** `400` invalid `days` · `401` missing or wrong secret · `429` too many requests · `502`/`503` chat failed or is off
 
 ---
 

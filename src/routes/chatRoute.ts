@@ -5,6 +5,7 @@ import {
     deleteChatConversation,
     getChatConversations,
     getChatMessages,
+    getGuardrailStatsForReader,
     renameChatConversation,
     sendChatMessage
 } from '../controllers/chatController'
@@ -13,7 +14,12 @@ import {
     extractCsrfToken
 } from '../middlewares/csrf'
 import { isAuthenticated } from '../middlewares/isAuthenticated'
-import { chatMessageRateLimiter } from '../middlewares/rateLimiting'
+import {
+    chatMessageRateLimiter,
+    supportReaderFailedAuthLimiter,
+    supportReaderRateLimiter
+} from '../middlewares/rateLimiting'
+import { supportReaderAuth } from '../middlewares/supportReaderAuth'
 
 const router = Router()
 
@@ -246,6 +252,46 @@ router.route('/conversations/:conversationId').delete(
     extractCsrfToken,
     csrfMiddleware,
     deleteChatConversation
+)
+
+/**
+ * @swagger
+ * /chat/claude/guardrail-stats:
+ *   get:
+ *     summary: Count the chat guardrail results for the Claude reader
+ *     description: >
+ *       Server-to-server. Requires `Authorization Bearer` with
+ *       SUPPORT_READER_SECRET, the same credential and rate limits as
+ *       /support/claude/tickets. Returns anonymous counts: checks that passed
+ *       and failed, and the rules that matched. No user, conversation or text.
+ *     tags: [Chat]
+ *     parameters:
+ *       - in: query
+ *         name: days
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 365
+ *           default: 7
+ *     responses:
+ *       200:
+ *         description: Counts of the last days, today included
+ *       400:
+ *         description: Invalid query
+ *       401:
+ *         description: Missing or wrong secret
+ *       429:
+ *         description: Too many valid reads, or too many failed attempts from this IP
+ *       502:
+ *         description: The chat service failed
+ *       503:
+ *         description: Chat is off or unreachable
+ */
+router.route('/claude/guardrail-stats').get(
+    supportReaderFailedAuthLimiter,
+    supportReaderAuth,
+    supportReaderRateLimiter,
+    getGuardrailStatsForReader
 )
 
 export default router

@@ -13,6 +13,8 @@ import {
 } from '../schemas/chat/chatQuerySchema'
 import type { ContinueConversationType } from '../schemas/chat/continueConversationSchema'
 import { continueConversationSchema } from '../schemas/chat/continueConversationSchema'
+import type { GuardrailStatsQueryType } from '../schemas/chat/guardrailStatsQuerySchema'
+import { guardrailStatsQuerySchema } from '../schemas/chat/guardrailStatsQuerySchema'
 import { idempotencyKeySchema } from '../schemas/chat/idempotencyKeySchema'
 import type { RenameConversationType } from '../schemas/chat/renameConversationSchema'
 import { renameConversationSchema } from '../schemas/chat/renameConversationSchema'
@@ -180,5 +182,24 @@ export const deleteChatConversation = async (
         res,
         null,
         'Conversation deleted'
+    )
+}
+
+export const getGuardrailStatsForReader = async (
+    req: Request,
+    res: Response
+) => {
+    const { days } = validateAndExtract<GuardrailStatsQueryType>(
+        guardrailStatsQuerySchema,
+        req.query
+    )
+
+    successResponse(
+        res,
+        await chatService.getGuardrailStats(
+            days,
+            req.requestId ?? crypto.randomUUID()
+        ),
+        'Guardrail stats fetched'
     )
 }
