@@ -2,9 +2,9 @@
   "schema": 1,
   "routine": "fixer",
   "profile": "client",
-  "runId": "20261224T110005-fixer-client",
-  "startedAt": "2026-12-24T11:00:05+02:00",
-  "finishedAt": "2026-12-24T11:05:00+02:00",
+  "runId": "20261224T140005-fixer-client",
+  "startedAt": "2026-12-24T14:00:05+02:00",
+  "finishedAt": "2026-12-24T14:08:00+02:00",
   "outcome": "partial",
   "parts": [
     {
