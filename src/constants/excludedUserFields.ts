@@ -7,7 +7,6 @@ export const excludedUserFields: (keyof ServerUserType)[] = [
     'resetPasswordAttempts',
     'passwordUpdatedAt',
     'deletedAt',
-    'purgeStartedAt',
     'confirmEmailOTP',
     'confirmEmailExpiration',
     'confirmEmailAttempts',

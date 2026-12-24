@@ -377,10 +377,7 @@ describe('Auth Service', () => {
             await login('test@test.com', 'Password123!', false)
 
             expect(prismaMock.user.updateMany).toHaveBeenCalledWith({
-                where: {
-                    id: mockUser.id,
-                    purgeStartedAt: null
-                },
+                where: { id: mockUser.id },
                 data: {
                     active: true,
                     deletedAt: null,
@@ -389,7 +386,7 @@ describe('Auth Service', () => {
             })
         })
 
-        it('refuses an account the purge has claimed', async () => {
+        it('refuses an account purged since it was read', async () => {
             prismaMock.user.updateMany.mockResolvedValue({ count: 0 })
             prismaMock.user.findFirst.mockResolvedValue(createMockUser({
                 active: false,

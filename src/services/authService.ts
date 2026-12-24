@@ -152,7 +152,7 @@ export const isEmailTaken = async (
 export const restoreIfPendingDeletion = async (
     user: ServerUserType
 ): Promise<void> => {
-    // An account the purge has claimed is gone, and answers like one
+    // An account purged since it was read answers like an unknown one
     if (
         !user.active
         && !await authModel.restoreUser(user.id)
