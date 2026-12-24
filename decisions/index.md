@@ -150,6 +150,7 @@ Repo tooling decisions — git hooks, husky wiring, commit conventions.
 | 02/12/2026 | Document manual junction sync for shared skills in each repo's CLAUDE.md |
 | 03/12/2026 | Non-production changes stay local and ship with the next production-affecting change |
 | 09/12/2026 | Claude may add ship-ok in interactive sessions after green checks |
+| 24/12/2026 | Stay on Prisma 7 for now, follow Prisma 8 |
 
 ## Chat Country — [[decisions/chat-country]]
 Auto-recorded decisions.

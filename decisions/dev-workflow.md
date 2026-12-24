@@ -151,3 +151,13 @@ context in this topic — not routinely.
 **Why over alternatives:** Bar, 09/12/2026: ship-ok is meant for routines pushing fixes alone; in an interactive session Bar already sees the change, so it is not a separate review. Not green means not ship-ok.
 
 **Source:** Bar, interactive session, 2026-12-09
+
+## 24/12/2026 — Stay on Prisma 7 for now, follow Prisma 8
+
+**Decision:** The server stays on Prisma 7. The weekly cloud routine "Pulse Stack Update Check" follows Prisma 8 and reports when a trial on one small route is worth doing. Outdated packages inside the Prisma 7 CLI are updated with npm `overrides` (`effect`, `mysql2`) instead of a major upgrade.
+
+**Why over alternatives:** Prisma 8.0.1, the first stable release, came out on 2026-12-22 and is a new ORM: queries, transactions, error codes and migration history all change. Prisma 7 is supported until 2028-06-22, so there is no time pressure.
+
+**Rejected:** Migrating to Prisma 8 now; waiting for `@prisma/client` 8.x, which does not exist.
+
+**Source:** Bar, 2026-12-24, in chat: "אז תוסיף משימה לרוטינה שבודקת את ה-dependencies, לעקוב אחרי זה", and "כן" to adding the overrides.
