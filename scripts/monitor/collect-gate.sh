@@ -34,6 +34,7 @@ DRAFT_WAKE_GAP_HOURS=6   # an issue still waiting for a draft wakes the collecto
 RUN_TIMEOUT_MIN=90       # a collector run is killed after this long
 QUIET_START_HOUR=0      # no collector wake from this local hour (Bar is asleep and cannot answer) ...
 QUIET_END_HOUR=7         # ... until this local hour; work found at night waits for the morning
+GUARDRAIL_REPORT_HOURS=168 # the chat guardrail counts of the last 7 days are pushed once a week
 LOCK_STALE_MIN=120       # a lock file younger than this means another run is working
 SENTRY_ORG="barcdevs"
 SENTRY_PROJECT="pulse-client"
@@ -180,6 +181,20 @@ check_drafts() {
     [ "$waiting" -gt 0 ] && REASONS+=("drafts: $waiting issue(s) wait for a draft plan")
 }
 
+# Weekly push with the chat guardrail counts. It never wakes the collector and costs no quota.
+# The matched rules stay in gate/guardrail-report.txt: the push carries counts only.
+report_guardrails() {
+    local report="$GATE_DIR/guardrail-report.txt" fresh
+    [ "$(hours_since "$report")" -ge "$GUARDRAIL_REPORT_HOURS" ] || return
+    fresh=$(bash "$SCRIPT_DIR/guardrail-stats.sh" 7 2> /dev/null) || { log "guardrails: counts not read"; return; }
+    if [ "$DRY_RUN" -eq 1 ]; then log "guardrails: report is due"; return; fi
+    bash "$SCRIPT_DIR/ntfy.sh" "Pulse chat guardrails, 7 days" "$(head -n 4 <<< "$fresh")" > /dev/null 2>&1 \
+        || { log "guardrails: push failed"; return; }
+    printf '%s\n' "$fresh" > "$report"
+    log "guardrails: weekly report sent"
+}
+
+report_guardrails
 check_server_logs
 check_sentry
 check_feedback
