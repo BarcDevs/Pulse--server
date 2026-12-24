@@ -19,3 +19,11 @@ gap_passed() { # file hours -> success when at least that many hours (less the s
 beat_due() { # file -> success when the last quiet heartbeat is from an earlier hourly check
     [ "$(minutes_since "$1")" -ge "$BEAT_GAP_MIN" ]
 }
+
+# The newest completed run on a branch, as "<id> <conclusion>". A failed "Held release check"
+# only means a release PR waits for the owner's ship-ok, so it is not CI and is skipped.
+LATEST_CI_JQ='[.[] | select(.name != "Held release check")][0] | "\(.databaseId) \(.conclusion)"'
+latest_ci_run() { # repo branch
+    gh run list --repo "$1" --branch "$2" --status completed --limit 20 \
+        --json databaseId,conclusion,name --jq "$LATEST_CI_JQ"
+}

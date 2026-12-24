@@ -159,8 +159,7 @@ check_feedback() {
 # --- 4. CI: the latest completed run is red and this gate has not seen its id ----------------
 check_ci() { # repo branch label
     local out id conclusion seen="$GATE_DIR/ci-seen.txt"
-    out=$(gh run list --repo "$1" --branch "$2" --status completed --limit 1 --json databaseId,conclusion \
-        --jq '.[0] | "\(.databaseId) \(.conclusion)"' 2> /dev/null) || { log "ci $3: gh call failed"; return; }
+    out=$(latest_ci_run "$1" "$2" 2> /dev/null) || { log "ci $3: gh call failed"; return; }
     id="${out%% *}"; conclusion="${out#* }"
     [ "$conclusion" = "failure" ] || return
     touch "$seen"

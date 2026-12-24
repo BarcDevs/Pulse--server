@@ -78,6 +78,41 @@ describe('gate-lib.sh', () => {
         })
     })
 
+    describe('latest_ci_run', () => {
+        // A fake gh that answers `gh run list` with canned runs (newest first) and
+        // applies the real --jq filter with jq
+        const fakeGh = (runs: object[]): Record<string, string> => {
+            const bin = path.join(dir, 'bin')
+            fs.mkdirSync(bin)
+            fs.writeFileSync(path.join(dir, 'runs.json'), JSON.stringify(runs))
+            fs.writeFileSync(path.join(bin, 'gh'), [
+                '#!/bin/bash',
+                'filter=""',
+                'while [ $# -gt 0 ]; do [ "$1" = "--jq" ] && filter="$2"; shift; done',
+                `jq -r "$filter" "${toPosix(path.join(dir, 'runs.json'))}"`
+            ].join('\n'), { mode: 0o755 })
+            return { PATH: `${toPosix(bin)}:${process.env.PATH ?? ''}` }
+        }
+
+        it('skips a failed held release check, which only waits for ship-ok', () => {
+            const env = fakeGh([
+                { databaseId: 3, conclusion: 'failure', name: 'Held release check' },
+                { databaseId: 2, conclusion: 'success', name: 'CI' }
+            ])
+
+            expect(runLib('latest_ci_run BarcDevs/Pulse--server development', env).stdout.trim()).toBe('2 success')
+        })
+
+        it('still reports a real CI failure', () => {
+            const env = fakeGh([
+                { databaseId: 5, conclusion: 'failure', name: 'CI' },
+                { databaseId: 4, conclusion: 'failure', name: 'Held release check' }
+            ])
+
+            expect(runLib('latest_ci_run BarcDevs/Pulse--server development', env).stdout.trim()).toBe('5 failure')
+        })
+    })
+
     describe('the gates', () => {
         it.each(gatePaths)('%s uses the shared helpers, not a whole-hour floor', (gatePath) => {
             const text = fs.readFileSync(gatePath, 'utf8')
