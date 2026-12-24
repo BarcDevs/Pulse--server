@@ -241,7 +241,12 @@ Server settings (all optional; the defaults keep today's behaviour):
 | `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Empty host: Redis off (in-process rate-limit counters, no cache). The deploy script sets host and password when the secret `pulse/app/REDIS_PASSWORD` exists |
 | `RABBITMQ_HOST`, `RABBITMQ_NODE_PASSWORD` | Empty host: no broker |
 | `JOB_BACKEND` | `postgres` (default, the polling worker) or `rabbitmq`. `rabbitmq` without a broker host is ignored, so jobs never lose their worker. In production the deploy script reads it from the Parameter Store value `/pulse/job-backend` (anything but `rabbitmq` counts as `postgres`) and passes it, with `RABBITMQ_HOST=rabbitmq` and `RABBITMQ_NODE_PASSWORD`, only when the secret `pulse/app/RABBITMQ_NODE_PASSWORD` exists. To go back to the polling worker: set the value to `postgres` and redeploy |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | Full address traces are sent to. Empty: tracing is off and its code is not loaded. **Not set in production** |
+| `OTEL_EXPORTER_OTLP_TRACES_HEADERS` | Headers for that address, for example its key. A secret |
+| `OTEL_TRACES_SAMPLER_ARG` | Share of requests recorded, 0 to 1. Default 0.1 |
 | `JOB_CONSUMER_CONCURRENCY` | Jobs in flight at once through the broker (default 12, from the load test) |
+
+Tracing: only the attributes listed in `src/constants/tracing.ts` leave the process (route, status, table and queue names, times), never addresses, query strings, SQL or error texts. Trace ids sent by callers are ignored. It adds about 20 MB to the server. With the trace server down requests are not affected.
 
 Failure behaviour: with Redis down the cache reads Postgres and the rate limiters count in memory (logged once per outage). With the broker down the check-in still saves, the job row stays pending, and the sweeper publishes it when the broker is back. To go back to the polling worker, unset `JOB_BACKEND` and redeploy. The queue's design and the load test table are in `docs/RABBITMQ-JOB-QUEUE.md`.
 

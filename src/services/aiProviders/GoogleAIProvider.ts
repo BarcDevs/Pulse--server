@@ -2,6 +2,7 @@ import {
     aiConfig,
     aiGenerationConfig
 } from '../../../config'
+import { tracedFetch } from '../../lib/tracing/tracedFetch'
 import logger from '../../utils/logger'
 
 import {
@@ -38,7 +39,7 @@ export class GoogleAIProvider extends AIProvider {
 
         // Key in a header, not the URL, so it can't end up in proxy or
         // access logs that record query strings
-        const response = await fetch(url, {
+        const response = await tracedFetch(url, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -63,7 +64,7 @@ export class GoogleAIProvider extends AIProvider {
             signal: AbortSignal.timeout(
                 input.timeoutMs ?? aiGenerationConfig.timeoutMs
             )
-        })
+        }, { name: 'google generate', isInternal: false })
 
         if (!response.ok) {
             let errorMsg = 'Unknown error'

@@ -4,6 +4,7 @@ import { PrismaPg } from '@prisma/adapter-pg'
 
 import { databaseConfig, env, isDev } from '../../config'
 import { PrismaClient } from '../../prisma/generated/prisma/client'
+import { recordQuerySpan } from '../lib/tracing/recordQuerySpan'
 
 import logger from './logger'
 
@@ -68,6 +69,8 @@ export const getPrismaClient = (): PrismaClient => {
         // Only the SQL text (placeholders, no bound values) and timing are
         // logged, so row data never reaches the logs.
         baseClient.$on('query', (event) => {
+            recordQuerySpan(event)
+
             if (event.duration >= databaseConfig.slowQueryMs) {
                 logger.warn('Slow database query', {
                     durationMs: event.duration,

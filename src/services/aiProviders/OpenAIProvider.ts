@@ -2,6 +2,7 @@ import {
     aiConfig,
     aiGenerationConfig
 } from '../../../config'
+import { tracedFetch } from '../../lib/tracing/tracedFetch'
 import logger from '../../utils/logger'
 
 import {
@@ -27,7 +28,7 @@ export class OpenAIProvider extends AIProvider {
     ): Promise<GenerateContentOutput> {
         this.validateConfiguration()
 
-        const response = await fetch(
+        const response = await tracedFetch(
             `${aiConfig.openaiBaseUrl}/chat/completions`,
             {
                 method: 'POST',
@@ -49,7 +50,8 @@ export class OpenAIProvider extends AIProvider {
                 signal: AbortSignal.timeout(
                     aiGenerationConfig.timeoutMs
                 )
-            }
+            },
+            { name: 'openai generate', isInternal: false }
         )
 
         if (!response.ok) {

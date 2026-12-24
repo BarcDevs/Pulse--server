@@ -64,4 +64,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
 #   docker build --target builder -t app:migrate .
 #   docker run --rm --env-file .env app:migrate npm run release
 # before rolling out this image.
-CMD ["node", "src/app.js"]
+CMD ["node", "--require", "./src/tracing.js", "src/app.js"]

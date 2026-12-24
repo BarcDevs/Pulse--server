@@ -2,6 +2,7 @@ import {
     aiConfig,
     aiGenerationConfig
 } from '../../../config'
+import { tracedFetch } from '../../lib/tracing/tracedFetch'
 import logger from '../../utils/logger'
 
 import {
@@ -28,7 +29,7 @@ export class AnthropicProvider extends AIProvider {
     ): Promise<GenerateContentOutput> {
         this.validateConfiguration()
 
-        const response = await fetch(
+        const response = await tracedFetch(
             'https://api.anthropic.com/v1/messages',
             {
                 method: 'POST',
@@ -51,7 +52,8 @@ export class AnthropicProvider extends AIProvider {
                 signal: AbortSignal.timeout(
                     aiGenerationConfig.timeoutMs
                 )
-            }
+            },
+            { name: 'anthropic generate', isInternal: false }
         )
 
         if (!response.ok) {

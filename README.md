@@ -714,6 +714,8 @@ Optional flags, both default off: `RAG_ENABLED` (post embeddings and search by m
 
 Required: `SERVER_API_VERSION` (no default). Optional chat: `CHAT_SERVICE_URL` (for example `http://chat:8080`), `CHAT_SERVICE_API_VERSION` (the chat service's own API version, same value as its `CHAT_API_VERSION`; both URL and version must be set for chat to be on) and `CHAT_INTERNAL_API_KEY` (same value as the chat service). Chat events also need `REDIS_HOST`.
 
+Optional tracing (OpenTelemetry): set `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` and each request is recorded as one trace, with its database queries, queue messages and calls to chat and the AI models. Locally: `docker compose -f docker-compose.dev.yml --profile tracing up -d`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://localhost:4318/v1/traces`, `OTEL_TRACES_SAMPLER_ARG=1`, then http://localhost:16687. Details in `docs/DEPLOYMENT.md`.
+
 `DATABASE_URL` needs `?uselibpqcompat=true&sslmode=require` appended — RDS enforces
 SSL by default, and omitting it fails with a misleading Prisma "denied access" error.
 
