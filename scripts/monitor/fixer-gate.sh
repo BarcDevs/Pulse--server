@@ -41,7 +41,6 @@ export GIT_TERMINAL_PROMPT=0
 
 # shellcheck source=gate-lib.sh
 source "$SCRIPT_DIR/gate-lib.sh"
-hours_since() { [ -f "$1" ] || { echo 9999; return; }; echo $(( ( $(date +%s) - $(date -r "$1" +%s) ) / 3600 )); }
 fresh_lock() { [ -f "$1" ] && [ -n "$(find "$1" -mmin -"$LOCK_STALE_MIN" 2>/dev/null)" ]; }
 
 # Run status on GitHub (branch monitor/status, see writeStatus.ts). A failure is logged, never fatal.
@@ -91,7 +90,7 @@ N=$(gh pr list --repo "$REPO" --state open --author "app/dependabot" --json numb
 if [ ${#REASONS[@]} -eq 0 ]; then log "quiet: nothing for the fixer"; beat false; exit 0; fi
 log "work found: ${REASONS[*]}"
 if [ "$DRY_RUN" -eq 1 ]; then log "dry run: fixer not started"; exit 0; fi
-if [ "$(hours_since "$DIR/last-wake-$PROFILE.txt")" -lt "$MIN_WAKE_GAP_HOURS" ]; then log "skipped: woke less than ${MIN_WAKE_GAP_HOURS}h ago"; beat false; exit 0; fi
+if ! gap_passed "$DIR/last-wake-$PROFILE.txt" "$MIN_WAKE_GAP_HOURS"; then log "skipped: woke less than ${MIN_WAKE_GAP_HOURS}h ago"; beat false; exit 0; fi
 
 # --- Wake the fixer --------------------------------------------------------------------------
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"

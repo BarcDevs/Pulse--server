@@ -53,10 +53,6 @@ export GIT_TERMINAL_PROMPT=0
 
 # shellcheck source=gate-lib.sh
 source "$SCRIPT_DIR/gate-lib.sh"
-hours_since() { # file -> whole hours since it was modified, 9999 when missing
-    [ -f "$1" ] || { echo 9999; return; }
-    echo $(( ( $(date +%s) - $(date -r "$1" +%s) ) / 3600 ))
-}
 fresh_lock() { [ -f "$1" ] && [ -n "$(find "$1" -mmin -"$LOCK_STALE_MIN" 2>/dev/null)" ]; }
 
 # Run status on GitHub (branch monitor/status, see writeStatus.ts). A failure is logged, never fatal.
@@ -176,7 +172,7 @@ check_ci() { # repo branch label
 # --- 5. Issues labelled needs-plan that still wait for a draft (at most every N hours) -------
 check_drafts() {
     local repo waiting=0 n stamp="$GATE_DIR/draft-wake.txt"
-    [ "$(hours_since "$stamp")" -ge "$DRAFT_WAKE_GAP_HOURS" ] || return
+    gap_passed "$stamp" "$DRAFT_WAKE_GAP_HOURS" || return
     for repo in "$SERVER_REPO" "$CLIENT_REPO" "$CHAT_REPO"; do
         n=$(gh issue list --repo "$repo" --label needs-plan --state open --json number,comments \
             --jq '[.[] | select(([.comments[].body | startswith("**Draft plan for #")] | any) | not)] | length' 2> /dev/null) || { log "drafts $repo: gh call failed"; continue; }
@@ -198,7 +194,7 @@ if [ "${#REASONS[@]}" -eq 0 ]; then log "quiet: nothing new"; beat false; exit 0
 log "work found: ${REASONS[*]}"
 
 if [ "$DRY_RUN" -eq 1 ]; then log "dry run: collector not started"; exit 0; fi
-if [ "$FORCE" -eq 0 ] && [ "$(hours_since "$GATE_DIR/last-wake.txt")" -lt "$MIN_WAKE_GAP_HOURS" ]; then
+if [ "$FORCE" -eq 0 ] && ! gap_passed "$GATE_DIR/last-wake.txt" "$MIN_WAKE_GAP_HOURS"; then
     log "held: last wake under $MIN_WAKE_GAP_HOURS h ago"; beat false; exit 0
 fi
 

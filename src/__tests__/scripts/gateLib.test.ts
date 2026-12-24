@@ -44,6 +44,26 @@ describe('gate-lib.sh', () => {
         fs.rmSync(dir, { recursive: true, force: true })
     })
 
+    describe('gap_passed', () => {
+        // An hourly wake lands a few seconds early or late; flooring to whole hours
+        // turned a 3 hour gap into 4
+        it('counts a gap a few seconds short of the hours as passed', () => {
+            const file = stamp('last-wake.txt', 3 * hourInMs - 10 * secondInMs)
+
+            expect(runLib(`gap_passed "${file}" 3`).status).toBe(0)
+        })
+
+        it('holds when the gap is clearly shorter', () => {
+            const file = stamp('last-wake.txt', 2 * hourInMs + 50 * minuteInMs)
+
+            expect(runLib(`gap_passed "${file}" 3`).status).toBe(1)
+        })
+
+        it('counts a missing stamp as passed', () => {
+            expect(runLib(`gap_passed "${toPosix(path.join(dir, 'none.txt'))}" 3`).status).toBe(0)
+        })
+    })
+
     describe('beat_due', () => {
         it('is due at the next hourly check', () => {
             const file = stamp('last-beat.txt', hourInMs - 10 * secondInMs)
@@ -59,6 +79,13 @@ describe('gate-lib.sh', () => {
     })
 
     describe('the gates', () => {
+        it.each(gatePaths)('%s uses the shared helpers, not a whole-hour floor', (gatePath) => {
+            const text = fs.readFileSync(gatePath, 'utf8')
+
+            expect(text).toContain('gate-lib.sh')
+            expect(text).not.toMatch(/\/ 3600/)
+        })
+
         // An error answer such as 401 parsed as zero tickets, so a broken reader looked quiet
         it('collect-gate.sh treats an error answer from the ticket reader as a failed call', () => {
             const text = fs.readFileSync(gatePaths[0], 'utf8')
