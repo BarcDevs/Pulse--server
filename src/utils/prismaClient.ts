@@ -46,7 +46,9 @@ export const getPrismaClient = (): PrismaClient => {
         // are incompatible despite the runtime working correctly.
         // Using `any` is unavoidable here without abandoning type safety elsewhere.
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const adapter = new PrismaPg(pool as any)
+        const adapter = new PrismaPg(pool as any, {
+            disposeExternalPool: true
+        })
 
         const baseClient = new PrismaClient({
             adapter,

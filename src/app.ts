@@ -13,6 +13,8 @@ import { startBackgroundWorkers } from './lib/backgroundWorkers'
 import { isChatEnabled } from './lib/chat/chatClient'
 import { isChatEventsEnabled } from './lib/chat/chatEventSubscriber'
 import { attachChatSocket } from './lib/chat/chatSocketServer'
+import { closeBroker } from './lib/queue/broker'
+import { closeRedisClient } from './lib/redis/redisClient'
 import exposeProductionApp from './middlewares/exposeProductionApp'
 import { declareRoutes } from './routes/declare_routes'
 import { syncChangelog } from './services/changelogService'
@@ -80,7 +82,12 @@ if (env !== 'test') {
 
         server.close(() => {
             workerStopped
-                .then(() => prisma.$disconnect())
+                // Each open connection keeps the process alive after shutdown
+                .then(() => Promise.all([
+                    prisma.$disconnect(),
+                    closeRedisClient(),
+                    closeBroker()
+                ]))
                 .then(() => {
                     logger.info('Shutdown complete')
                 })
