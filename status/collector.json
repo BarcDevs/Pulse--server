@@ -2,9 +2,9 @@
   "schema": 1,
   "routine": "collector",
   "profile": null,
-  "runId": "20261223T200013-collector",
-  "startedAt": "2026-12-23T20:00:13+02:00",
-  "finishedAt": "2026-12-23T20:03:14+02:00",
+  "runId": "20261224T170012-collector",
+  "startedAt": "2026-12-24T17:00:12+02:00",
+  "finishedAt": "2026-12-24T15:04:08+00:00",
   "outcome": "ok",
   "parts": [
     {
@@ -26,7 +26,9 @@
     "chat": "success"
   },
   "drafts": {
-    "written": [],
+    "written": [
+      "S#204"
+    ],
     "cap": 3
   },
   "needsOwner": [
@@ -67,18 +69,6 @@
       "ref": "S#73"
     },
     {
-      "kind": "approve",
-      "ref": "C#73"
-    },
-    {
-      "kind": "approve",
-      "ref": "C#62"
-    },
-    {
-      "kind": "approve",
-      "ref": "C#57"
-    },
-    {
       "kind": "answer",
       "ref": "S#123"
     },
@@ -97,6 +87,18 @@
     {
       "kind": "answer",
       "ref": "S#75"
+    },
+    {
+      "kind": "approve",
+      "ref": "C#73"
+    },
+    {
+      "kind": "approve",
+      "ref": "C#62"
+    },
+    {
+      "kind": "approve",
+      "ref": "C#57"
     }
   ]
 }
