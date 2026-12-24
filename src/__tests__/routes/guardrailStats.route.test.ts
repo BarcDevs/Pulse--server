@@ -17,7 +17,8 @@ const stats = {
     user_text: { passed: 9, failed: 1 },
     reply: { passed: 8, failed: 1 },
     fallback_reply: { passed: 0, failed: 0 },
-    rules: [{ check_type: 'reply', rule: 'diagnosis', count: 1 }]
+    rules: [{ check_type: 'reply', rule: 'diagnosis', count: 1 }],
+    passed_reply_suspicion: [{ score: 2, count: 1 }]
 }
 
 const fetchMock = jest.fn()

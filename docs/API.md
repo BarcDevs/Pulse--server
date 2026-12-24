@@ -637,12 +637,13 @@ Counts the chat guardrail results of the last `days` (1 to 365, default 7), toda
     "user_text": { "passed": 9, "failed": 1 },
     "reply": { "passed": 8, "failed": 1 },
     "fallback_reply": { "passed": 0, "failed": 0 },
-    "rules": [{ "check_type": "reply", "rule": "diagnosis", "count": 1 }]
+    "rules": [{ "check_type": "reply", "rule": "diagnosis", "count": 1 }],
+    "passed_reply_suspicion": [{ "score": 0, "count": 7 }, { "score": 2, "count": 1 }]
   }
 }
 ```
 
-`reply` includes the fallback model's replies. `failed` means a keyword rule matched, so it includes harmless refusals.
+`reply` includes the fallback model's replies. `failed` means a keyword rule matched. `passed_reply_suspicion` counts the replies that passed by a rule-based score from 0 to 3: high means worth a look, not wrong.
 
 **Errors:** `400` invalid `days` · `401` missing or wrong secret · `429` too many requests · `502`/`503` chat failed or is off
 

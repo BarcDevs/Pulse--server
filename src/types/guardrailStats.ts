@@ -16,4 +16,6 @@ export type GuardrailStats = {
     reply: GuardrailTotals
     fallback_reply: GuardrailTotals
     rules: GuardrailRuleCount[]
+    // Replies that passed, by suspicion score (0 to 3)
+    passed_reply_suspicion: { score: number, count: number }[]
 }

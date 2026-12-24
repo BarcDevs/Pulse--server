@@ -506,7 +506,7 @@ Cached 10 minutes per time window. Falls back to static template if AI fails.
 
 **GET /claude/tickets/:ticketId** — same credential and rate limits. Returns `{ id, topic, createdAt, status, message (full text; emails/phones/long numbers redacted, links cut to domain and the first path segment when it reads as a page name), senderEmail (masked) }`, no replies, no user id; 404 for an unknown id.
 
-**GET /chat/claude/guardrail-stats** — same credential and rate limits. Query `days` (1 to 365, default 7). Returns the chat service's anonymous guardrail counts: `{ since, user_text, reply, fallback_reply: { passed, failed }, rules: [{ check_type, rule, count }] }`. `failed` means a keyword rule matched, harmless refusals included.
+**GET /chat/claude/guardrail-stats** — same credential and rate limits. Query `days` (1 to 365, default 7). Returns the chat service's anonymous guardrail counts: `{ since, user_text, reply, fallback_reply: { passed, failed }, rules: [{ check_type, rule, count }], passed_reply_suspicion: [{ score, count }] }`. `failed` means a keyword rule matched; the score (0 to 3) marks passed replies worth a look.
 
 `recordTicketReply(ticketId, adminId, body)` (service, no route yet) emails the sender, stores a `SupportTicketReply` and sets the ticket `ANSWERED`; a `CLOSED` ticket is refused.
 
