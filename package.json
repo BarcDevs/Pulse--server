@@ -131,5 +131,9 @@
   },
   "engines": {
     "node": ">=24.0.0"
+  },
+  "overrides": {
+    "effect": "3.22.6",
+    "mysql2": "3.26.7"
   }
 }
