@@ -54,7 +54,6 @@ export type ServerUserType = Prettify<
         resetPasswordAttempts: number
         passwordUpdatedAt: Date
         deletedAt?: Date | null
-        purgeStartedAt?: Date | null
         emailVerifiedAt?: Date | null
         confirmEmailOTP?: number | null
         confirmEmailExpiration?: Date | null

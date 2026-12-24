@@ -188,10 +188,7 @@ describe('GoogleOAuthService', () => {
 
             expect(prismaMock.user.updateMany).toHaveBeenCalledWith(
                 expect.objectContaining({
-                    where: {
-                        id: 'google-user-id',
-                        purgeStartedAt: null
-                    },
+                    where: { id: 'google-user-id' },
                     data: expect.objectContaining({
                         active: true,
                         deletedAt: null

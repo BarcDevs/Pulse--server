@@ -229,14 +229,13 @@ export const updatePassword = (
         }
     }) as Promise<ServerUserType>
 
-// Cancels a pending deletion, unless the purge already claimed the account.
-// Bumping passwordUpdatedAt keeps tokens issued before the deletion revoked
+// Cancels a pending deletion; false when the purge already removed the
+// account. Bumping passwordUpdatedAt keeps tokens issued before the deletion revoked
 // (see getSessionUserId).
 export const restoreUser = async (id: string): Promise<boolean> => {
     const { count } = await Prisma.user.updateMany({
         where: {
-            id,
-            purgeStartedAt: null
+            id
         },
         data: {
             active: true,

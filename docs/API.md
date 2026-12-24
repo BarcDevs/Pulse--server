@@ -856,7 +856,7 @@ password.
 ### `DELETE /me`
 > Auth + CSRF required
 
-Deactivates the account now; it's permanently deleted after 30 days unless the user logs back in. Rate limited to 5 requests per user per 15 minutes. Once the purge has taken the account, signing in no longer restores it. The user's posts are deleted with it; their replies on other users' posts stay, returned with `author.user.username` `deleted-user` and `authorId` `null`.
+Deactivates the account now; it's permanently deleted after 30 days unless the user logs back in. Rate limited to 5 requests per user per 15 minutes. Once it is permanently deleted, signing in no longer restores it; chat history is erased right after, and retried daily if the chat service is down. The user's posts are deleted with it; their replies on other users' posts stay, returned with `author.user.username` `deleted-user` and `authorId` `null`.
 
 **Body**
 | Field | Type   | Required | Description                        |
