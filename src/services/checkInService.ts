@@ -31,8 +31,8 @@ import db from '../utils/prismaClient'
 
 import { isBrokerBackend, tryPublishJob } from './checkInAiQueueService'
 
-// The check-in and its AI job are saved in one transaction, so a saved version
-// always has a job that will process it
+// The check-in and its AI job are saved in one transaction, so a version that
+// should get insights cannot be saved without the job that produces them
 const saveWithAiJob = async (
     userId: string,
     withJob: boolean,

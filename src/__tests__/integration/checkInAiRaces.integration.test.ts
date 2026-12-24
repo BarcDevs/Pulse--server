@@ -1,6 +1,7 @@
 import supertest from 'supertest'
 
 import { serverConfig } from '../../../config'
+import type { Prisma as PrismaTypes } from '../../../prisma/generated/prisma/client'
 import App from '../../app'
 import { CHECK_IN_AI_JOB_STALE_MS } from '../../constants/checkInAiJob'
 import { dayInMs, minuteInMs } from '../../constants/time'
@@ -174,8 +175,25 @@ describe('Check-in AI races (integration)', () => {
             // One write per round stalls, long enough for a newer job to overtake it
             let editing = false
             let stalled = false
-            const newerJobFinished = async (deadline: number) => {
+            // With the job row locked, edits queue behind this write instead
+            const isBlockingAnEdit = async (
+                db: PrismaTypes.TransactionClient
+            ) => {
+                const [{ count }] = await db.$queryRaw<{ count: number }[]>`
+                    SELECT count(*)::int AS "count"
+                    FROM pg_stat_activity
+                    WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))
+                `
+
+                return count > 0
+            }
+            const newerJobFinished = async (
+                deadline: number,
+                db?: PrismaTypes.TransactionClient
+            ) => {
                 while (Date.now() < deadline) {
+                    if (db && await isBlockingAnEdit(db)) return
+
                     const { status } = await Prisma.checkInAiJob
                         .findFirstOrThrow()
 
@@ -183,23 +201,20 @@ describe('Check-in AI races (integration)', () => {
                     await sleep(MAX_AI_DELAY_MS)
                 }
             }
-            const stallOnce = async () => {
+            const stallOnce = async (db?: PrismaTypes.TransactionClient) => {
                 if (stalled) return
                 stalled = true
-                await Promise.race([
-                    newerJobFinished(Date.now() + STALL_LIMIT_MS),
-                    sleep(STALL_LIMIT_MS)
-                ])
+                await newerJobFinished(Date.now() + STALL_LIMIT_MS, db)
             }
             jest.spyOn(aiInsightModel, 'createInsight')
                 .mockImplementation(async (...args) => {
-                    await stallOnce()
+                    await stallOnce(args[1])
 
                     return write(...args)
                 })
             jest.spyOn(aiInsightModel, 'deleteInsightsExceptTypes')
                 .mockImplementation(async (...args) => {
-                    await stallOnce()
+                    await stallOnce(args[2])
 
                     return cleanUp(...args)
                 })
