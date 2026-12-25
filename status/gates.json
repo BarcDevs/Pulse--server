@@ -2,7 +2,7 @@
   "schema": 1,
   "gates": {
     "collector": {
-      "lastCheck": "2026-12-25T08:00:14.029Z",
+      "lastCheck": "2026-12-25T09:00:15.240Z",
       "woke": false
     },
     "fixerServer": {
