@@ -11,7 +11,7 @@ set -uo pipefail
 # Sets GH_CONFIG_DIR itself (otherwise gh runs as the owner) and the Claude login token for
 # unattended runs (claude-oauth.env). State and logs: .watchers/fixer/ (gate.log, runs/, last-wake-<profile>.txt).
 
-PULSE="C:/Users/66bar/Claude/work/projects/pulse"
+PULSE="C:/Users/66bar/Claude/second-brain/Projects/pulse/code"
 WATCHERS="$PULSE/.watchers"
 SERVER_WT="$PULSE/pulse--server.wt/monitor-records"
 DIR="$WATCHERS/fixer"

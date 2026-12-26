@@ -19,7 +19,7 @@ set -euo pipefail
 
 REGION="eu-central-1"
 LOG_GROUP="/pulse/server-errors"
-WATCHERS_DIR="${WATCHERS_DIR:-/c/Users/66bar/Claude/work/projects/pulse/.watchers}"
+WATCHERS_DIR="${WATCHERS_DIR:-/c/Users/66bar/Claude/second-brain/Projects/pulse/code/.watchers}"
 SINCE="${1:?since ISO8601 timestamp required}"
 
 if [ -z "${AWS_ACCESS_KEY_ID:-}" ]; then

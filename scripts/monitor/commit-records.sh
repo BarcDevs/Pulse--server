@@ -8,7 +8,7 @@ set -euo pipefail
 # Server: flushes the live checkpoint into docs/prod-errors/index.md first, commits docs/prod-errors.
 # Client: commits docs/sentry-errors.
 
-ROOT="C:/Users/66bar/Claude/work/projects/pulse"
+ROOT="C:/Users/66bar/Claude/second-brain/Projects/pulse/code"
 case "${1:-}" in
     server)
         WT="$ROOT/pulse--server.wt/monitor-records"; DIR="docs/prod-errors"

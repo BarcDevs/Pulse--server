@@ -9,7 +9,7 @@ set -euo pipefail
 # Prints the JSON body. Exit 0 on HTTP 2xx; 1 on bad usage or a missing secret; 2 on any other
 # HTTP status (401 included) or a network error (status line to stderr, never the body).
 
-WATCHERS="C:/Users/66bar/Claude/work/projects/pulse/.watchers"
+WATCHERS="C:/Users/66bar/Claude/second-brain/Projects/pulse/code/.watchers"
 CURSOR="${1:-}"
 case "$CURSOR" in *[!A-Za-z0-9_=.-]*) echo "support-get: bad cursor" >&2; exit 1 ;; esac
 

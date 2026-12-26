@@ -17,7 +17,7 @@ set -uo pipefail
 #              GATE_GH_CONFIG_DIR set, gh reads from that config dir instead of the bot's.
 # Exit codes: 0 finished (woken or quiet); 1 stopped early (not the bot, locked, no claude).
 
-WATCHERS="${WATCHERS_DIR:-/c/Users/66bar/Claude/work/projects/pulse/.watchers}"
+WATCHERS="${WATCHERS_DIR:-/c/Users/66bar/Claude/second-brain/Projects/pulse/code/.watchers}"
 PULSE="$(cd "$WATCHERS/.." && pwd)"
 SERVER_MAIN="$PULSE/pulse--server"
 SERVER_WT="$PULSE/pulse--server.wt/monitor-records"

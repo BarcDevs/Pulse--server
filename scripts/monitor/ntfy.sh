@@ -11,7 +11,7 @@ set -euo pipefail
 # Usage: ntfy.sh "<title>" "<message, max 200 chars>"
 # Exit codes: 0 sent; 1 topic file missing, bad arguments or the request failed.
 
-TOPIC_FILE="C:/Users/66bar/Claude/work/projects/pulse/.watchers/ntfy-topic.txt"
+TOPIC_FILE="C:/Users/66bar/Claude/second-brain/Projects/pulse/code/.watchers/ntfy-topic.txt"
 
 [ "$#" -eq 2 ] && [ -r "$TOPIC_FILE" ] || exit 1
 

@@ -10,7 +10,7 @@ set -uo pipefail
 # and the session is a fixer run (its transcript holds the fixer routine prompt).
 # DRY_RUN=1 prints the gh commands instead of running them.
 
-WATCHERS="C:/Users/66bar/Claude/work/projects/pulse/.watchers"
+WATCHERS="C:/Users/66bar/Claude/second-brain/Projects/pulse/code/.watchers"
 export GH_CONFIG_DIR="$WATCHERS/gh-bot"
 
 INPUT=$(cat)

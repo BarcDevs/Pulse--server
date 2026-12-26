@@ -10,7 +10,7 @@ set -euo pipefail
 # Prints the response body. Exit 0 on HTTP 2xx; 1 on bad usage or a missing token; 2 on any other
 # HTTP status or a network error (the status line goes to stderr, never the body).
 
-WATCHERS="C:/Users/66bar/Claude/work/projects/pulse/.watchers"
+WATCHERS="C:/Users/66bar/Claude/second-brain/Projects/pulse/code/.watchers"
 PATH_ARG="${1:-}"
 case "$PATH_ARG" in
     projects/barcdevs/*|organizations/barcdevs/*) ;;
