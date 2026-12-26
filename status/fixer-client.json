@@ -2,9 +2,9 @@
   "schema": 1,
   "routine": "fixer",
   "profile": "client",
-  "runId": "20261225T170006-fixer-client",
-  "startedAt": "2026-12-25T17:00:06+02:00",
-  "finishedAt": "2026-12-25T17:40:00+02:00",
+  "runId": "20261226T110005-fixer-client",
+  "startedAt": "2026-12-26T11:00:05+02:00",
+  "finishedAt": "2026-12-26T11:35:00+02:00",
   "outcome": "ok",
   "parts": [
     {
@@ -15,24 +15,26 @@
   "ci": {
     "client": "success"
   },
-  "issuesOpened": [
-    "C#157"
-  ],
+  "issuesOpened": [],
   "plansPublished": [],
   "fixesMerged": [
-    "C#149"
+    "C#157"
   ],
   "fixesFailed": [],
   "releaseQueue": [
     {
       "pr": "C#158",
+      "state": "merged"
+    },
+    {
+      "pr": "C#159",
       "state": "waiting"
     }
   ],
   "needsOwner": [
     {
       "kind": "ship-ok",
-      "ref": "C#158"
+      "ref": "C#159"
     },
     {
       "kind": "needs-human",
