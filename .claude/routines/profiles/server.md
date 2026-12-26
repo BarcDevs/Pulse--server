@@ -10,11 +10,11 @@ needs that differs per repo lives here; the routine itself names the variables.
 | `REPO` | `BarcDevs/Pulse--server` |
 | `OWNER` | `BarcDevs` |
 | `BOT` | `claude-agent-watcher` (the account the scheduled runs use; never the owner) |
-| `MAIN` | `C:/Users/66bar/Claude/work/projects/pulse/pulse--server` |
-| `WT` | `C:/Users/66bar/Claude/work/projects/pulse/pulse--server.wt/monitor-records` |
-| `WTDIR` | `C:/Users/66bar/Claude/work/projects/pulse/pulse--server.wt` (fix worktrees `monitor-fix-<slug>` go here) |
-| `PLANS` | `C:/Users/66bar/Claude/work/projects/pulse/.watchers/plans/issue-<n>/` |
-| `LOCK` | `C:/Users/66bar/Claude/work/projects/pulse/.watchers/records.lock` (2h staleness) |
+| `MAIN` | `C:/Users/66bar/Claude/second-brain/Projects/pulse/code/pulse--server` |
+| `WT` | `C:/Users/66bar/Claude/second-brain/Projects/pulse/code/pulse--server.wt/monitor-records` |
+| `WTDIR` | `C:/Users/66bar/Claude/second-brain/Projects/pulse/code/pulse--server.wt` (fix worktrees `monitor-fix-<slug>` go here) |
+| `PLANS` | `C:/Users/66bar/Claude/second-brain/Projects/pulse/code/.watchers/plans/issue-<n>/` |
+| `LOCK` | `C:/Users/66bar/Claude/second-brain/Projects/pulse/code/.watchers/records.lock` (2h staleness) |
 | `RECORDS` | `docs/prod-errors` (inside `$WT`) |
 | `WATCHER_LABELS` | `prod-error` (the AWS monitor's issues) |
 | `OTHER_REPO` | `BarcDevs/Pulse--client`, task `pulse-client-error-fixer` |

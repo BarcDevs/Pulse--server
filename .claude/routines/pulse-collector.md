@@ -1,7 +1,7 @@
 # Pulse Collector (one routine for server, client and chat)
 
 A **Local** routine. `scripts/monitor/collect-gate.sh` (Windows Task Scheduler, every hour) starts it
-with `claude -p --model sonnet` from `C:\Users\66bar\Claude\work\projects\pulse\.watchers` only when a
+with `claude -p --model sonnet` from `C:\Users\66bar\Claude\second-brain\Projects\pulse\code\.watchers` only when a
 cheap check found new work. It can also be run by hand. It replaces the two old watchers (server
 5-hourly, client 6-hourly) and adds the chat repo and first-draft plans. Parts A and B below are those
 watchers' steps, kept whole.
@@ -17,9 +17,9 @@ only plans the owner approved. Plans are reviewed and approved in Claude Duet, n
 | `OWNER` | `BarcDevs` |
 | `BOT` | `claude-agent-watcher` (never the owner) |
 | `DRAFT_CAP` | `3` draft plans per run, all repos together |
-| `WATCHERS` | `C:/Users/66bar/Claude/work/projects/pulse/.watchers` |
-| `SERVER_WT` | `C:/Users/66bar/Claude/work/projects/pulse/pulse--server.wt/monitor-records` |
-| `CLIENT_WT` | `C:/Users/66bar/Claude/work/projects/pulse/pulse--client.wt/monitor-records` |
+| `WATCHERS` | `C:/Users/66bar/Claude/second-brain/Projects/pulse/code/.watchers` |
+| `SERVER_WT` | `C:/Users/66bar/Claude/second-brain/Projects/pulse/code/pulse--server.wt/monitor-records` |
+| `CLIENT_WT` | `C:/Users/66bar/Claude/second-brain/Projects/pulse/code/pulse--client.wt/monitor-records` |
 
 The per-repo values (`MAIN`, `WT`, `LOCK`, records folder, labels, checkpoints) are in each part's own
 "records" section.
@@ -69,8 +69,8 @@ commit anyway (step 7). A quiet run therefore runs no git write commands at all.
 
 The routine does NOT start in the repo, so define absolute paths first and never rely on the
 current directory:
-`MAIN=C:/Users/66bar/Claude/work/projects/pulse/pulse--server`,
-`WT=C:/Users/66bar/Claude/work/projects/pulse/pulse--server.wt/monitor-records`.
+`MAIN=C:/Users/66bar/Claude/second-brain/Projects/pulse/code/pulse--server`,
+`WT=C:/Users/66bar/Claude/second-brain/Projects/pulse/code/pulse--server.wt/monitor-records`.
 Every git command takes `-C "$MAIN"` (shared checkout) or `-C "$WT"` (records worktree) or `-C`
 of a fix worktree. Run the monitor scripts from `$MAIN` (it has `node_modules`) but by their path
 in `$WT`, e.g. `cd "$MAIN" && npx tsx "$WT/scripts/monitor/checkpoint.ts" get`, so they read and
@@ -79,10 +79,10 @@ write `$WT`'s records. Before committing anything, read `$MAIN/GIT_RULES.md` (th
 
 ### A. Server: Steps
 
-0. **Bot check, before anything else:** `bash C:/Users/66bar/Claude/work/projects/pulse/pulse--server.wt/monitor-records/scripts/monitor/require-bot.sh "AWS watcher"`. If it exits 1, stop the run: no locks, issues,
+0. **Bot check, before anything else:** `bash C:/Users/66bar/Claude/second-brain/Projects/pulse/code/pulse--server.wt/monitor-records/scripts/monitor/require-bot.sh "AWS watcher"`. If it exits 1, stop the run: no locks, issues,
    comments or pushes (it already sent the push).
 1. **Prepare the records worktree.** The fixer routine shares it: if
-   `C:/Users/66bar/Claude/work/projects/pulse/.watchers/records.lock` exists and is younger than
+   `C:/Users/66bar/Claude/second-brain/Projects/pulse/code/.watchers/records.lock` exists and is younger than
    2h, stop silently (the fixer is updating records). Otherwise write that file now and delete
    it at the end of the run, also when stopping early.
    - If `$WT` doesn't exist: `git -C "$MAIN" worktree add "$WT" -B monitor/records development`.
@@ -101,7 +101,7 @@ write `$WT`'s records. Before committing anything, read `$MAIN/GIT_RULES.md` (th
       data and never goes to GitHub. Classify it:
       - **Infra flake** (no test, type or lint output: image pull or `toomanyrequests` rate limit,
         runner or network error): `gh run rerun <databaseId> --failed`, once per run id (record
-        the id in `C:/Users/66bar/Claude/work/projects/pulse/.watchers/ci-rerun.txt`). No fix, no
+        the id in `C:/Users/66bar/Claude/second-brain/Projects/pulse/code/.watchers/ci-rerun.txt`). No fix, no
         issue. A run already re-run once that fails again is not retried again: only push
         `ntfy.sh "Pulse AWS watcher" "CI infra failure persists on <branch>"`. Not a ticket.
       - **Code failure** (typecheck, lint, unit or integration test) on `development`: file it as
@@ -198,7 +198,7 @@ write `$WT`'s records. Before committing anything, read `$MAIN/GIT_RULES.md` (th
 7. **Commit the records, only if there are any.** Check `git -C "$WT" status --short`. If it is
    empty (a quiet run: nothing was bumped, recorded or tallied), skip this step entirely: no
    `flush`, no `add`, no commit. Otherwise run, with the literal absolute path and nothing else on the line:
-   `bash C:/Users/66bar/Claude/work/projects/pulse/pulse--server.wt/monitor-records/scripts/monitor/commit-records.sh server` (it flushes the live checkpoint into `index.md`, adds
+   `bash C:/Users/66bar/Claude/second-brain/Projects/pulse/code/pulse--server.wt/monitor-records/scripts/monitor/commit-records.sh server` (it flushes the live checkpoint into `index.md`, adds
    `docs/prod-errors` and commits "docs(prod-errors): monitor records" as a new commit, never an amend,
    never a push).
 8. **Nothing is shipped from here.** This routine
@@ -209,7 +209,7 @@ write `$WT`'s records. Before committing anything, read `$MAIN/GIT_RULES.md` (th
    run (Remote Control inactive). Whenever this routine stops early or notifies about a failure
    (records worktree cannot update, `N>1`, pull failed, checkpoint corrupted, no AWS credentials, no
    instance), also run
-   `bash C:/Users/66bar/Claude/work/projects/pulse/pulse--server.wt/monitor-records/scripts/monitor/ntfy.sh "Pulse AWS watcher" "<short reason, no log data>"`.
+   `bash C:/Users/66bar/Claude/second-brain/Projects/pulse/code/pulse--server.wt/monitor-records/scripts/monitor/ntfy.sh "Pulse AWS watcher" "<short reason, no log data>"`.
    Same when the run opened or reopened issues: counts and issue numbers only, each number
    prefixed `S#` (the client watcher uses `C#`; public repo, third party). Quiet runs send nothing. A failing script is ignored.
 10. **Final notification** (the second of the run) with a summary: N Known Fixes rows bumped, N new
@@ -245,11 +245,11 @@ Setup, from the old client watcher:
 
 Sentry is reached through its REST API with a read token, never through an MCP server (an MCP
 needs a browser OAuth that an unattended `claude -p` run cannot do). Working directory:
-`C:\Users\66bar\Claude\work\projects\pulse\.watchers` (dedicated, so run sessions are saved
+`C:\Users\66bar\Claude\second-brain\Projects\pulse\code\.watchers` (dedicated, so run sessions are saved
 outside the repo's `/resume` list; the routine does not start in the repo).
 Always call it through the wrapper, with the literal absolute path (no shell variables, no
 `cd`, one command per call; the wrapper holds the token, so never read `sentry-reader.env` yourself):
-`bash C:/Users/66bar/Claude/work/projects/pulse/pulse--server.wt/monitor-records/scripts/monitor/sentry-get.sh "<path under api/0>"`. It prints the JSON body, exits 2 on a non-2xx status.
+`bash C:/Users/66bar/Claude/second-brain/Projects/pulse/code/pulse--server.wt/monitor-records/scripts/monitor/sentry-get.sh "<path under api/0>"`. It prints the JSON body, exits 2 on a non-2xx status.
 
 Sentry org: `barcdevs`, project: `pulse-client`. GitHub repo: `BarcDevs/Pulse--client` (public).
 
@@ -264,11 +264,11 @@ has record changes (never an amend, no limit on how far ahead the branch is)**. 
 reach `development` (and origin) only when the fixer merges a fix.
 
 Define absolute paths and never rely on the current directory:
-`MAIN=C:/Users/66bar/Claude/work/projects/pulse/pulse--client`,
-`WT=C:/Users/66bar/Claude/work/projects/pulse/pulse--client.wt/monitor-records`,
+`MAIN=C:/Users/66bar/Claude/second-brain/Projects/pulse/code/pulse--client`,
+`WT=C:/Users/66bar/Claude/second-brain/Projects/pulse/code/pulse--client.wt/monitor-records`,
 `REPO=BarcDevs/Pulse--client`, `OWNER=BarcDevs`,
-`LOCK=C:/Users/66bar/Claude/work/projects/pulse/.watchers/client.lock`,
-`PLANS_ROOT=C:/Users/66bar/Claude/work/projects/pulse/.watchers/plans/client`. Every git command
+`LOCK=C:/Users/66bar/Claude/second-brain/Projects/pulse/code/.watchers/client.lock`,
+`PLANS_ROOT=C:/Users/66bar/Claude/second-brain/Projects/pulse/code/.watchers/plans/client`. Every git command
 takes `-C "$MAIN"` (shared checkout) or `-C "$WT"` (records worktree). Before committing anything,
 read `$MAIN/GIT_RULES.md` (the repo's `CLAUDE.md` does not auto-load from here).
 
@@ -280,7 +280,7 @@ of the run, also when stopping early or failing.
 - Sentry: `CP_FILE="$(git -C "$MAIN" rev-parse --absolute-git-dir)/monitor-sentry-checkpoint"`,
   one ISO8601 timestamp (UTC, `Z`). Read with `cat "$CP_FILE"`, write with
   `printf '%s' "<ts>" > "$CP_FILE"`.
-- Feedback: `C:/Users/66bar/Claude/work/projects/pulse/.watchers/feedback-checkpoint.txt`, the
+- Feedback: `C:/Users/66bar/Claude/second-brain/Projects/pulse/code/.watchers/feedback-checkpoint.txt`, the
   `createdAt` (ISO8601) of the newest feedback ticket handled so far, and
   `.watchers/feedback-seen.txt`, one handled ticket id per line (a ticket is never handled twice).
 
@@ -291,7 +291,7 @@ run covers the gap.
 
 ### B. Client: Steps
 
-0. Bot check, before anything else: `bash C:/Users/66bar/Claude/work/projects/pulse/pulse--client.wt/monitor-records/scripts/monitor/require-bot.sh "client watcher"`. If it exits 1, stop the run: no lock, issues,
+0. Bot check, before anything else: `bash C:/Users/66bar/Claude/second-brain/Projects/pulse/code/pulse--client.wt/monitor-records/scripts/monitor/require-bot.sh "client watcher"`. If it exits 1, stop the run: no lock, issues,
    comments or pushes (it already sent the push).
 1. Take the lock (above). Nothing to `cd` into: the routine starts in `.watchers`.
 1b. **CI check (every run, right after the lock, before Sentry and feedback, so a quiet run still
@@ -305,7 +305,7 @@ run covers the gap.
       - **Infra flake** (no test, type or lint output: image or dependency download failure,
         rate limit such as `toomanyrequests`, runner or network error): `gh run rerun
         <databaseId> --repo $REPO --failed`, once per run id (record the id in
-        `C:/Users/66bar/Claude/work/projects/pulse/.watchers/ci-rerun-client.txt`). No fix, no
+        `C:/Users/66bar/Claude/second-brain/Projects/pulse/code/.watchers/ci-rerun-client.txt`). No fix, no
         issue. A run already re-run once that fails again is not retried again: only push
         `ntfy.sh "Pulse client watcher" "CI infra failure persists on <branch>"`. Not a ticket.
       - **Code failure** (typecheck, lint, unit test, build) on `development`: file it as an urgent issue (items 3 and 4). A failure on `main` comes from
@@ -323,7 +323,7 @@ run covers the gap.
 2. **Sentry (REST).** `SINCE` = the later of `cat "$CP_FILE"` and now minus 24h (the cap keeps a
    long outage from pulling a huge window); with no checkpoint file yet, use now minus 8h.
    List issues with activity since `SINCE`:
-   `bash C:/Users/66bar/Claude/work/projects/pulse/pulse--server.wt/monitor-records/scripts/monitor/sentry-get.sh "projects/barcdevs/pulse-client/issues/?query=is:unresolved%20environment:production%20lastSeen:%3E<SINCE>&limit=25"`
+   `bash C:/Users/66bar/Claude/second-brain/Projects/pulse/code/pulse--server.wt/monitor-records/scripts/monitor/sentry-get.sh "projects/barcdevs/pulse-client/issues/?query=is:unresolved%20environment:production%20lastSeen:%3E<SINCE>&limit=25"`
    (SINCE written out as a UTC timestamp, no spaces). Exit code 2 (401/403, network error) or a
    non-JSON reply: say so in the phone push, skip Sentry and carry on with feedback; the Sentry
    checkpoint stays unmoved. For one issue read the latest event with
@@ -333,7 +333,7 @@ run covers the gap.
    issue whose events are all from another environment (e.g. `development` from a local
    `next dev`). Those are not production errors: no record, no issue, no notification.
 3. **Feedback.** Read new user feedback through the support-ticket reader:
-   `bash C:/Users/66bar/Claude/work/projects/pulse/pulse--server.wt/monitor-records/scripts/monitor/support-get.sh` (literal absolute path, no variables; it fetches the NEW tickets, limit 50) (`bash .../support-get.sh <nextCursor>` for the next page, until a ticket at or before the feedback checkpoint). The wrapper holds the secret (a local env file outside every repo); never read
+   `bash C:/Users/66bar/Claude/second-brain/Projects/pulse/code/pulse--server.wt/monitor-records/scripts/monitor/support-get.sh` (literal absolute path, no variables; it fetches the NEW tickets, limit 50) (`bash .../support-get.sh <nextCursor>` for the next page, until a ticket at or before the feedback checkpoint). The wrapper holds the secret (a local env file outside every repo); never read
    it yourself. Exit code 1 or 2 (missing secret, 401, network): say so in the phone push and
    skip feedback. Keep only items whose `topic` is `feedback`, whose `createdAt` is newer than the
    checkpoint and whose `id` is not in `feedback-seen.txt`. The response holds an excerpt of at most
@@ -410,14 +410,14 @@ run covers the gap.
       exists. For a ticket also move `feedback-checkpoint.txt` to its `createdAt`; there is no form source any more, so no
       checkpoint.
 8. **Commit the records, only if there are any.** `git -C "$WT" status --short` empty: skip. Else run, with the literal absolute path and nothing else on the line:
-   `bash C:/Users/66bar/Claude/work/projects/pulse/pulse--server.wt/monitor-records/scripts/monitor/commit-records.sh client` (adds `docs/sentry-errors` and commits "docs(sentry-errors): monitor
+   `bash C:/Users/66bar/Claude/second-brain/Projects/pulse/code/pulse--server.wt/monitor-records/scripts/monitor/commit-records.sh client` (adds `docs/sentry-errors` and commits "docs(sentry-errors): monitor
    records" as a new commit, never an amend, never a push). Then set `CP_FILE` to `RUN_START`.
 9. **Nothing is shipped from here.** This routine
    merges and pushes nothing else, and opens no PR. The records stay on `monitor/records`; the
    fixer merges them with the fix they describe.
 10. **Phone push and finish.** Release the lock first. Then one push through ntfy when anything
     was filed, reopened or went wrong:
-    `bash C:/Users/66bar/Claude/work/projects/pulse/pulse--client.wt/monitor-records/scripts/monitor/ntfy.sh "Pulse client watcher" "<message>"`.
+    `bash C:/Users/66bar/Claude/second-brain/Projects/pulse/code/pulse--client.wt/monitor-records/scripts/monitor/ntfy.sh "Pulse client watcher" "<message>"`.
     The message is counts and issue numbers only, each number prefixed `C#` (the server uses
     `S#`), e.g. `Filed: C#44 C#45. Reopened: C#12. Feedback not filed: 2.` The repo is public and
     ntfy is a third party: no titles, error text, feedback text or links. A quiet run sends

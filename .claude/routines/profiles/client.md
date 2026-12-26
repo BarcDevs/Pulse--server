@@ -10,11 +10,11 @@ this profile live in the server repo; the client repo is the one this profile wo
 | `REPO` | `BarcDevs/Pulse--client` |
 | `OWNER` | `BarcDevs` |
 | `BOT` | `claude-agent-watcher` (the account the scheduled runs use; never the owner) |
-| `MAIN` | `C:/Users/66bar/Claude/work/projects/pulse/pulse--client` |
-| `WT` | `C:/Users/66bar/Claude/work/projects/pulse/pulse--client.wt/monitor-records` |
-| `WTDIR` | `C:/Users/66bar/Claude/work/projects/pulse/pulse--client.wt` |
-| `PLANS` | `C:/Users/66bar/Claude/work/projects/pulse/.watchers/plans/client/issue-<n>/` |
-| `LOCK` | `C:/Users/66bar/Claude/work/projects/pulse/.watchers/client.lock` (2h staleness) |
+| `MAIN` | `C:/Users/66bar/Claude/second-brain/Projects/pulse/code/pulse--client` |
+| `WT` | `C:/Users/66bar/Claude/second-brain/Projects/pulse/code/pulse--client.wt/monitor-records` |
+| `WTDIR` | `C:/Users/66bar/Claude/second-brain/Projects/pulse/code/pulse--client.wt` |
+| `PLANS` | `C:/Users/66bar/Claude/second-brain/Projects/pulse/code/.watchers/plans/client/issue-<n>/` |
+| `LOCK` | `C:/Users/66bar/Claude/second-brain/Projects/pulse/code/.watchers/client.lock` (2h staleness) |
 | `RECORDS` | `docs/sentry-errors` (inside `$WT`) |
 | `WATCHER_LABELS` | `sentry-error`, `user-feedback` (the client watcher's issues) |
 | `OTHER_REPO` | `BarcDevs/Pulse--server` (never edited from a client run) |

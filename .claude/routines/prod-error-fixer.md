@@ -10,11 +10,11 @@ opening an IDE) are picked up and treated exactly the same. It never plans: plan
 the collector and reviewed and approved in Claude Duet, and land on the issue as an owner-authored
 `**Plan for #<n>**` comment. It fixes only an approved plan or a valid `small-fix` (below), and ships to `development`, merges the `development` -> `main` PR when its checks are green,
 and leaves only the deploy approval to the owner. Nothing here fixes an issue on its own initiative: only an approved plan or a valid `small-fix` counts. Started by `scripts/monitor/fixer-gate.sh <profile>` (hourly, no-LLM gate; wakes the fixer only when there is work). Working directory:
-`C:\Users\66bar\Claude\work\projects\pulse\.watchers\fixer` (its own permission file `.claude/settings.local.json`;
+`C:\Users\66bar\Claude\second-brain\Projects\pulse\code\.watchers\fixer` (its own permission file `.claude/settings.local.json`;
 run sessions stay out of the repo's `/resume` list). Design: `docs/plans/2026-09-28-prod-error-monitor-design.md`.
 
 **Start by reading your profile.** The task prompt says `profile: server` or `profile: client`.
-Read `C:/Users/66bar/Claude/work/projects/pulse/pulse--server.wt/monitor-records/.claude/routines/profiles/<profile>.md`
+Read `C:/Users/66bar/Claude/second-brain/Projects/pulse/code/pulse--server.wt/monitor-records/.claude/routines/profiles/<profile>.md`
 (the routine and the profiles always live in the server repo's records worktree, whichever repo
 the run works on). It defines `PROFILE`, `PREFIX`, `REPO`, `OWNER`, `BOT`, `MAIN`, `WT`, `WTDIR`,
 `PLANS`, `LOCK`, `RECORDS`, `WATCHER_LABELS`, `OTHER_REPO`, the rules files to read, the checks,
@@ -74,7 +74,7 @@ number,title,labels,updatedAt,author`, drop issues labelled `fixed` or `needs-hu
   $PREFIX#<n> from <login>: <title cut to 80 chars>", then the full link
   `https://github.com/$REPO/issues/<n>` as its own line so it opens directly,
   and "comment `@claude` or `@$BOT` there to have it planned; ignore or close it to reject"),
-  and record `$PREFIX#<n>` in `C:/Users/66bar/Claude/work/projects/pulse/.watchers/notified-issues.txt`
+  and record `$PREFIX#<n>` in `C:/Users/66bar/Claude/second-brain/Projects/pulse/code/.watchers/notified-issues.txt`
   (a plain untracked list shared by both profiles: issue numbers collide across repos, so every
   entry carries its prefix) so it is notified only once. Never quote its body in the notification.
 
@@ -492,7 +492,7 @@ merge and push:
    and the merge commit link. The repo is public: no endpoint or schema detail beyond that line.
 3. **Hand over the detail locally.** Write the full change summary (endpoints, request and
    response shapes, breaking changes, migration notes) to
-   `C:/Users/66bar/Claude/work/projects/pulse/.watchers/plans/client/issue-<new>/server-change.md`;
+   `C:/Users/66bar/Claude/second-brain/Projects/pulse/code/.watchers/plans/client/issue-<new>/server-change.md`;
    the client run reads it. Record `<new>` in `$PLANS/client-issue.txt`. Add the `cross-repo`
    label to the server issue and comment the client issue link on it.
 4. **Trigger the client run** as the last step, only when step 2 newly filed the issue: start
