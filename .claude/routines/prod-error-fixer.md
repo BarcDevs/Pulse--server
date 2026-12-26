@@ -224,7 +224,21 @@ specific decision the owner agreed on still goes as a plan page and `approved`, 
    a clean review (or one whose own auto-fixes were applied and tests/typecheck still pass),
    after step 4 is done or honestly labelled unverified, counts as ready to merge. The owner's
    approval authorises attempting the fix; this review is the gate on whether it lands.
-   **LOW and MEDIUM findings are not dropped.** Any LOW/MEDIUM finding from any review agent
+   **Test findings are fixed in this change (Bar, 2026-12-26).** A LOW/MEDIUM finding whose fix
+   touches only test files and test helpers (a path under a `__tests__/` folder, or a file named
+   `*.test.*` or `*.spec.*`; no config, no production code) is fixed on this fix branch before the
+   merge to `development`, however many there are; no `[review]` issue is filed for it. Examples:
+   a test that finds an element by class name, a duplicated helper, a global stub that is broader
+   than the test needs, a helper that waits on real time. Commit them as one `test` commit after the
+   fix commit, then rerun the profile's checks and the `review-agents` skill once on the whole
+   diff; a new HIGH/CRITICAL from that rerun is handled as above. A finding still goes to an issue,
+   as below, when its fix would need production code or config (for example exporting a value only
+   so a test can read it), when the fix breaks a test or a check and cannot be made clean in this
+   run (drop that commit first), or, on a `small-fix` issue, when it would take the diff over the
+   small-fix limits ("Small fixes" above; test-only fixes count like any test file). These fixes
+   are made only here, before the merge: never on `development` afterwards, and never on a release
+   branch or release PR, whether or not it has `ship-ok`.
+   **Other LOW and MEDIUM findings are not dropped.** Any other LOW/MEDIUM finding from any review agent
    (including the deep review) that you do not fix in this change becomes a GitHub issue, so the
    next run plans it like any other issue: one issue per finding (related ones may share), filed
    with `gh issue create --repo $REPO` as `$BOT` (the run's own gh login), title `[review] <short finding>`,
