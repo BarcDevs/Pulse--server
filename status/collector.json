@@ -2,9 +2,9 @@
   "schema": 1,
   "routine": "collector",
   "profile": null,
-  "runId": "20261224T170012-collector",
-  "startedAt": "2026-12-24T17:00:12+02:00",
-  "finishedAt": "2026-12-24T15:04:08+00:00",
+  "runId": "20261226T130012-collector",
+  "startedAt": "2026-12-26T13:00:12+02:00",
+  "finishedAt": "2026-12-26T11:05:13.041Z",
   "outcome": "ok",
   "parts": [
     {
@@ -27,7 +27,7 @@
   },
   "drafts": {
     "written": [
-      "S#204"
+      "C#154"
     ],
     "cap": 3
   },
@@ -35,6 +35,10 @@
     {
       "kind": "approve",
       "ref": "S#186"
+    },
+    {
+      "kind": "answer",
+      "ref": "S#123"
     },
     {
       "kind": "approve",
@@ -49,30 +53,6 @@
       "ref": "S#111"
     },
     {
-      "kind": "approve",
-      "ref": "S#101"
-    },
-    {
-      "kind": "approve",
-      "ref": "S#100"
-    },
-    {
-      "kind": "approve",
-      "ref": "S#99"
-    },
-    {
-      "kind": "approve",
-      "ref": "S#74"
-    },
-    {
-      "kind": "approve",
-      "ref": "S#73"
-    },
-    {
-      "kind": "answer",
-      "ref": "S#123"
-    },
-    {
       "kind": "answer",
       "ref": "S#110"
     },
@@ -85,8 +65,28 @@
       "ref": "S#106"
     },
     {
+      "kind": "approve",
+      "ref": "S#101"
+    },
+    {
+      "kind": "approve",
+      "ref": "S#100"
+    },
+    {
+      "kind": "approve",
+      "ref": "S#99"
+    },
+    {
       "kind": "answer",
       "ref": "S#75"
+    },
+    {
+      "kind": "approve",
+      "ref": "S#74"
+    },
+    {
+      "kind": "approve",
+      "ref": "S#73"
     },
     {
       "kind": "approve",
