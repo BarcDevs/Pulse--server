@@ -1,5 +1,6 @@
 import type { Prisma as PrismaTypes } from '../../prisma/generated/prisma/client'
 import type { OtpFlow } from '../constants/auth/otpFlows'
+import { otpFlows } from '../constants/auth/otpFlows'
 import type {
     NewUserType,
     ServerUserType
@@ -339,6 +340,32 @@ export const createGoogleUser = async (
     )
 
     return user as ServerUserType
+}
+
+// Google proved who owns the address; the account was never verified, so its
+// password and pending codes may be a stranger's. False when it was verified
+// meanwhile
+export const claimUnverifiedAccount = async (
+    userId: string,
+    passwordHash: string
+): Promise<boolean> => {
+    const { count } = await Prisma.user.updateMany({
+        where: {
+            id: userId,
+            emailVerifiedAt: null
+        },
+        data: {
+            password: passwordHash,
+            passwordUpdatedAt: new Date(),
+            emailVerifiedAt: new Date(),
+            ...otpFlows.resetPassword.cleared,
+            ...otpFlows.confirmEmail.cleared,
+            ...otpFlows.emailChange.cleared,
+            ...otpFlows.deleteAccount.cleared
+        }
+    })
+
+    return count === 1
 }
 
 export const linkGoogleAccount = async (

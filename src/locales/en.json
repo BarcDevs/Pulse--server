@@ -192,6 +192,17 @@
       "expiry": "This code expires in {{minutes}} minutes. Please don't share it with anyone.",
       "footer": "© 2026 {{brandName}} · This email was sent because your email address was used for a request on {{brandName}}."
     },
+    "setPassword": {
+      "subject": "You signed in with Google, set a password if you want one",
+      "label": "Account security",
+      "heading": "Your account is linked to Google",
+      "body": "Your account is now linked to Google and its old password was removed. To sign in without Google too, set a password: {{url}}",
+      "button": "Set a password",
+      "html": {
+        "intro": "Your {{brandName}} account is now linked to Google. The email address was never verified, so we removed the old password and signed out open sessions. To sign in without Google too, set a new password.",
+        "disclaimer": "Signing in with Google keeps working without a password."
+      }
+    },
     "deleteAccount": {
       "subject": "Confirm Account Deletion",
       "body": "Use this code to confirm deleting your account: {{otp}}",

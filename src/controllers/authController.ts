@@ -12,7 +12,6 @@ import {
 import { ACCESS_TOKEN_COOKIE_NAME } from '../constants/auth/cookieNames'
 import { oauthFailureReasons } from '../constants/auth/oauthFailureReasons'
 import { otpFlows } from '../constants/auth/otpFlows'
-import { ErrorCodes } from '../constants/errorCodes'
 import { HttpStatusCodes } from '../constants/httpStatusCodes'
 import { minuteInMs } from '../constants/time'
 import { AuthError } from '../errors/AuthError'
@@ -794,19 +793,13 @@ export const googleCallback = async (
     try {
         await completeGoogleSignIn(req, res)
     } catch (error: unknown) {
-        const isAuthError = error instanceof AuthError
-        const reason =
-            isAuthError && error.code === ErrorCodes.AUTH_CONFLICT
-                ? oauthFailureReasons.accountExists
-                : oauthFailureReasons.failed
-
-        if (!isAuthError)
+        if (!(error instanceof AuthError))
             logger.error('Google sign-in failed', {
                 error: toLoggableError(error)
             })
 
         res.redirect(
-            `${googleOAuthConfig.clientUrl}/login?oauthError=${reason}`
+            `${googleOAuthConfig.clientUrl}/login?oauthError=${oauthFailureReasons.failed}`
         )
     }
 }
