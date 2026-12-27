@@ -2,6 +2,7 @@ import { appConfig } from '../../config'
 import { riskFlagConfig } from '../constants/recommendations/riskFlag'
 import { postContentHash } from '../lib/recommendations/postContentHash'
 import { classifyPosts } from '../lib/recommendations/riskClassifier'
+import { splitByLength } from '../lib/recommendations/splitByLength'
 import {
     countPendingPosts,
     countStuckPosts,
@@ -19,7 +20,8 @@ const {
     modelId,
     maxAttempts,
     retryAfterMs,
-    batchSize
+    batchSize,
+    batchMaxChars
 } = riskFlagConfig
 
 type Post = {
@@ -55,9 +57,20 @@ const gaveUpOn = (
     && existing !== undefined
     && existing.checkedAt >= cutoff
 
-// One round: classify the posts whose text has no verdict yet in a single
-// model call. A post the model did not answer for, or all of them when the call
-// fails, gets a failed try. Returns how many posts were settled. Post text is
+// A failed call gives no verdicts, so its posts count a failed try
+const classifyGroup = async (posts: Post[]) => {
+    try {
+        return await classifyPosts(posts)
+    } catch (error) {
+        logger.error('Risk classification call failed', toLoggableError(error))
+
+        return new Map<string, boolean>()
+    }
+}
+
+// One round: classify the posts whose text has no verdict yet, in calls of at
+// most batchMaxChars. A post the model did not answer for, or all the posts of a
+// call that fails, gets a failed try. Returns how many posts were settled. Post text is
 // user content: nothing here logs it
 const sweepRound = async (
     posts: Post[],
@@ -89,12 +102,12 @@ const sweepRound = async (
 
     if (!toClassify.length) return settled
 
-    let verdicts = new Map<string, boolean>()
+    const verdicts = new Map<string, boolean>()
 
-    try {
-        verdicts = await classifyPosts(toClassify)
-    } catch (error) {
-        logger.error('Risk classification call failed', toLoggableError(error))
+    for (const group of splitByLength(toClassify, batchMaxChars)) {
+        for (const [id, flagged] of await classifyGroup(group)) {
+            verdicts.set(id, flagged)
+        }
     }
 
     for (const post of toClassify) {
