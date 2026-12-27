@@ -986,7 +986,7 @@ also returns `nextCursor`.
 | `body`     | string   | yes      |
 | `category` | string   | yes      |
 | `tags`     | string[] | yes      | max 5 names, 1-20 chars each. A tag is matched by slug, English name or Hebrew name. One that matches none is created, flagged `needsTranslation` (its English and Hebrew names hold the typed text), and then listed by `GET /forum/tags` |
-| `isAnonymous` | boolean | no    | Post anonymously (author shown as `anonymous-<id>`). Omitted = the user's last choice (default `false`, i.e. named). Fixed at creation. Sending it also remembers it as the next default |
+| `isAnonymous` | boolean | no    | Post anonymously (author shown as `anonymous`; anyone but the writer gets a placeholder `authorId`). Omitted = the user's last choice (default `false`, i.e. named). Fixed at creation. Sending it also remembers it as the next default |
 
 **Response `200`**
 ```json
