@@ -47,6 +47,17 @@ export type AppMessages = {
                 disclaimer: string
             }
         }
+        setPassword: {
+            subject: string
+            label: string
+            heading: string
+            body: string
+            button: string
+            html: {
+                intro: string
+                disclaimer: string
+            }
+        }
         deleteAccount: {
             subject: string
             body: string

@@ -187,8 +187,10 @@ Validates the state parameter against the stored cookie, exchanges the authoriza
 **Guest session:** if the request carries a valid guest `accessToken` cookie (it is `Lax`, so the browser sends it on Google's redirect back), the callback decides in this order:
 1. A user with this Google id already exists: sign in to it. The guest row stays: guests are never deleted.
 2. A verified email/password account has the Google email: Google is linked to it and the visitor signs in to it. The guest row stays: guests are never deleted.
-3. An unverified account has the Google email: refused (`oauthError=account_exists`), as for a visitor without a guest session.
+3. An unverified account has the Google email: Google is linked to it, as for a visitor without a guest session (see below). The guest row stays.
 4. Otherwise the guest row **becomes** the Google account: same user row (check-ins kept), `isGuest: false`, Google name, email, `googleId` and picture, email verified, a random unusable password, a generated username. New cookies replace the guest ones, and Launch Mailer attribution (`registered`) is recorded.
+
+**Unverified password account with the same email:** Google proves who owns the address, so the account is linked and marked verified, its password is replaced with an unusable one, open sessions and pending codes are dropped, and an email links to `/forgot-password` to set a new password.
 
 A guest row that vanished or was already converted during the round trip is ignored and a new user is created. No client change is needed for the guest flow; the optional `terms` parameter on `GET /google` is how the terms acceptance is recorded.
 
@@ -200,7 +202,7 @@ A guest row that vanished or was already converted during the round trip is igno
 
 **Response `302`** - Redirects to `CLIENT_URL` with `accessToken` and `_csrf` cookies set
 
-**Errors:** never a JSON body, the browser is redirected to `CLIENT_URL/login?oauthError=<reason>`: `account_exists` (an unverified password account has this email, a password reset verifies it) or `failed` (anything else)
+**Errors:** never a JSON body, the browser is redirected to `CLIENT_URL/login?oauthError=failed`
 
 ---
 

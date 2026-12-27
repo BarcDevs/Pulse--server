@@ -11,9 +11,14 @@ import {
 } from '../constants/prismaErrorCodes'
 import { AuthError } from '../errors/AuthError'
 import { hashPassword } from '../lib/authCrypto'
+import { getMessages } from '../locales'
 import * as authModel from '../models/authModel'
 import * as profileModel from '../models/profileModel'
 import type { ServerUserType } from '../types/data/UserType'
+import { sendEmail } from '../utils/emailSender'
+import { setPasswordTemplate } from '../utils/emailTemplates'
+import { t } from '../utils/i18n'
+import { toLoggableError } from '../utils/loggableError'
 import logger from '../utils/logger'
 
 import {
@@ -227,6 +232,29 @@ const convertGuestToGoogleUser = async (
     }
 }
 
+const createUnusablePasswordHash = (): Promise<string> =>
+    hashPassword(crypto.randomBytes(32).toString('hex'))
+
+// A failed email never blocks the sign-in: the reset flow stays available
+const sendSetPasswordEmail = async (user: ServerUserType): Promise<void> => {
+    const lang = user.profile?.language
+    const messages = getMessages(lang).emails.setPassword
+    const url = `${googleOAuthConfig.clientUrl}/forgot-password`
+
+    try {
+        await sendEmail(
+            user.email,
+            messages.subject,
+            t(messages.body, { url }),
+            setPasswordTemplate(url, lang)
+        )
+    } catch (error: unknown) {
+        logger.error('Set-password email failed', {
+            error: toLoggableError(error)
+        })
+    }
+}
+
 // An existing Google or email account wins over the guest: the visitor
 // signs in to it and the guest row is left to the purge
 export const findOrCreateUser = async (
@@ -244,22 +272,23 @@ export const findOrCreateUser = async (
     const existingByEmail =
         await authModel.getUserByEmailAnyStatus(profile.email)
     if (existingByEmail) {
-        if (!existingByEmail.emailVerifiedAt)
-            throw new AuthError(
-                'An account with this email already exists. Sign in with your password or reset it.',
-                ErrorCodes.AUTH_CONFLICT,
-                undefined,
-                'Account Exists',
-                HttpStatusCodes.CONFLICT
-            )
-
         await restoreIfPendingDeletion(existingByEmail)
 
-        return authModel.linkGoogleAccount(
+        const isClaimed = !existingByEmail.emailVerifiedAt
+            && await authModel.claimUnverifiedAccount(
+                existingByEmail.id,
+                await createUnusablePasswordHash()
+            )
+
+        const linkedUser = await authModel.linkGoogleAccount(
             existingByEmail.id,
             profile.googleId,
             profile.picture
         )
+
+        if (isClaimed) await sendSetPasswordEmail(existingByEmail)
+
+        return linkedUser
     }
 
     if (!guestId) return createGoogleUser(profile)

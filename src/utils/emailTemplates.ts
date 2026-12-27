@@ -48,7 +48,34 @@ type TemplateStrings = {
     footer: string
 }
 
-const baseTemplate = (s: TemplateStrings, otp: number): string => `<!DOCTYPE html>
+const codeBlock = (s: TemplateStrings, otp: number): string => `              <!-- Digit boxes: always LTR, or an RTL layout reverses the code -->
+              <table dir="ltr" align="${s.align}" cellpadding="0" cellspacing="0" style="margin-bottom:28px;direction:ltr;">
+                <tr>
+                  ${buildDigitCells(otp)}
+                </tr>
+              </table>
+
+              <!-- Expiry warning -->
+              <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:28px;">
+                <tr>
+                  <td style="background-color:#FEF3C7;border-radius:8px;padding:14px 16px;">
+                    <p style="margin:0;text-align:${s.align};font-size:13px;font-weight:600;color:#92400E;line-height:1.5;">
+                      ${esc(s.expiry)}
+                    </p>
+                  </td>
+                </tr>
+              </table>
+`
+
+const buttonBlock = (
+    s: TemplateStrings,
+    url: string,
+    label: string
+): string => `              <p style="margin:0 0 28px;text-align:${s.align};">
+                <a href="${esc(url)}" style="display:inline-block;background-color:#1A3E9F;color:#FFFFFF;border-radius:8px;padding:14px 28px;font-size:15px;font-weight:700;text-decoration:none;">${esc(label)}</a>
+              </p>`
+
+const baseTemplate = (s: TemplateStrings, content: string): string => `<!DOCTYPE html>
 <html lang="${s.lang}" dir="${s.dir}">
 <head>
   <meta charset="UTF-8">
@@ -91,23 +118,7 @@ const baseTemplate = (s: TemplateStrings, otp: number): string => `<!DOCTYPE htm
 
               <p style="margin:0 0 28px;text-align:${s.align};font-size:15px;color:#475569;line-height:1.65;">${esc(s.intro)}</p>
 
-              <!-- Digit boxes: always LTR, or an RTL layout reverses the code -->
-              <table dir="ltr" align="${s.align}" cellpadding="0" cellspacing="0" style="margin-bottom:28px;direction:ltr;">
-                <tr>
-                  ${buildDigitCells(otp)}
-                </tr>
-              </table>
-
-              <!-- Expiry warning -->
-              <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:28px;">
-                <tr>
-                  <td style="background-color:#FEF3C7;border-radius:8px;padding:14px 16px;">
-                    <p style="margin:0;text-align:${s.align};font-size:13px;font-weight:600;color:#92400E;line-height:1.5;">
-                      ${esc(s.expiry)}
-                    </p>
-                  </td>
-                </tr>
-              </table>
+${content}
 
               <p style="margin:0;text-align:${s.align};font-size:13px;color:#94A3B8;line-height:1.6;">${esc(s.disclaimer)}</p>
             </td>
@@ -159,22 +170,49 @@ const buildStrings = (
     }
 }
 
+const codeTemplate = (s: TemplateStrings, otp: number): string =>
+    baseTemplate(s, codeBlock(s, otp))
+
 export const resetPasswordTemplate = (
     otp: number,
     lang?: string | null
-): string => baseTemplate(buildStrings(lang, 'resetPassword'), otp)
+): string => codeTemplate(buildStrings(lang, 'resetPassword'), otp)
 
 export const confirmEmailTemplate = (
     otp: number,
     lang?: string | null
-): string => baseTemplate(buildStrings(lang, 'confirmEmail'), otp)
+): string => codeTemplate(buildStrings(lang, 'confirmEmail'), otp)
 
 export const changeEmailTemplate = (
     otp: number,
     lang?: string | null
-): string => baseTemplate(buildStrings(lang, 'changeEmail'), otp)
+): string => codeTemplate(buildStrings(lang, 'changeEmail'), otp)
 
 export const deleteAccountTemplate = (
     otp: number,
     lang?: string | null
-): string => baseTemplate(buildStrings(lang, 'deleteAccount'), otp)
+): string => codeTemplate(buildStrings(lang, 'deleteAccount'), otp)
+
+export const setPasswordTemplate = (
+    url: string,
+    lang?: string | null
+): string => {
+    const resolved = resolveLanguage(lang)
+    const msgs = getMessages(resolved).emails.setPassword
+    const strings: TemplateStrings = {
+        ...buildStrings(lang, 'resetPassword'),
+        title: msgs.subject,
+        otpLabel: msgs.label,
+        heading: msgs.heading,
+        intro: msgs.html.intro.replaceAll('{{brandName}}', brandConfig.brandName),
+        disclaimer: msgs.html.disclaimer
+    }
+
+    const button = buttonBlock(
+        strings,
+        url,
+        msgs.button
+    )
+
+    return baseTemplate(strings, button)
+}

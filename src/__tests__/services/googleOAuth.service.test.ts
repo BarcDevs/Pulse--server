@@ -16,10 +16,15 @@ import {
     findOrCreateUser,
     handleCallback
 } from '../../services/googleOAuthService'
+import { sendEmail } from '../../utils/emailSender'
 import { prismaMock } from '../setup/jestSetup'
 import { createMockUser } from '../setup/testSetup'
 
 jest.mock('../../lib/geoLocation')
+jest.mock('../../utils/emailSender')
+jest.mock('../../utils/emailTemplates', () => ({
+    setPasswordTemplate: (url: string) => url
+}))
 
 // OAuth2Client is instantiated at module level in googleOAuthService.
 // Define mocks inside the factory to avoid hoisting issues, then expose
@@ -221,15 +226,49 @@ describe('GoogleOAuthService', () => {
             expect(prismaMock.user.update).toHaveBeenCalled()
         })
 
-        it('refuses to link and throws AuthError when existing email user is unverified', async () => {
+        it('claims an unverified account: new password, no codes, one email', async () => {
             const emailUser = createMockUser({ id: 'email-user-id', emailVerifiedAt: null })
             prismaMock.user.findUnique.mockResolvedValue(null as never)
             jest.spyOn(authModel, 'getUserByEmailAnyStatus').mockResolvedValue(emailUser as never)
+            prismaMock.user.updateMany.mockResolvedValue({ count: 1 } as never)
+            prismaMock.user.update.mockResolvedValue(emailUser as never)
+            prismaMock.profile.findUnique.mockResolvedValue({ image: null } as never)
+            prismaMock.profile.update.mockResolvedValue({} as never)
 
-            await expect(
-                findOrCreateUser(mockGoogleProfile)
-            ).rejects.toThrow(AuthError)
-            expect(prismaMock.user.update).not.toHaveBeenCalled()
+            await findOrCreateUser(mockGoogleProfile)
+
+            const claim = prismaMock.user.updateMany.mock.calls[0][0]
+            expect(claim.where).toEqual({ id: 'email-user-id', emailVerifiedAt: null })
+            expect(claim.data).toMatchObject({
+                password: expect.any(String),
+                passwordUpdatedAt: expect.any(Date),
+                emailVerifiedAt: expect.any(Date),
+                resetPasswordOTP: null,
+                confirmEmailOTP: null,
+                emailChangeOTP: null,
+                pendingEmail: null,
+                deleteAccountOTP: null
+            })
+            expect(sendEmail).toHaveBeenCalledWith(
+                emailUser.email,
+                expect.any(String),
+                expect.stringContaining('/forgot-password'),
+                expect.stringContaining('/forgot-password')
+            )
+        })
+
+        it('still signs in when the set-password email fails', async () => {
+            const emailUser = createMockUser({ id: 'email-user-id', emailVerifiedAt: null })
+            prismaMock.user.findUnique.mockResolvedValue(null as never)
+            jest.spyOn(authModel, 'getUserByEmailAnyStatus').mockResolvedValue(emailUser as never)
+            prismaMock.user.updateMany.mockResolvedValue({ count: 1 } as never)
+            prismaMock.user.update.mockResolvedValue(emailUser as never)
+            prismaMock.profile.findUnique.mockResolvedValue({ image: null } as never)
+            prismaMock.profile.update.mockResolvedValue({} as never)
+            jest.mocked(sendEmail).mockRejectedValueOnce(new Error('mail down'))
+
+            await expect(findOrCreateUser(mockGoogleProfile))
+                .resolves.toMatchObject({ id: 'email-user-id' })
         })
 
         it('creates new user when no existing match found', async () => {
@@ -347,21 +386,6 @@ describe('GoogleOAuthService', () => {
                 expect(prismaMock.user.update).toHaveBeenCalledTimes(1)
                 expect(prismaMock.user.update.mock.calls[0][0].where)
                     .toMatchObject({ id: 'email-user-id' })
-            })
-
-            it('refuses an unverified email account instead of converting the guest', async () => {
-                const emailUser = createMockUser({
-                    id: 'email-user-id',
-                    emailVerifiedAt: null
-                })
-                prismaMock.user.findUnique.mockResolvedValue(null as never)
-                jest.spyOn(authModel, 'getUserByEmailAnyStatus')
-                    .mockResolvedValue(emailUser as never)
-
-                await expect(
-                    findOrCreateUser(mockGoogleProfile, 'guest-id')
-                ).rejects.toThrow(AuthError)
-                expect(prismaMock.user.update).not.toHaveBeenCalled()
             })
 
             it('creates a new user when the guest row is gone or already converted', async () => {

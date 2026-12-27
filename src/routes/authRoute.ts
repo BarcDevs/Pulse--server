@@ -190,7 +190,7 @@ router.route('/google').get(googleSignIn)
  *         description: State parameter for CSRF protection
  *     responses:
  *       302:
- *         description: Redirects to CLIENT_URL with accessToken and _csrf cookies set. Any failure redirects to CLIENT_URL/login?oauthError=account_exists (the email already has an unverified password account) or oauthError=failed.
+ *         description: Redirects to CLIENT_URL with accessToken and _csrf cookies set. Any failure redirects to CLIENT_URL/login?oauthError=failed.
  */
 router
     .route('/google/callback')

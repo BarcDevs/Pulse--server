@@ -588,26 +588,6 @@ describe('Google OAuth', () => {
                 }
             )
             // region Guest session on the callback
-            it('tells the login page that the email already has an account', async () => {
-                const state = 'f'.repeat(64)
-                mockHandleCallback.mockRejectedValue(new AuthError(
-                    'An account with this email already exists.',
-                    ErrorCodes.AUTH_CONFLICT,
-                    undefined,
-                    'Account Exists',
-                    HttpStatusCodes.CONFLICT
-                ))
-
-                const response = await supertest(App)
-                    .get(googleCallbackEndpoint)
-                    .query({ code: 'conflict-code', state })
-                    .set('Cookie', [`oauth_state=${state}`])
-
-                expect(response.status).toBe(302)
-                expect(response.headers.location)
-                    .toContain('/login?oauthError=account_exists')
-            })
-
             describe('with a guest session cookie', () => {
                 const state = 'g'.repeat(64)
                 const guest = createMockUser({
