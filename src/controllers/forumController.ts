@@ -98,9 +98,11 @@ export const createPost = async (
             validatedData
         )
     )
+    const viewerId = await forumService.getViewerProfileId(userId)
+
     return successResponse<PostType>(
         res,
-        data,
+        toPublicPost(data, viewerId),
         'Post created successfully',
         HttpStatusCodes.CREATED
     )
@@ -153,9 +155,11 @@ export const updatePost = async (
     const data = await forumService
         .updatePost(postId, validatedData)
 
+    const viewerId = await forumService.getViewerProfileId(userId)
+
     return successResponse<PostType>(
         res,
-        data,
+        toPublicPost(data, viewerId),
         `Post ${postId} updated`
     )
 }
