@@ -10,9 +10,12 @@ import {
     TERMS_VERSION_MAX_LENGTH
 } from '../constants/auth/authRules'
 import { ACCESS_TOKEN_COOKIE_NAME } from '../constants/auth/cookieNames'
+import { oauthFailureReasons } from '../constants/auth/oauthFailureReasons'
 import { otpFlows } from '../constants/auth/otpFlows'
+import { ErrorCodes } from '../constants/errorCodes'
 import { HttpStatusCodes } from '../constants/httpStatusCodes'
 import { minuteInMs } from '../constants/time'
+import { AuthError } from '../errors/AuthError'
 import { errorFactory } from '../errors/factory/ErrorFactory'
 import {
     comparePassword,
@@ -67,6 +70,8 @@ import type {
     UserType
 } from '../types/data/UserType'
 import { validateAndExtract } from '../utils/controllerHelpers'
+import { toLoggableError } from '../utils/loggableError'
+import logger from '../utils/logger'
 
 const newGoogleUserWindowMs = minuteInMs
 
@@ -694,7 +699,7 @@ export const googleSignIn = async (
     res.redirect(authUrl)
 }
 
-export const googleCallback = async (
+const completeGoogleSignIn = async (
     req: Request,
     res: Response
 ) => {
@@ -778,5 +783,31 @@ export const googleCallback = async (
         : '/dashboard'
 
     res.redirect(`${googleOAuthConfig.clientUrl}${redirectPath}`)
+}
+
+// The browser arrives here by navigation, so a thrown error would leave the
+// user looking at raw JSON: send them back to the login page with a reason
+export const googleCallback = async (
+    req: Request,
+    res: Response
+) => {
+    try {
+        await completeGoogleSignIn(req, res)
+    } catch (error: unknown) {
+        const isAuthError = error instanceof AuthError
+        const reason =
+            isAuthError && error.code === ErrorCodes.AUTH_CONFLICT
+                ? oauthFailureReasons.accountExists
+                : oauthFailureReasons.failed
+
+        if (!isAuthError)
+            logger.error('Google sign-in failed', {
+                error: toLoggableError(error)
+            })
+
+        res.redirect(
+            `${googleOAuthConfig.clientUrl}/login?oauthError=${reason}`
+        )
+    }
 }
 // endregion

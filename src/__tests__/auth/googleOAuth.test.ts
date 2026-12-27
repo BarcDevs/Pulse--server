@@ -588,6 +588,26 @@ describe('Google OAuth', () => {
                 }
             )
             // region Guest session on the callback
+            it('tells the login page that the email already has an account', async () => {
+                const state = 'f'.repeat(64)
+                mockHandleCallback.mockRejectedValue(new AuthError(
+                    'An account with this email already exists.',
+                    ErrorCodes.AUTH_CONFLICT,
+                    undefined,
+                    'Account Exists',
+                    HttpStatusCodes.CONFLICT
+                ))
+
+                const response = await supertest(App)
+                    .get(googleCallbackEndpoint)
+                    .query({ code: 'conflict-code', state })
+                    .set('Cookie', [`oauth_state=${state}`])
+
+                expect(response.status).toBe(302)
+                expect(response.headers.location)
+                    .toContain('/login?oauthError=account_exists')
+            })
+
             describe('with a guest session cookie', () => {
                 const state = 'g'.repeat(64)
                 const guest = createMockUser({
@@ -885,7 +905,7 @@ describe('Google OAuth', () => {
 
             // region Error: state validation
             it(
-                'should return 401 for missing state parameter',
+                'should send the user back to login for missing state parameter',
                 async () => {
                     const response =
                         await supertest(App)
@@ -899,18 +919,13 @@ describe('Google OAuth', () => {
                                 'oauth_state=abc'
                             ])
 
-                    expect(response.status)
-                        .toBe(HttpStatusCodes.UNAUTHORIZED)
-                    expect(
-                        response.body.error[0].error
-                    ).toContain(
-                        'Invalid OAuth state'
-                    )
+                    expect(response.headers.location)
+                        .toContain('/login?oauthError=failed')
                 }
             )
 
             it(
-                'should return 401 for missing state cookie',
+                'should send the user back to login for missing state cookie',
                 async () => {
                     const mockState =
                         'g'.repeat(64)
@@ -925,18 +940,13 @@ describe('Google OAuth', () => {
                                 state: mockState
                             })
 
-                    expect(response.status)
-                        .toBe(HttpStatusCodes.UNAUTHORIZED)
-                    expect(
-                        response.body.error[0].error
-                    ).toContain(
-                        'Invalid OAuth state'
-                    )
+                    expect(response.headers.location)
+                        .toContain('/login?oauthError=failed')
                 }
             )
 
             it(
-                'should return 401 for state mismatch',
+                'should send the user back to login for state mismatch',
                 async () => {
                     const queryState =
                         'h'.repeat(64)
@@ -956,20 +966,15 @@ describe('Google OAuth', () => {
                                 `oauth_state=${cookieState}`
                             ])
 
-                    expect(response.status)
-                        .toBe(HttpStatusCodes.UNAUTHORIZED)
-                    expect(
-                        response.body.error[0].error
-                    ).toContain(
-                        'Invalid OAuth state'
-                    )
+                    expect(response.headers.location)
+                        .toContain('/login?oauthError=failed')
                 }
             )
             // endregion
 
             // region Error: missing code
             it(
-                'should return 401 for missing authorization code',
+                'should send the user back to login for missing authorization code',
                 async () => {
                     const mockState =
                         'j'.repeat(64)
@@ -986,20 +991,15 @@ describe('Google OAuth', () => {
                                 `oauth_state=${mockState}`
                             ])
 
-                    expect(response.status)
-                        .toBe(HttpStatusCodes.UNAUTHORIZED)
-                    expect(
-                        response.body.error[0].error
-                    ).toContain(
-                        'Failed to authenticate with Google'
-                    )
+                    expect(response.headers.location)
+                        .toContain('/login?oauthError=failed')
                 }
             )
             // endregion
 
             // region Error: handleCallback failures
             it(
-                'should return 401 when token exchange fails',
+                'should send the user back to login when token exchange fails',
                 async () => {
                     const mockState =
                         'k'.repeat(64)
@@ -1028,18 +1028,13 @@ describe('Google OAuth', () => {
                                 `oauth_state=${mockState}`
                             ])
 
-                    expect(response.status)
-                        .toBe(HttpStatusCodes.UNAUTHORIZED)
-                    expect(
-                        response.body.error[0].error
-                    ).toContain(
-                        'Failed to authenticate with Google'
-                    )
+                    expect(response.headers.location)
+                        .toContain('/login?oauthError=failed')
                 }
             )
 
             it(
-                'should return 401 when profile fetch fails',
+                'should send the user back to login when profile fetch fails',
                 async () => {
                     const mockState =
                         'l'.repeat(64)
@@ -1068,18 +1063,13 @@ describe('Google OAuth', () => {
                                 `oauth_state=${mockState}`
                             ])
 
-                    expect(response.status)
-                        .toBe(HttpStatusCodes.UNAUTHORIZED)
-                    expect(
-                        response.body.error[0].error
-                    ).toContain(
-                        'Failed to retrieve Google profile'
-                    )
+                    expect(response.headers.location)
+                        .toContain('/login?oauthError=failed')
                 }
             )
 
             it(
-                'should return 401 when email is missing from Google profile',
+                'should send the user back to login when email is missing from Google profile',
                 async () => {
                     const mockState =
                         'm'.repeat(64)
@@ -1108,18 +1098,13 @@ describe('Google OAuth', () => {
                                 `oauth_state=${mockState}`
                             ])
 
-                    expect(response.status)
-                        .toBe(HttpStatusCodes.UNAUTHORIZED)
-                    expect(
-                        response.body.error[0].error
-                    ).toContain(
-                        'Email not provided by Google'
-                    )
+                    expect(response.headers.location)
+                        .toContain('/login?oauthError=failed')
                 }
             )
 
             it(
-                'should return 401 when email is unverified by Google',
+                'should send the user back to login when email is unverified by Google',
                 async () => {
                     const mockState =
                         'n'.repeat(64)
@@ -1148,18 +1133,13 @@ describe('Google OAuth', () => {
                                 `oauth_state=${mockState}`
                             ])
 
-                    expect(response.status)
-                        .toBe(HttpStatusCodes.UNAUTHORIZED)
-                    expect(
-                        response.body.error[0].error
-                    ).toContain(
-                        'Email not verified by Google'
-                    )
+                    expect(response.headers.location)
+                        .toContain('/login?oauthError=failed')
                 }
             )
 
             it(
-                'should return 500 when username generation fails',
+                'should send the user back to login when username generation fails',
                 async () => {
                     const mockState =
                         'o'.repeat(64)
@@ -1188,13 +1168,13 @@ describe('Google OAuth', () => {
                                 `oauth_state=${mockState}`
                             ])
 
-                    expect(response.status)
-                        .toBe(HttpStatusCodes.INTERNAL_SERVER_ERROR)
+                    expect(response.headers.location)
+                        .toContain('/login?oauthError=failed')
                 }
             )
 
             it(
-                'should return 500 on database error',
+                'should send the user back to login on database error',
                 async () => {
                     const mockState =
                         'p'.repeat(64)
@@ -1217,8 +1197,8 @@ describe('Google OAuth', () => {
                                 `oauth_state=${mockState}`
                             ])
 
-                    expect(response.status)
-                        .toBe(HttpStatusCodes.INTERNAL_SERVER_ERROR)
+                    expect(response.headers.location)
+                        .toContain('/login?oauthError=failed')
                 }
             )
 
