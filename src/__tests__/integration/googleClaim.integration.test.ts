@@ -1,4 +1,6 @@
+import { createToken } from '../../lib/authCrypto'
 import * as authModel from '../../models/authModel'
+import { getSession } from '../../services/authService'
 import { findOrCreateUser } from '../../services/googleOAuthService'
 import Prisma from '../../utils/prismaClient'
 
@@ -18,6 +20,11 @@ it('hands an unverified account to the Google owner of its address', async () =>
         }
     })
 
+    const strangerToken = createToken({ ...before } as never)
+    expect(await getSession(strangerToken)).not.toBeNull()
+    // Token times are whole seconds
+    await new Promise((resolve) => setTimeout(resolve, 1100))
+
     await findOrCreateUser({
         googleId: 'google-claim-1',
         email: 'claim@test.com',
@@ -28,6 +35,7 @@ it('hands an unverified account to the Google owner of its address', async () =>
 
     const after = await authModel.getUserByGoogleIdAnyStatus('google-claim-1')
     expect(after?.id).toBe(before.id)
+    expect(await getSession(strangerToken)).toBeNull()
     expect(after?.password).not.toBe('stranger-hash')
     expect(after).toMatchObject({ resetPasswordOTP: null, pendingEmail: null })
     expect(after?.emailVerifiedAt).not.toBeNull()
