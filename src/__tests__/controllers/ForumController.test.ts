@@ -16,6 +16,8 @@ jest.mock('../../services/forumService', () => ({
     getPosts: jest.fn(),
     getPostsCount: jest.fn(),
     getPost: jest.fn(),
+    getViewerProfileId: jest.fn(),
+    getPostAuthorship: jest.fn(),
     createPost: jest.fn(),
     updatePost: jest.fn(),
     deletePost: jest.fn(),
@@ -37,6 +39,57 @@ jest.mock('../../services/forumService', () => ({
 }))
 
 describe('ForumController', () => {
+    // ==================== ANONYMITY ====================
+    describe('anonymous items sent to another viewer', () => {
+        const writer = 'writer-profile-id'
+        const anonymousPost = createMockPost({
+            authorId: writer,
+            isAnonymous: true
+        })
+        const anonymousReply = createMockReply({
+            authorId: writer,
+            isAnonymous: true
+        })
+
+        beforeEach(() => {
+            ;(forumService.getViewerProfileId as jest.Mock)
+                .mockResolvedValue('other-profile-id')
+            ;(forumService.getPosts as jest.Mock)
+                .mockResolvedValue([anonymousPost])
+            ;(forumService.getPostsCount as jest.Mock)
+                .mockResolvedValue({ count: 1 })
+            ;(forumService.getPost as jest.Mock)
+                .mockResolvedValue({
+                    ...anonymousPost,
+                    replies: [anonymousReply]
+                })
+            ;(forumService.getReplies as jest.Mock)
+                .mockResolvedValue([anonymousReply])
+            ;(forumService.getRepliesCount as jest.Mock)
+                .mockResolvedValue({ count: 1 })
+            ;(forumService.getPostAuthorship as jest.Mock)
+                .mockResolvedValue(anonymousPost)
+        })
+
+        it.each([
+            'getPosts',
+            'getPost',
+            'getReplies'
+        ] as const)('%s never sends the writer profile id', async (handler) => {
+            const req = createMockRequest({
+                userId: 'test-user-id-123',
+                params: { postId: 'test-post-id-123' },
+                query: {}
+            }) as Request
+            const res = createMockResponse() as unknown as Response
+
+            await forumController[handler](req, res)
+
+            expect(JSON.stringify((res.json as jest.Mock).mock.calls))
+                .not.toContain(writer)
+        })
+    })
+
     // ==================== GET POSTS ====================
     describe('getPosts', () => {
         it('should return posts array', async () => {
@@ -50,6 +103,7 @@ describe('ForumController', () => {
                 .mockResolvedValue({ count: 2 })
 
             const req = createMockRequest({
+                userId: 'test-user-id-123',
                 query: {}
             }) as Request
 
@@ -87,6 +141,7 @@ describe('ForumController', () => {
                     .mockResolvedValue({ count: 1 })
 
                 const req = createMockRequest({
+                    userId: 'test-user-id-123',
                     query: {
                         limit: '10',
                         page: '1',
@@ -117,6 +172,7 @@ describe('ForumController', () => {
                     .mockResolvedValue(null)
 
                 const req = createMockRequest({
+                    userId: 'test-user-id-123',
                     query: {}
                 }) as Request
 
@@ -228,6 +284,7 @@ describe('ForumController', () => {
                 .mockResolvedValue(mockPost)
 
             const req = createMockRequest({
+                userId: 'test-user-id-123',
                 params: { postId: 'test-post-id-123' }
             }) as Request
 
@@ -249,6 +306,7 @@ describe('ForumController', () => {
                 .mockResolvedValue(mockPost)
 
             const req = createMockRequest({
+                userId: 'test-user-id-123',
                 params: { postId: 'test-post-id-123' },
                 query: { limit: '5' }
             }) as Request
@@ -270,6 +328,7 @@ describe('ForumController', () => {
                     .mockResolvedValue(null)
 
                 const req = createMockRequest({
+                    userId: 'test-user-id-123',
                     params: { postId: 'non-existent' }
                 }) as Request
 
@@ -443,6 +502,7 @@ describe('ForumController', () => {
                 .mockResolvedValue({ count: 2 })
 
             const req = createMockRequest({
+                userId: 'test-user-id-123',
                 params: { postId: 'test-post-id-123' }
             }) as Request
 
@@ -468,6 +528,7 @@ describe('ForumController', () => {
                 .mockResolvedValue({ count: 1 })
 
             const req = createMockRequest({
+                userId: 'test-user-id-123',
                 params: { postId: 'test-post-id-123' },
                 query: { limit: '10', page: '2' }
             }) as Request
@@ -491,6 +552,7 @@ describe('ForumController', () => {
                 .mockResolvedValue({ count: 0 })
 
             const req = createMockRequest({
+                userId: 'test-user-id-123',
                 params: { postId: 'test-post-id-123' }
             }) as Request
 

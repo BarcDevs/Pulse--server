@@ -109,6 +109,19 @@ const deletedAuthor = {
     }
 }
 
+// Nothing here comes from the real author: any id, or part of one, links the
+// item to the posts they wrote under their name
+const anonymousAuthor = {
+    id: '',
+    image: null,
+    user: {
+        id: '',
+        username: 'anonymous',
+        firstName: 'Anonymous',
+        lastName: ''
+    }
+}
+
 export const anonymizeAuthor = <T extends RawAuthor>(
     author: T,
     isAnonymous: boolean
@@ -118,20 +131,7 @@ export const anonymizeAuthor = <T extends RawAuthor>(
 
     if (!isAnonymous) return author
 
-    const { user } = author
-
-    return {
-        ...author,
-        // A profile photo identifies the author as surely as a name
-        image: null,
-        user: {
-            ...user,
-            id: author.id,
-            username: `anonymous-${author.id.slice(0, 8)}`,
-            firstName: 'Anonymous',
-            lastName: ''
-        }
-    }
+    return anonymousAuthor
 }
 
 export const postQueryBuilder = (

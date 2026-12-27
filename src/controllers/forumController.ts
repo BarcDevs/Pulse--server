@@ -4,6 +4,7 @@ import { FORUM_PAGINATION } from '../constants/forum/pagination'
 import { HttpStatusCodes } from '../constants/httpStatusCodes'
 import { idempotentOperations } from '../constants/idempotency'
 import { errorFactory } from '../errors/factory/ErrorFactory'
+import { toPublicPost, toPublicReply } from '../lib/forumVisibility'
 import { readClaim } from '../lib/idempotency'
 import { buildPagination } from '../lib/pagination'
 import { successResponse } from '../responses/success'
@@ -56,13 +57,14 @@ export const getPosts = async (
         throw errorFactory.generic.notFound('Posts')
 
     const { count } = await forumService.getPostsCount(validatedQuery)
+    const viewerId = await forumService.getViewerProfileId(extractUserId(req))
     const page = validatedQuery?.page ?? 1
     const limit = validatedQuery?.limit ?? 10
 
     return successResponse<PaginatedType<PostType>>(
         res,
         {
-            items: data,
+            items: data.map((post) => toPublicPost(post, viewerId)),
             pagination: buildPagination(
                 data,
                 count,
@@ -122,9 +124,11 @@ export const getPost = async (
     if (!data)
         throw errorFactory.generic.notFound('Post')
 
+    const viewerId = await forumService.getViewerProfileId(extractUserId(req))
+
     return successResponse<PostType>(
         res,
-        data,
+        toPublicPost(data, viewerId),
         `Post ${postId} found`
     )
 }
@@ -274,11 +278,17 @@ export const getReplies = async (
     ) as ReplyType[]
 
     const { count } = await forumService.getRepliesCount(postId)
+    const viewerId = await forumService.getViewerProfileId(extractUserId(req))
+    const post = await forumService.getPostAuthorship(postId)
 
     return successResponse<PaginatedType<ReplyType>>(
         res,
         {
-            items: data,
+            items: data.map((reply) => toPublicReply(
+                reply,
+                viewerId,
+                post
+            )),
             pagination: buildPagination(
                 data,
                 count,

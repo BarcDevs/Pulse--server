@@ -7,6 +7,7 @@ import {
     validateOwnerHelper
 } from '../lib/forumHelpers'
 import { buildTagConnections } from '../lib/forumTags'
+import { toPublicPost } from '../lib/forumVisibility'
 import { createOnce } from '../lib/idempotency'
 import * as forumModel from '../models/forumModel'
 import * as profileModel from '../models/profileModel'
@@ -67,6 +68,13 @@ export const getPost = async (
     id: string,
     replies?: number
 ) => forumModel.getPost(id, replies)
+
+// '' matches no author, so a viewer with no profile gets only aliases
+export const getViewerProfileId = async (userId: string): Promise<string> =>
+    (await profileModel.getProfileByUserId(userId))?.id ?? ''
+
+export const getPostAuthorship = async (postId: string) =>
+    await forumModel.getPostAuthorship(postId) ?? undefined
 
 export const getPostsCount = async (
     query?: PostQuery
@@ -299,7 +307,9 @@ export const getSavedPosts = async (
     if (!profile)
         throw errorFactory.generic.notFound('User profile')
 
-    return forumModel.getSavedPosts(profile.id, query)
+    const posts = await forumModel.getSavedPosts(profile.id, query)
+
+    return posts?.map((post) => toPublicPost(post, profile.id))
 }
 // endregion
 
