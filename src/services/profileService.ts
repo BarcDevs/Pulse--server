@@ -2,9 +2,12 @@ import type {
     ProfileTheme,
     ProfileVisibility
 } from '../../prisma/generated/prisma/enums'
+import { toPublicPost, toPublicReply } from '../lib/forumVisibility'
 import { ensureProfileExists } from '../lib/profileHelpers'
 import * as forumModel from '../models/forumModel'
 import * as profileModel from '../models/profileModel'
+import type { PostType } from '../types/data/PostType'
+import type { ReplyType } from '../types/data/ReplyType'
 
 type UpdateProfileData = {
     image?: string | null
@@ -25,6 +28,29 @@ type UpdateProfileData = {
     activityPreferences?: string[]
 }
 
+// Liked and saved items were written by others too
+const toPublicInteractions = (
+    interactions: Awaited<ReturnType<typeof forumModel.getProfileInteractions>>,
+    viewerProfileId: string
+) => {
+    if (!('likedReplies' in interactions)) return interactions
+
+    const {
+        likedPosts,
+        likedReplies,
+        savedPosts
+    } = interactions
+
+    return {
+        likedPosts: likedPosts?.map((post) =>
+            toPublicPost(post as unknown as PostType, viewerProfileId)),
+        likedReplies: likedReplies?.map((reply) =>
+            toPublicReply(reply as unknown as ReplyType, viewerProfileId)),
+        savedPosts: savedPosts?.map((post) =>
+            toPublicPost(post as unknown as PostType, viewerProfileId))
+    }
+}
+
 // region Profile CRUD
 export const getProfile = async (
     userId: string,
@@ -33,7 +59,7 @@ export const getProfile = async (
     const profile = await ensureProfileExists(userId)
     const interactions = await forumModel
         .getProfileInteractions(profile.id, includePosts)
-    return { ...profile, ...interactions }
+    return { ...profile, ...toPublicInteractions(interactions, profile.id) }
 }
 
 export const updateProfile = async (
