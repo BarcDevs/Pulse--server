@@ -10,6 +10,7 @@ import {
     getCheckInStats,
     updateCheckIn
 } from '../../services/checkInService'
+import { prismaMock } from '../setup/jestSetup'
 
 jest.mock('../../models/checkInModel')
 jest.mock('../../models/checkInAiJobModel')
@@ -155,7 +156,7 @@ describe('CheckInService', () => {
             jest.spyOn(checkInModel, 'findTodayCheckIn')
                 .mockResolvedValueOnce(existing as never)
                 .mockResolvedValueOnce(existing as never)
-            jest.spyOn(checkInModel, 'updateCheckIn').mockResolvedValue(undefined as never)
+            jest.spyOn(checkInModel, 'updateCheckIn').mockResolvedValue(mockCheckIn() as never)
 
             const result = await createCheckIn(newCheckInData)
 
@@ -173,33 +174,30 @@ describe('CheckInService', () => {
 
             await createCheckIn(newCheckInData)
 
-            expect(checkInAiJobModel.enqueueJob).toHaveBeenCalledWith(CHECK_IN_ID, USER_ID)
+            expect(checkInAiJobModel.enqueueJob).toHaveBeenCalledWith(CHECK_IN_ID, USER_ID, prismaMock)
         })
 
         it('queues the AI job when updating the existing check-in of today', async () => {
             mockProfileContext()
             const existing = mockCheckIn()
             jest.spyOn(checkInModel, 'findTodayCheckIn').mockResolvedValue(existing as never)
-            jest.spyOn(checkInModel, 'updateCheckIn').mockResolvedValue(undefined as never)
+            jest.spyOn(checkInModel, 'updateCheckIn').mockResolvedValue(mockCheckIn() as never)
 
             await createCheckIn(newCheckInData)
 
-            expect(checkInAiJobModel.enqueueJob).toHaveBeenCalledWith(CHECK_IN_ID, USER_ID)
+            expect(checkInAiJobModel.enqueueJob).toHaveBeenCalledWith(CHECK_IN_ID, USER_ID, prismaMock)
         })
 
-        it('still returns the saved check-in when queuing the AI job fails', async () => {
+        it('fails the request when the AI job cannot be saved', async () => {
             mockProfileContext()
             const created = mockCheckIn()
             jest.spyOn(checkInModel, 'findTodayCheckIn')
                 .mockResolvedValueOnce(null as never)
-                .mockResolvedValueOnce(created as never)
             jest.spyOn(checkInModel, 'createCheckIn').mockResolvedValue(created as never)
             jest.spyOn(checkInModel, 'updateUserLastCheckIn').mockResolvedValue(undefined as never)
             jest.spyOn(checkInAiJobModel, 'enqueueJob').mockRejectedValue(new Error('db blip'))
 
-            const result = await createCheckIn(newCheckInData)
-
-            expect(result).toEqual({ checkIn: created, created: true })
+            await expect(createCheckIn(newCheckInData)).rejects.toThrow('db blip')
         })
 
         it('does not fail the request when the AI job cannot run yet', async () => {
@@ -227,7 +225,7 @@ describe('CheckInService', () => {
                 .mockResolvedValueOnce(null as never)
                 .mockResolvedValue(existing as never)
             jest.spyOn(checkInModel, 'createCheckIn').mockRejectedValue(p2002Error)
-            jest.spyOn(checkInModel, 'updateCheckIn').mockResolvedValue(undefined as never)
+            jest.spyOn(checkInModel, 'updateCheckIn').mockResolvedValue(mockCheckIn() as never)
 
             const result = await createCheckIn(newCheckInData)
 
@@ -262,7 +260,7 @@ describe('CheckInService', () => {
             jest.spyOn(checkInModel, 'findTodayCheckIn')
                 .mockResolvedValueOnce(existing as never)
                 .mockResolvedValueOnce(updated as never)
-            jest.spyOn(checkInModel, 'updateCheckIn').mockResolvedValue(undefined as never)
+            jest.spyOn(checkInModel, 'updateCheckIn').mockResolvedValue(mockCheckIn() as never)
             jest.spyOn(checkInModel, 'updateUserLastCheckIn').mockResolvedValue(undefined as never)
 
             const result = await updateCheckIn(updateData)
@@ -276,12 +274,12 @@ describe('CheckInService', () => {
             jest.spyOn(checkInModel, 'findTodayCheckIn')
                 .mockResolvedValueOnce(existing as never)
                 .mockResolvedValueOnce(existing as never)
-            jest.spyOn(checkInModel, 'updateCheckIn').mockResolvedValue(undefined as never)
+            jest.spyOn(checkInModel, 'updateCheckIn').mockResolvedValue(mockCheckIn() as never)
             jest.spyOn(checkInModel, 'updateUserLastCheckIn').mockResolvedValue(undefined as never)
 
             await updateCheckIn(updateData)
 
-            expect(checkInAiJobModel.enqueueJob).toHaveBeenCalledWith(CHECK_IN_ID, USER_ID)
+            expect(checkInAiJobModel.enqueueJob).toHaveBeenCalledWith(CHECK_IN_ID, USER_ID, prismaMock)
         })
     })
 
@@ -363,7 +361,7 @@ describe('CheckInService', () => {
             mockProfileContext()
             const existing = mockCheckIn()
             jest.spyOn(checkInModel, 'findTodayCheckIn').mockResolvedValue(existing as never)
-            jest.spyOn(checkInModel, 'updateCheckIn').mockResolvedValue(undefined as never)
+            jest.spyOn(checkInModel, 'updateCheckIn').mockResolvedValue(mockCheckIn() as never)
             const count = jest.spyOn(checkInModel, 'countCheckIns').mockResolvedValue(3)
 
             const result = await createCheckIn(data, { isGuest: true })
@@ -384,13 +382,13 @@ describe('CheckInService', () => {
 
             await createCheckIn(data, { isGuest: true })
 
-            expect(checkInAiJobModel.enqueueJob).toHaveBeenCalledWith(CHECK_IN_ID, USER_ID)
+            expect(checkInAiJobModel.enqueueJob).toHaveBeenCalledWith(CHECK_IN_ID, USER_ID, prismaMock)
         })
 
         it('does not queue another AI run when a guest re-submits today', async () => {
             mockProfileContext()
             jest.spyOn(checkInModel, 'findTodayCheckIn').mockResolvedValue(mockCheckIn() as never)
-            jest.spyOn(checkInModel, 'updateCheckIn').mockResolvedValue(undefined as never)
+            jest.spyOn(checkInModel, 'updateCheckIn').mockResolvedValue(mockCheckIn() as never)
 
             await createCheckIn(data, { isGuest: true })
 
@@ -400,7 +398,7 @@ describe('CheckInService', () => {
         it('does not queue an AI run when a guest patches today', async () => {
             mockProfileContext()
             jest.spyOn(checkInModel, 'findTodayCheckIn').mockResolvedValue(mockCheckIn() as never)
-            jest.spyOn(checkInModel, 'updateCheckIn').mockResolvedValue(undefined as never)
+            jest.spyOn(checkInModel, 'updateCheckIn').mockResolvedValue(mockCheckIn() as never)
             jest.spyOn(checkInModel, 'updateUserLastCheckIn').mockResolvedValue(undefined as never)
 
             await updateCheckIn({ userId: USER_ID, moodScore: 8 }, { isGuest: true })
@@ -411,12 +409,12 @@ describe('CheckInService', () => {
         it('keeps queueing for a real account that patches today', async () => {
             mockProfileContext()
             jest.spyOn(checkInModel, 'findTodayCheckIn').mockResolvedValue(mockCheckIn() as never)
-            jest.spyOn(checkInModel, 'updateCheckIn').mockResolvedValue(undefined as never)
+            jest.spyOn(checkInModel, 'updateCheckIn').mockResolvedValue(mockCheckIn() as never)
             jest.spyOn(checkInModel, 'updateUserLastCheckIn').mockResolvedValue(undefined as never)
 
             await updateCheckIn({ userId: USER_ID, moodScore: 8 })
 
-            expect(checkInAiJobModel.enqueueJob).toHaveBeenCalledWith(CHECK_IN_ID, USER_ID)
+            expect(checkInAiJobModel.enqueueJob).toHaveBeenCalledWith(CHECK_IN_ID, USER_ID, prismaMock)
         })
     })
 })

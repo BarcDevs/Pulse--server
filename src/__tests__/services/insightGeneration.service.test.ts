@@ -8,6 +8,7 @@ import * as aiInsightGeneratorService from '../../services/aiInsightGeneratorSer
 import * as feedbackHelpers from '../../services/feedback/helpers'
 import * as interventionOrchestrator from '../../services/feedback/interventionOrchestrator'
 import { generateInsightForCheckIn } from '../../services/insightGenerationService'
+import { alwaysWrite, type WriteGuard } from '../../types/writeGuard'
 
 jest.mock('../../lib/aiInsight/decision/InsightDecision')
 jest.mock('../../lib/aiInsight/prompts/insightsPrompts')
@@ -121,7 +122,8 @@ describe('InsightGenerationService', () => {
                     classification: 'baseline',
                     title: 'Great job!',
                     content: 'You are doing well.'
-                })
+                }),
+                undefined
             )
         })
 
@@ -138,7 +140,8 @@ describe('InsightGenerationService', () => {
                 expect.objectContaining({
                     title: 'Fallback Title',
                     content: 'Fallback content.'
-                })
+                }),
+                undefined
             )
         })
 
@@ -177,7 +180,8 @@ describe('InsightGenerationService', () => {
                 expect.objectContaining({
                     insightType: 'BAD_DAY_SUPPORT',
                     classification: 'intervention'
-                })
+                }),
+                undefined
             )
         })
 
@@ -212,7 +216,7 @@ describe('InsightGenerationService', () => {
                 await generateInsightForCheckIn(USER_ID, CHECK_IN_ID)
 
                 expect(aiInsightModel.deleteInsightsExceptTypes)
-                    .toHaveBeenCalledWith(CHECK_IN_ID, ['WEEKLY_SUMMARY'])
+                    .toHaveBeenCalledWith(CHECK_IN_ID, ['WEEKLY_SUMMARY'], undefined)
             })
 
             it('drops a previous bad-day insight when the intervention is no longer produced', async () => {
@@ -237,7 +241,7 @@ describe('InsightGenerationService', () => {
                 await generateInsightForCheckIn(USER_ID, CHECK_IN_ID)
 
                 expect(aiInsightModel.deleteInsightsExceptTypes)
-                    .toHaveBeenCalledWith(CHECK_IN_ID, ['WEEKLY_SUMMARY', 'BAD_DAY_SUPPORT'])
+                    .toHaveBeenCalledWith(CHECK_IN_ID, ['WEEKLY_SUMMARY', 'BAD_DAY_SUPPORT'], undefined)
             })
 
             it('keeps the motivational type added for a good check-in', async () => {
@@ -248,7 +252,7 @@ describe('InsightGenerationService', () => {
                 await generateInsightForCheckIn(USER_ID, CHECK_IN_ID)
 
                 expect(aiInsightModel.deleteInsightsExceptTypes)
-                    .toHaveBeenCalledWith(CHECK_IN_ID, ['WEEKLY_SUMMARY', 'MOTIVATIONAL'])
+                    .toHaveBeenCalledWith(CHECK_IN_ID, ['WEEKLY_SUMMARY', 'MOTIVATIONAL'], undefined)
             })
 
             it('deletes nothing when saving an insight fails', async () => {
@@ -293,10 +297,12 @@ describe('InsightGenerationService', () => {
 
                 expect(aiInsightModel.createInsight).toHaveBeenCalledTimes(2)
                 expect(aiInsightModel.createInsight).toHaveBeenNthCalledWith(1,
-                    expect.objectContaining({ insightType: 'WEEKLY_SUMMARY', classification: 'baseline' })
+                    expect.objectContaining({ insightType: 'WEEKLY_SUMMARY', classification: 'baseline' }),
+                    undefined
                 )
                 expect(aiInsightModel.createInsight).toHaveBeenNthCalledWith(2,
-                    expect.objectContaining({ insightType: 'MOTIVATIONAL', classification: 'baseline' })
+                    expect.objectContaining({ insightType: 'MOTIVATIONAL', classification: 'baseline' }),
+                    undefined
                 )
             })
 
@@ -322,8 +328,11 @@ describe('InsightGenerationService', () => {
 
             it('stops storing at the first write after the job is superseded', async () => {
                 jest.spyOn(checkInModel, 'getCheckIns').mockResolvedValue([goodCheckIn] as never)
-                const canWrite = jest.fn<Promise<boolean>, []>()
-                    .mockResolvedValueOnce(true)
+                const canWrite = jest.fn<
+                    ReturnType<WriteGuard>,
+                    Parameters<WriteGuard>
+                >()
+                    .mockImplementationOnce(alwaysWrite)
                     .mockResolvedValue(false)
 
                 await generateInsightForCheckIn(USER_ID, CHECK_IN_ID, canWrite)

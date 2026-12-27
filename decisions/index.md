@@ -31,6 +31,7 @@ Behavioral/algorithmic design choices inside app features — intervention logic
 | 29/11/2026 | Referral attribution: one `UserReferral` row per user, first touch wins, from `ref`/`utm_*` kept in an httpOnly cookie |
 | 01/12/2026 | Referral rows are never deleted: own id, userId nullable with ON DELETE SET NULL, stats count rows whose user is gone |
 | 03/12/2026 | Chat model keeps memories about the user |
+| 24/12/2026 | Check-in and its AI job are saved atomically; a failed job save fails the request |
 
 ## AI Providers & RAG — [[decisions/ai-and-rag]]
 Whether/where to use RAG or embeddings, AI provider fallback strategy, and the infra picked to support them (pgvector, embedding model).
@@ -150,6 +151,7 @@ Repo tooling decisions — git hooks, husky wiring, commit conventions.
 | 02/12/2026 | Document manual junction sync for shared skills in each repo's CLAUDE.md |
 | 03/12/2026 | Non-production changes stay local and ship with the next production-affecting change |
 | 09/12/2026 | Claude may add ship-ok in interactive sessions after green checks |
+| 24/12/2026 | Stay on Prisma 7 for now, follow Prisma 8 |
 
 ## Chat Country — [[decisions/chat-country]]
 Auto-recorded decisions.

@@ -20,9 +20,10 @@ export type ClaimedCheckInAiJob = {
 // Returns the job id, which is what the broker message carries.
 export const enqueueJob = async (
     checkInId: string,
-    userId: string
+    userId: string,
+    db: PrismaNamespace.TransactionClient = Prisma
 ): Promise<string> => {
-    const job = await Prisma.checkInAiJob.upsert({
+    const job = await db.checkInAiJob.upsert({
         where: { checkInId },
         create: {
             checkInId,
@@ -132,19 +133,29 @@ export const claimNextJob = async (
     return job ?? null
 }
 
-// True while this worker's claim is intact. A re-submit (row back to PENDING)
-// or a takeover changes status or lockedAt, so a superseded worker sees false.
-export const holdsClaim = async (job: ClaimedCheckInAiJob): Promise<boolean> => {
-    const count = await Prisma.checkInAiJob.count({
-        where: {
-            id: job.id,
-            status: CheckInAiJobStatus.RUNNING,
-            lockedAt: job.lockedAt
-        }
-    })
+// Runs the write only while this worker's claim is intact. A re-submit (row back
+// to PENDING) or a takeover changes status or lockedAt. The row lock keeps both
+// out until the write commits, on every running copy of the server.
+export const writeUnderClaim = (
+    job: ClaimedCheckInAiJob,
+    write: (db: PrismaNamespace.TransactionClient) => Promise<void>
+): Promise<boolean> =>
+    Prisma.$transaction(async (tx: PrismaNamespace.TransactionClient) => {
+        const claimed = await tx.$queryRaw<{ id: string }[]>`
+            SELECT "id"
+            FROM "CheckInAiJob"
+            WHERE "id" = ${job.id}
+                AND "status" = 'RUNNING'
+                AND "lockedAt" = ${job.lockedAt}
+            FOR UPDATE
+        `
 
-    return count === 1
-}
+        if (!claimed.length) return false
+
+        await write(tx)
+
+        return true
+    })
 
 // Only the worker that still holds the claim may finish the job. If the
 // check-in was re-submitted (row back to PENDING) or another worker took the

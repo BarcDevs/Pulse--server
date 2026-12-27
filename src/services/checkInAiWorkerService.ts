@@ -10,6 +10,7 @@ import {
 } from '../constants/checkInAiJob'
 import type { ClaimedCheckInAiJob } from '../models/checkInAiJobModel'
 import * as jobModel from '../models/checkInAiJobModel'
+import type { WriteGuard } from '../types/writeGuard'
 import { toLoggableError } from '../utils/loggableError'
 import logger from '../utils/logger'
 
@@ -24,17 +25,18 @@ export const runJob = async (job: ClaimedCheckInAiJob): Promise<RunJobOutcome> =
     try {
         // Throws on infrastructure errors so the job is retried; an AI failure
         // never throws here, the insight service stores the template fallback.
-        const holdsClaim = () => jobModel.holdsClaim(job)
+        const underClaim: WriteGuard = (write) =>
+            jobModel.writeUnderClaim(job, write)
 
         await generateInsightForCheckIn(
             job.userId,
             job.checkInId,
-            holdsClaim
+            underClaim
         )
         await generateRecommendationsSafely(
             job.userId,
             job.checkInId,
-            holdsClaim
+            underClaim
         )
         await jobModel.markJobDone(job)
 

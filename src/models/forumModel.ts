@@ -267,6 +267,16 @@ export const getReplies = async (
     })) as unknown as ReplyType[]
 }
 
+export const getPostAuthorship = async (id: string) =>
+    Prisma.post.findUnique({
+        where: { id },
+        select: {
+            id: true,
+            authorId: true,
+            isAnonymous: true
+        }
+    })
+
 export const getRepliesCount = async (
     postId: string
 ): Promise<{count: number}> => ({

@@ -142,8 +142,9 @@ describe('anonymizeAuthor', () => {
 
     it('masks id/username/firstName/lastName when the item is anonymous', () => {
         const result = anonymizeAuthor(baseAuthor, true)
-        expect(result?.user.id).toBe('profile-1')
-        expect(result?.user.username).toBe('anonymous-profile-')
+        expect(result?.id).toBe('')
+        expect(result?.user.id).toBe('')
+        expect(result?.user.username).toBe('anonymous')
         expect(result?.user.firstName).toBe('Anonymous')
         expect(result?.user.lastName).toBe('')
     })

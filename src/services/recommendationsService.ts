@@ -312,19 +312,22 @@ export const generateRecommendations = async (
             breakdown: s.breakdown
         }))
 
-        if (!await canWrite()) {
+        const saved = await canWrite((db) =>
+            recommendationsModel.saveSnapshot(
+                userId,
+                checkInId,
+                items,
+                db
+            )
+        )
+
+        if (!saved) {
             logger.warn('Recommendations dropped, job superseded', {
                 userId,
                 checkInId
             })
             return
         }
-
-        await recommendationsModel.saveSnapshot(
-            userId,
-            checkInId,
-            items
-        )
 
         logger.info('Recommendations generated', {
             userId,

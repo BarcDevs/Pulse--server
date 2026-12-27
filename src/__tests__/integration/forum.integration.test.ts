@@ -534,8 +534,95 @@ describe('Forum Routes — Integration', () => {
             const anonAuthor = (await getPost(token, anon.body.data.id))
                 .body.data.author.user
             expect(namedAuthor.username).toBe(dbUser.username)
-            expect(anonAuthor.username).toMatch(/^anonymous-/)
+            expect(anonAuthor.username).toBe('anonymous')
             expect(anonAuthor.firstName).toBe('Anonymous')
+        })
+
+        it('never sends another user the profile id of an anonymous writer', async () => {
+            const writer = await setupUser()
+            const reader = await setupUser(otherUser)
+            const { id: writerProfileId } = await Prisma.profile
+                .findUniqueOrThrow({ where: { userId: writer.dbUser.id } })
+            const postId = (await createPost(writer.token, {
+                ...validPost,
+                isAnonymous: true
+            } as typeof validPost)).body.data.id
+
+            const own = await getPost(writer.token, postId)
+            const seen = await getPost(reader.token, postId)
+
+            expect(own.body.data.authorId).toBe(writerProfileId)
+            expect(JSON.stringify(seen.body))
+                .not.toContain(writerProfileId.slice(0, 8))
+        })
+
+        it('keeps the writer hidden on every path that returns their items', async () => {
+            const writer = await setupUser()
+            const reader = await setupUser(otherUser)
+            const { id: writerProfileId } = await Prisma.profile
+                .findUniqueOrThrow({ where: { userId: writer.dbUser.id } })
+            const anonymous = { isAnonymous: true }
+            const post = async (
+                token: string,
+                url: string,
+                body: object = {}
+            ) => {
+                const { cookies, csrfToken } = buildCsrfHeaders(token)
+                return supertest(App)
+                    .post(url)
+                    .set('Cookie', cookies)
+                    .set('x-csrf-token', csrfToken)
+                    .send(body)
+            }
+            const read = (url: string) =>
+                supertest(App)
+                    .get(url)
+                    .set('Cookie', [`accessToken=${reader.token}`])
+
+            const writersPost = (await createPost(writer.token, {
+                ...validPost,
+                ...anonymous
+            } as typeof validPost)).body.data.id
+            const readersPost = (await createPost(reader.token)).body.data.id
+            const reply = (await post(
+                writer.token,
+                `${POSTS_URL}/${readersPost}/replies`,
+                { ...validReply, ...anonymous }
+            )).body.data.id
+            await post(reader.token, `${POSTS_URL}/${writersPost}/like`)
+            await post(reader.token, `${POSTS_URL}/${writersPost}/save`)
+            await post(
+                reader.token,
+                `${POSTS_URL}/${readersPost}/replies/${reply}/like`
+            )
+
+            const { cookies, csrfToken } = buildCsrfHeaders(reader.token)
+            const edited = await supertest(App)
+                .put(`${POSTS_URL}/${readersPost}`)
+                .set('Cookie', cookies)
+                .set('x-csrf-token', csrfToken)
+                .send({ title: 'Edited title' })
+
+            const profileUrl = `/api/${serverConfig.apiVersion}/profile`
+            const responses = [
+                edited,
+                await read(POSTS_URL),
+                await read(`${POSTS_URL}/saved`),
+                await read(`${profileUrl}?includePosts=true`),
+                await read(profileUrl),
+                await read(`${FORUM_URL}/recommendations`)
+            ]
+
+            responses.forEach(({ status, body }) => {
+                const sent = JSON.stringify(body)
+                expect(status).toBe(200)
+                expect(sent).not.toContain(writerProfileId.slice(0, 8))
+                expect(sent).not.toContain(writer.dbUser.id)
+                expect(sent).not.toContain(writer.dbUser.username)
+            })
+            expect(responses[3].body.data.likedReplies).toHaveLength(1)
+            expect(responses[3].body.data.savedPosts).toHaveLength(1)
+            expect(responses[4].body.data.likedReplyIds).toEqual([reply])
         })
 
         it('defaults to the last choice and remembers each new one', async () => {
@@ -575,7 +662,7 @@ describe('Forum Routes — Integration', () => {
                     r.author.user.username
             )
             expect(usernames).toContain(dbUser.username)
-            expect(usernames.some((u: string) => u.startsWith('anonymous-')))
+            expect(usernames.includes('anonymous'))
                 .toBe(true)
         })
 

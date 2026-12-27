@@ -64,15 +64,16 @@ describe('checkInAiWorker', () => {
         jest.spyOn(jobModel, 'claimNextJob')
             .mockResolvedValueOnce(job())
             .mockResolvedValueOnce(null)
-        jest.spyOn(jobModel, 'holdsClaim').mockResolvedValue(false)
+        jest.spyOn(jobModel, 'writeUnderClaim').mockResolvedValue(false)
 
         await drainJobs()
 
         const [, , canWrite] = jest.mocked(
             insightGenerationService.generateInsightForCheckIn
         ).mock.calls[0]
-        expect(await canWrite?.()).toBe(false)
-        expect(jobModel.holdsClaim).toHaveBeenCalledWith(job())
+        const write = jest.fn()
+        expect(await canWrite?.(write)).toBe(false)
+        expect(jobModel.writeUnderClaim).toHaveBeenCalledWith(job(), write)
     })
 
     it('does nothing when no job is claimable', async () => {
