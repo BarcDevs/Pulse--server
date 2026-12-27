@@ -4,8 +4,10 @@ set -uo pipefail
 # No-LLM gate for the Pulse collector. Windows Task Scheduler runs it every hour; it starts
 # `claude -p` (the collector routine) only when a cheap check finds new work, so a quiet hour
 # costs no quota. It reads only: CloudWatch (server errors), Sentry (client errors), the support
-# ticket reader (feedback), GitHub CI runs (all 3 repos) and the needs-plan issues. It never
-# writes to GitHub and never moves a collector checkpoint.
+# ticket reader (feedback), GitHub CI runs (all 3 repos) and the needs-plan issues. It never moves
+# a collector checkpoint. Its only GitHub writes go to the orphan branch monitor/status through
+# writeStatus.ts: a heartbeat on every hourly check, and a status for a run it started that ended
+# without a valid status of its own (`died`, `no-status` or `invalid-status`).
 #
 # Task Scheduler does not get the env from .watchers/.claude/settings.local.json, so this script
 # sets GH_CONFIG_DIR itself (otherwise gh runs as the owner) and loads aws-log-reader.env.
@@ -32,6 +34,7 @@ DRAFT_WAKE_GAP_HOURS=6   # an issue still waiting for a draft wakes the collecto
 RUN_TIMEOUT_MIN=90       # a collector run is killed after this long
 QUIET_START_HOUR=0      # no collector wake from this local hour (Bar is asleep and cannot answer) ...
 QUIET_END_HOUR=7         # ... until this local hour; work found at night waits for the morning
+GUARDRAIL_REPORT_HOURS=168 # the chat guardrail counts of the last 7 days are pushed once a week
 LOCK_STALE_MIN=120       # a lock file younger than this means another run is working
 SENTRY_ORG="barcdevs"
 SENTRY_PROJECT="pulse-client"
@@ -49,11 +52,21 @@ log() { printf '%s %s\n' "$(date -u +%FT%TZ)" "$*" >> "$LOG"; [ "$DRY_RUN" -eq 1
 export GH_CONFIG_DIR="${GATE_GH_CONFIG_DIR:-$WATCHERS/gh-bot}"
 export GIT_TERMINAL_PROMPT=0
 
-hours_since() { # file -> whole hours since it was modified, 9999 when missing
-    [ -f "$1" ] || { echo 9999; return; }
-    echo $(( ( $(date +%s) - $(date -r "$1" +%s) ) / 3600 ))
-}
+# shellcheck source=gate-lib.sh
+source "$SCRIPT_DIR/gate-lib.sh"
 fresh_lock() { [ -f "$1" ] && [ -n "$(find "$1" -mmin -"$LOCK_STALE_MIN" 2>/dev/null)" ]; }
+
+# Run status on GitHub (branch monitor/status, see writeStatus.ts). A failure is logged, never fatal.
+write_status() {
+    [ "$DRY_RUN" -eq 1 ] && return 0
+    ( cd "$SCRIPT_DIR/../.." && npx tsx scripts/monitor/writeStatus.ts "$@" ) >> "$LOG" 2>&1 \
+        || log "status write failed: $1"
+}
+beat() { # woke: true|false. A quiet heartbeat goes out once per hourly check.
+    if [ "$1" = "true" ] || beat_due "$GATE_DIR/last-beat.txt"; then
+        write_status heartbeat collector "$1" && touch "$GATE_DIR/last-beat.txt"
+    fi
+}
 
 claude_env() {
     # Unattended login: a long-lived token from `claude setup-token`, kept in an env file outside git.
@@ -136,7 +149,8 @@ check_feedback() {
     [ -r "$secret_file" ] || { log "feedback: no secret file, skipped"; return; }
     secret="$(sed -n 's/^SUPPORT_READER_SECRET=//p' "$secret_file" | head -1 | tr -d '\r"')"
     [ -n "$secret" ] || { log "feedback: SUPPORT_READER_SECRET missing, skipped"; return; }
-    body=$(curl -sS --max-time 30 -H "Authorization: Bearer $secret" \
+    # --fail: an error answer (401, 500) is a failed call, not an empty list of tickets
+    body=$(curl -sS --fail --max-time 30 -H "Authorization: Bearer $secret" \
         "https://pulserehab.app/api/v2/support/claude/tickets?status=NEW&limit=50") || { log "feedback: call failed"; return; }
     fresh=$(printf '%s' "$body" | node_json 'const fs=require("fs");let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s);const list=Array.isArray(r)?r:(r.data&&r.data.items||r.items||[]);const rd=f=>{try{return fs.readFileSync(f,"utf8").trim()}catch(e){return""}};const cp=Date.parse(rd(process.argv[1]))||0;const seen=new Set(rd(process.argv[2]).split(/\r?\n/).filter(Boolean));process.stdout.write(String(list.filter(t=>t.topic==="feedback"&&Date.parse(t.createdAt)>cp&&!seen.has(String(t.id))).length))})' "$WATCHERS/feedback-checkpoint.txt" "$WATCHERS/feedback-seen.txt")
     [ -n "$fresh" ] || { log "feedback: unexpected response, skipped"; return; }
@@ -146,8 +160,7 @@ check_feedback() {
 # --- 4. CI: the latest completed run is red and this gate has not seen its id ----------------
 check_ci() { # repo branch label
     local out id conclusion seen="$GATE_DIR/ci-seen.txt"
-    out=$(gh run list --repo "$1" --branch "$2" --status completed --limit 1 --json databaseId,conclusion \
-        --jq '.[0] | "\(.databaseId) \(.conclusion)"' 2> /dev/null) || { log "ci $3: gh call failed"; return; }
+    out=$(latest_ci_run "$1" "$2" 2> /dev/null) || { log "ci $3: gh call failed"; return; }
     id="${out%% *}"; conclusion="${out#* }"
     [ "$conclusion" = "failure" ] || return
     touch "$seen"
@@ -159,7 +172,7 @@ check_ci() { # repo branch label
 # --- 5. Issues labelled needs-plan that still wait for a draft (at most every N hours) -------
 check_drafts() {
     local repo waiting=0 n stamp="$GATE_DIR/draft-wake.txt"
-    [ "$(hours_since "$stamp")" -ge "$DRAFT_WAKE_GAP_HOURS" ] || return
+    gap_passed "$stamp" "$DRAFT_WAKE_GAP_HOURS" || return
     for repo in "$SERVER_REPO" "$CLIENT_REPO" "$CHAT_REPO"; do
         n=$(gh issue list --repo "$repo" --label needs-plan --state open --json number,comments \
             --jq '[.[] | select(([.comments[].body | startswith("**Draft plan for #")] | any) | not)] | length' 2> /dev/null) || { log "drafts $repo: gh call failed"; continue; }
@@ -168,6 +181,26 @@ check_drafts() {
     [ "$waiting" -gt 0 ] && REASONS+=("drafts: $waiting issue(s) wait for a draft plan")
 }
 
+# Weekly push with the chat guardrail counts. It costs no quota; only an "Unusual:" line wakes the
+# collector (Part C). The marker file keeps that wake pending through the wake gap.
+# The matched rules stay in gate/guardrail-report.txt: the push carries counts only.
+report_guardrails() {
+    local report="$GATE_DIR/guardrail-report.txt" marker="$GATE_DIR/guardrail-unusual.txt" fresh
+    [ -f "$marker" ] && REASONS+=("guardrails: unusual week")
+    gap_passed "$report" "$GUARDRAIL_REPORT_HOURS" || return
+    fresh=$(bash "$SCRIPT_DIR/guardrail-stats.sh" 7 2> /dev/null) || { log "guardrails: counts not read"; return; }
+    if [ "$DRY_RUN" -eq 1 ]; then log "guardrails: report is due"; return; fi
+    bash "$SCRIPT_DIR/ntfy.sh" "Pulse chat guardrails, 7 days" "$(grep -v '^Rule ' <<< "$fresh")" > /dev/null 2>&1 \
+        || { log "guardrails: push failed"; return; }
+    printf '%s\n' "$fresh" > "$report"
+    log "guardrails: weekly report sent"
+    if grep -q '^Unusual:' <<< "$fresh" && [ ! -f "$marker" ]; then
+        touch "$marker"
+        REASONS+=("guardrails: unusual week")
+    fi
+}
+
+report_guardrails
 check_server_logs
 check_sentry
 check_feedback
@@ -177,22 +210,31 @@ check_ci "$CHAT_REPO" main chat
 check_drafts
 
 [ "$FORCE" -eq 1 ] && REASONS+=("forced manual run")
-if [ "${#REASONS[@]}" -eq 0 ]; then log "quiet: nothing new"; exit 0; fi
+if [ "${#REASONS[@]}" -eq 0 ]; then log "quiet: nothing new"; beat false; exit 0; fi
 log "work found: ${REASONS[*]}"
 
 if [ "$DRY_RUN" -eq 1 ]; then log "dry run: collector not started"; exit 0; fi
-if [ "$FORCE" -eq 0 ] && [ "$(hours_since "$GATE_DIR/last-wake.txt")" -lt "$MIN_WAKE_GAP_HOURS" ]; then
-    log "held: last wake under $MIN_WAKE_GAP_HOURS h ago"; exit 0
+if [ "$FORCE" -eq 0 ] && ! gap_passed "$GATE_DIR/last-wake.txt" "$MIN_WAKE_GAP_HOURS"; then
+    log "held: last wake under $MIN_WAKE_GAP_HOURS h ago"; beat false; exit 0
 fi
 
 # --- Wake the collector ----------------------------------------------------------------------
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 touch "$GATE_DIR/last-wake.txt" "$GATE_DIR/running.lock"
 case " ${REASONS[*]} " in *drafts:*) touch "$GATE_DIR/draft-wake.txt" ;; esac
+case " ${REASONS[*]} " in *guardrails:*) rm -f "$GATE_DIR/guardrail-unusual.txt" ;; esac
 trap 'rm -f "$GATE_DIR/running.lock"' EXIT
-PROMPT="Run the routine in $SERVER_WT/.claude/routines/pulse-collector.md. The gate woke you for: ${REASONS[*]}. Cover all three repos anyway."
-log "starting collector, output in runs/$STAMP.log"
+RUN_ID="$(date +%Y%m%dT%H%M%S)-collector"
+STARTED_AT="$(date +%Y-%m-%dT%H:%M:%S%:z)"
+STATUS_FILE="$WATCHERS/status/collector.json"
+mkdir -p "$WATCHERS/status"
+PROMPT="Run the routine in $SERVER_WT/.claude/routines/pulse-collector.md. The gate woke you for: ${REASONS[*]}. Cover all three repos anyway. Status: runId $RUN_ID, startedAt $STARTED_AT, file $STATUS_FILE."
+log "starting collector $RUN_ID, output in runs/$STAMP.log"
+beat true
 claude_env
 ( cd "$WATCHERS" && timeout "${RUN_TIMEOUT_MIN}m" claude -p --model sonnet "$PROMPT" ) > "$GATE_DIR/runs/$STAMP.log" 2>&1
-log "collector finished with exit $?"
+RC=$?
+log "collector finished with exit $RC"
+# A run that died (timeout 124, crash, usage limit) wrote no status of its own: record it
+write_status check-run collector "$RUN_ID" "$RC" "$STARTED_AT" "$STATUS_FILE"
 exit 0
