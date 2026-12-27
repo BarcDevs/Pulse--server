@@ -1,10 +1,14 @@
 # AWS Deployment
 
 Server runs on **EC2 (behind an Auto Scaling Group) + RDS** in `eu-central-1` (Frankfurt),
-replacing Render. Client (separate repo) runs on its own EC2+Docker instance.
+replacing Render. The client (separate repo) and chat run as containers on the same box.
 
 Full history of the ASG/fixed-IP migration (why, and how each step was done/verified):
 `docs/ASG-MIGRATION.md`.
+
+Client CI/CD and the first domain setup:
+[pulse-client-cicd-and-domain-setup.md](https://github.com/BarcDevs/Pulse--client/blob/main/docs/pulse-client-cicd-and-domain-setup.md)
+(client repo). Its CI/CD section predates the shared app box.
 
 ## Live infrastructure
 
@@ -12,10 +16,10 @@ Full history of the ASG/fixed-IP migration (why, and how each step was done/veri
 |---|---|
 | AWS account | `110015905368` (Bardevs) |
 | Server ASG | `pulse-server-asg` (min=max=1, `subnet-0efbb5ecf1bd12185`), launch template `pulse-server-lt` (`lt-02283631f77464afa`), `t3.small` (verified 07/12/2026; runs client, server and chat). Replaces a standalone instance — the ASG re-launches automatically on failure. |
-| Server fixed private IP | `172.31.16.100` — a dedicated secondary ENI (`eni-0a923c09357bb745b`) the ASG instance attaches to itself at boot (`scripts/deploy/asg-boot.sh`), so this address survives instance replacement. The client's `/api` proxy is baked to this IP. |
+| Server fixed private IP | `172.31.16.100` — a dedicated secondary ENI (`eni-0a923c09357bb745b`) the ASG instance attaches to itself at boot (`scripts/deploy/asg-boot.sh`), so this address survives instance replacement. The client's `/api` proxy no longer uses it: it reaches the server as `http://server:8080` on the Docker network. |
 | RDS instance | `pulse-db` — `pulse-db.cpwwgeuy62ph.eu-central-1.rds.amazonaws.com:5432`, Postgres 17.10, `db.t4g.micro` (moved from `db.t3.micro` on 19 Nov 2026), encrypted, deletion-protected, not publicly accessible |
-| Domain | `pulserehab.app` (Cloudflare, proxied) → Cloudflare Tunnel → client EC2 (`cloudflared` container, outbound-only; token in `pulse/client/CLOUDFLARE_TUNNEL_TOKEN`). The client SG has no public 80/443 ingress. The client's Elastic IP `52.58.214.220` (`eipalloc-000be881665f41959`) is no longer on the request path. Client is the public front door, proxying `/api/:path*` to the server's fixed private IP over the private VPC. |
-| EC2 security group (server) | `sg-0c263224f1d77df26` — SSH (22) closed (shell access via SSM Session Manager), HTTP (80) from the client SG (`sg-02ad243011d768866`) only |
+| Domain | `pulserehab.app` (Cloudflare, proxied) → Cloudflare Tunnel → the app box (`cloudflared` compose service, outbound-only; token in `pulse/app/CLOUDFLARE_TUNNEL_TOKEN`) → the client container. No Elastic IP and no inbound rules (checked 27/12/2026). Client is the public front door, proxying `/api/:path*` to `http://server:8080` on the `pulse_edge` Docker network. |
+| EC2 security group (server) | `sg-0c263224f1d77df26` — SSH (22) closed (shell access via SSM Session Manager), no inbound rules at all (checked 27/12/2026) |
 | RDS security group | `sg-0d6e9cdd1a065d584` — Postgres (5432) restricted to the EC2 security group only, no public CIDR |
 | IAM role (EC2, server) | `pulse-ec2-role` / instance profile `pulse-ec2-instance-profile` — `secretsmanager:GetSecretValue` on exactly the secrets below, `AmazonSSMManagedInstanceCore` (for SSM Run Command), ECR pull scoped to `pulse-server-app`, and `pulse-eni-attach` (attach/detach on the fixed ENI only, for the ASG boot script). **Pre-migration snapshot:** `ec2-redeploy.sh` runs `aws rds create-db-snapshot` + `aws rds wait db-snapshot-available` on `pulse-db` before applying any pending migration, so the role also needs `rds:CreateDBSnapshot` and `rds:DescribeDBSnapshots` (plus `rds:AddTagsToResource` if snapshots are tagged), scoped to the `pulse-db` instance and `snapshot:pre-migrate-*` ARNs. Without them the deploy aborts before migrating (by design). **Forum recommendations:** inline policy `pulse-bedrock-embed` allows `bedrock:InvokeModel` on `cohere.embed-multilingual-v3` in eu-central-1 only; the redeploy script sets `RAG_ENABLED=true`, and the container reaches the role credentials through the instance metadata hop limit of 2 |
 | IAM role (GitHub Actions) | `pulse-server-gh-deploy-role` — assumable only via OIDC by `repo:BarcDevs/HealEase--server:ref:refs/heads/main`; scoped to ECR push on `pulse-server-app` and `ssm:SendCommand` on the `AWS-RunShellScript` document plus any instance tagged `Name=pulse-server` (so the ASG replacing the instance doesn't need a workflow change). No static AWS keys in GitHub. |
