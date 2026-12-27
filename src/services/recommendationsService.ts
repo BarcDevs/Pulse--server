@@ -388,6 +388,21 @@ const getFallbackPosts = async (
         .map(mapPostToRecommendation)
 }
 
+// A saved snapshot goes through the mood filter again when it is served: posts
+// may have been flagged or edited since, or the flag turned on
+const loadSnapshotPosts = async (
+    items: RecommendationSnapshot['items'],
+    checkIn: CheckInType
+): Promise<RecommendationResponseItem[]> => {
+    const posts = await Promise.all(
+        items.map((item) => forumModel.getPost(item.postId))
+    )
+    const found = posts.filter((p) => p !== null) as PostType[]
+
+    return (await filterForMood(found, checkIn))
+        .map(mapPostToRecommendation)
+}
+
 export const getRecommendations = async (
     userId: string
 ): Promise<RecommendationsResponse> => {
@@ -429,17 +444,10 @@ export const getRecommendations = async (
                 await recommendationsModel.getLatestSnapshot(userId)
 
             if (newSnapshot?.basedOnCheckInId === latestCheckIn.id) {
-                const posts = await Promise.all(
-                    newSnapshot.items.map((item) =>
-                        forumModel.getPost(item.postId)
-                    )
+                const transformedPosts = await loadSnapshotPosts(
+                    newSnapshot.items,
+                    latestCheckIn
                 )
-
-                const validPosts = posts.filter(
-                    (p) => p !== null
-                ) as PostType[]
-
-                const transformedPosts = validPosts.map(mapPostToRecommendation)
 
                 return {
                     status: 'ready',
@@ -471,11 +479,10 @@ export const getRecommendations = async (
         const isStale = snapshot.basedOnCheckInId !== latestCheckIn.id
 
         if (isStale && latestCheckIn.moodScore <= 5) {
-            const stalePosts = await Promise.all(
-                snapshot.items.map((item) => forumModel.getPost(item.postId))
+            const transformedStalePosts = await loadSnapshotPosts(
+                snapshot.items,
+                latestCheckIn
             )
-            const validStalePosts = stalePosts.filter((p) => p !== null) as PostType[]
-            const transformedStalePosts = validStalePosts.map(mapPostToRecommendation)
             return {
                 status: 'processing',
                 isStale: true,
@@ -487,17 +494,10 @@ export const getRecommendations = async (
             }
         }
 
-        const posts = await Promise.all(
-            snapshot.items.map((item) =>
-                forumModel.getPost(item.postId)
-            )
+        const transformedPosts = await loadSnapshotPosts(
+            snapshot.items,
+            latestCheckIn
         )
-
-        const validPosts = posts.filter(
-            (p) => p !== null
-        ) as PostType[]
-
-        const transformedPosts = validPosts.map(mapPostToRecommendation)
 
         if (transformedPosts.length < 3) {
             await recommendationsModel.setPendingGeneration(

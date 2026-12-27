@@ -213,6 +213,65 @@ describe('the model risk flag for a low mood', () => {
         await expect(savedPostIds(lowMoodCheckIn)).resolves.toEqual(['post-cleared'])
     })
 
+    // A saved snapshot is older than the flag, a verdict or an edit
+    describe('when a saved snapshot is served', () => {
+        const all = [clearedPost, flaggedPost, unclassifiedPost, editedPost]
+
+        const servedPostIds = async (
+            posts: PostType[],
+            basedOnCheckInId: string,
+            mood: CheckInType = lowMoodCheckIn
+        ) => {
+            ;(checkInModel.getProfileIdForUser as jest.Mock).mockResolvedValue('profile-1')
+            ;(checkInModel.getCheckIns as jest.Mock).mockResolvedValue([mood])
+            ;(forumModel.getPosts as jest.Mock).mockResolvedValue([])
+            ;(forumModel.getPost as jest.Mock).mockImplementation(
+                async (id: string) => posts.find((post) => post.id === id) ?? null
+            )
+            jest.spyOn(recommendationsModel, 'setPendingGeneration').mockResolvedValue(undefined as never)
+            jest.spyOn(recommendationsModel, 'getSnapshotWithFlags').mockResolvedValue({
+                snapshot: {
+                    userId: USER_ID,
+                    generatedAt: new Date(),
+                    basedOnCheckInId,
+                    items: posts.map((post) => ({ postId: post.id }))
+                } as never,
+                generationPending: false,
+                pendingSince: null
+            })
+
+            const result = await getRecommendations(USER_ID)
+
+            return result.posts.map(({ id }) => id)
+        }
+
+        it.each([
+            ['an older check-in', 'checkin-old'],
+            ['the latest check-in', CHECKIN_ID]
+        ])('drops uncleared posts from a snapshot of %s', async (_, basedOn) => {
+            jest.replaceProperty(appConfig, 'riskFlagEnabled', true)
+
+            await expect(servedPostIds(all, basedOn)).resolves.toEqual(['post-cleared'])
+        })
+
+        it('drops a post with risky words while the flag is off', async () => {
+            jest.replaceProperty(appConfig, 'riskFlagEnabled', false)
+            const risky = { ...makePost('post-risky', 'author-5'), title: 'suicide' }
+
+            await expect(
+                servedPostIds([clearedPost, risky], 'checkin-old')
+            ).resolves.toEqual(['post-cleared'])
+        })
+
+        it('serves the whole snapshot to a good mood', async () => {
+            jest.replaceProperty(appConfig, 'riskFlagEnabled', true)
+
+            await expect(
+                servedPostIds(all, CHECKIN_ID, checkIn)
+            ).resolves.toEqual(all.map(({ id }) => id))
+        })
+    })
+
     it('does not ask for verdicts when the flag is off', async () => {
         jest.replaceProperty(appConfig, 'riskFlagEnabled', false)
 
