@@ -104,7 +104,7 @@ export const sendForgotPasswordOTP = async (
     const lang = user.profile?.language
     const messages = getMessages(lang).emails.resetPassword
     await sendEmail(
-        email,
+        user.email,
         t(messages.subject, { brandName: brandConfig.brandName }),
         t(messages.body, { otp, brandName: brandConfig.brandName }),
         resetPasswordTemplate(otp, lang)
@@ -135,7 +135,7 @@ export const sendConfirmEmailOTP = async (
     const lang = user.profile?.language
     const messages = getMessages(lang).emails.confirmEmail
     await sendEmail(
-        email,
+        user.email,
         t(messages.subject, { brandName: brandConfig.brandName }),
         t(messages.body, { otp, brandName: brandConfig.brandName }),
         confirmEmailTemplate(otp, lang)

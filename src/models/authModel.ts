@@ -37,13 +37,17 @@ export const getUserById = async (id: string):
 // the email stays taken until the purge. Case-insensitive, so accounts saved
 // before emails were lowercased still match and a case variant can't take an
 // existing address
+// Case-insensitive equality is an ILIKE, where `_` and `%` match any character
+const toLiteralPattern = (value: string): string =>
+    value.replace(/[\\%_]/g, '\\$&')
+
 export const getUserByEmailAnyStatus = async (
     email: string
 ): Promise<ServerUserType | null> =>
     await Prisma.user.findFirst({
         where: {
             email: {
-                equals: email,
+                equals: toLiteralPattern(email),
                 mode: 'insensitive'
             }
         },
