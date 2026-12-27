@@ -15,7 +15,7 @@ set -euo pipefail
 
 DAYS="${1:-7}"
 BASE_URL="${PULSE_API_URL:-https://pulserehab.app/api/v2}"
-WATCHERS_DIR="${WATCHERS_DIR:-/c/Users/66bar/Claude/work/projects/pulse/.watchers}"
+WATCHERS_DIR="${WATCHERS_DIR:-/c/Users/66bar/Claude/second-brain/Projects/pulse/code/.watchers}"
 
 if [ -z "${SUPPORT_READER_SECRET:-}" ]; then
     if [ ! -f "$WATCHERS_DIR/support-reader.env" ]; then

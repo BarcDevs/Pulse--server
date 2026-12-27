@@ -46,6 +46,16 @@ change nothing about how an issue is picked up or treated.
 The owner approves by adding the `approved` label (works on mobile). To ask for changes instead,
 comment on the issue: the plan is revised in Claude Duet, never here.
 
+## Security findings (label `security-finding`)
+
+The issue says only that the Dizzy scanner found something. The details are in the private plan page,
+and the repos are public, so they stay private. On such an issue, everything you write on GitHub or
+git names the issue number and nothing about the problem (`security finding #<n>`): commit messages,
+branch name, PR title and body, release PR body and comments, issue comments (also `differs`, change
+request, held or blocked), and any issue you open yourself for it (cross-repo, `Blocked, tracked in`).
+No root cause, file names, exploit or impact. Write no `monitor/records` entry for it. This overrides
+every step below that asks for a reason or a description.
+
 ## Setup
 
 **First command of every run:** `bash $WT/scripts/monitor/require-bot.sh "$PROFILE fixer"` (the profile name, e.g. `server fixer`; it names the run in the push). It confirms `gh` is the watcher bot
@@ -557,9 +567,9 @@ issues sent to `needs-human` (why), approvals ignored, and the `development` -> 
 
 ## Status file (every run, before the phone push; Bar, 2026-12-23)
 
-The gate's prompt gives `runId`, `startedAt` and the file path (`C:/Users/66bar/Claude/work/projects/pulse/.watchers/status/fixer-$PROFILE.json`).
+The gate's prompt gives `runId`, `startedAt` and the file path (`C:/Users/66bar/Claude/second-brain/Projects/pulse/code/.watchers/status/fixer-$PROFILE.json`).
 Write that file as JSON in the schema of `$WT/scripts/monitor/writeStatus.ts` and run
-`cd "$WT" && npx tsx scripts/monitor/writeStatus.ts run fixer-$PROFILE "C:/Users/66bar/Claude/work/projects/pulse/.watchers/status/fixer-$PROFILE.json"`.
+`cd "$WT" && npx tsx scripts/monitor/writeStatus.ts run fixer-$PROFILE "C:/Users/66bar/Claude/second-brain/Projects/pulse/code/.watchers/status/fixer-$PROFILE.json"`.
 It pushes to the branch `monitor/status` (public repo), so it holds only what the schema allows:
 `routine: fixer`, `profile`, `outcome` (`ok`, `partial` when a step was blocked, `stopped` when the
 run stopped early), one `parts` entry for the profile's repo (`done`, `stopped` or `skipped`, with a

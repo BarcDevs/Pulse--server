@@ -4,7 +4,8 @@ set -uo pipefail
 # No-LLM gate for the Pulse collector. Windows Task Scheduler runs it every hour; it starts
 # `claude -p` (the collector routine) only when a cheap check finds new work, so a quiet hour
 # costs no quota. It reads only: CloudWatch (server errors), Sentry (client errors), the support
-# ticket reader (feedback), GitHub CI runs (all 3 repos) and the needs-plan issues. It never moves
+# ticket reader (feedback), Dizzy (security findings), GitHub CI runs (all 3 repos) and the
+# needs-plan issues. It never moves
 # a collector checkpoint. Its only GitHub writes go to the orphan branch monitor/status through
 # writeStatus.ts: a heartbeat on every hourly check, and a status for a run it started that ended
 # without a valid status of its own (`died`, `no-status` or `invalid-status`).
@@ -157,6 +158,15 @@ check_feedback() {
     [ "$fresh" -gt 0 ] && REASONS+=("feedback: $fresh new ticket(s)")
 }
 
+# --- Security: an open Dizzy finding the collector has not filed yet ------------------------
+# The collector marks a finding as seen after its issue exists; the gate only counts.
+check_dizzy() {
+    local fresh
+    [ -f "$WATCHERS/dizzy-reader.env" ] || { log "dizzy: no dizzy-reader.env, skipped"; return; }
+    fresh=$(WATCHERS_DIR="$WATCHERS" bash "$SCRIPT_DIR/dizzy-get.sh" --new 2>> "$LOG") || { log "dizzy: read failed"; return; }
+    [ "$fresh" -gt 0 ] && REASONS+=("dizzy: $fresh new finding(s)")
+}
+
 # --- 4. CI: the latest completed run is red and this gate has not seen its id ----------------
 check_ci() { # repo branch label
     local out id conclusion seen="$GATE_DIR/ci-seen.txt"
@@ -204,6 +214,7 @@ report_guardrails
 check_server_logs
 check_sentry
 check_feedback
+check_dizzy
 check_ci "$SERVER_REPO" development server
 check_ci "$CLIENT_REPO" development client
 check_ci "$CHAT_REPO" main chat
