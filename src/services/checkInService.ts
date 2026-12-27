@@ -9,6 +9,7 @@ import {
     resolveTimestampInUserTimeZone
 } from '../lib/checkInDateHelpers'
 import {
+    calculateAverageEnergy,
     calculateAverageMood,
     calculateAveragePain,
     calculateStreaks,
@@ -214,6 +215,7 @@ export const getCheckInStats = async (
         totalCheckIns,
         averageMoodScore: calculateAverageMood(checkIns),
         averagePainLevel: calculateAveragePain(checkIns),
+        averageEnergyLevel: calculateAverageEnergy(checkIns),
         topActivities: calculateTopActivities(checkIns),
         ...calculateStreaks(
             checkIns.map((c) => c.checkInDate),

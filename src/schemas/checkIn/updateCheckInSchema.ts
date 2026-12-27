@@ -6,6 +6,7 @@ export const updateCheckInSchema = z
     .object({
         moodScore: scoreField.optional(),
         painLevel: scoreField.optional(),
+        energyLevel: scoreField.optional(),
         activities: z.array(activityItemField).optional(),
         notes: z.string().max(500).optional()
     })

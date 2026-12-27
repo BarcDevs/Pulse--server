@@ -161,6 +161,7 @@ export const getCheckInsForStats = async (
         CheckInType,
         'moodScore' |
         'painLevel' |
+        'energyLevel' |
         'activities' |
         'checkInDate'
     >[]
@@ -173,6 +174,7 @@ export const getCheckInsForStats = async (
         select: {
             moodScore: true,
             painLevel: true,
+            energyLevel: true,
             activities: true,
             checkInDate: true
         },

@@ -83,6 +83,7 @@ Home (CTA: "Check In Today") → /check-in/new → Form → Submit → Dashboard
 ### Flow 3: Check-In Form Fields
 - Mood score (1-10 slider)
 - Pain level (1-10 slider)
+- Energy level (1-10 slider, optional; stored and shown only, no AI or intervention use)
 - Activities (multi-select with recent suggestions)
 - Notes (optional text area)
 
@@ -114,14 +115,14 @@ Check-In Overview → Mood/Pain Charts → Check-In History → Community Forum
 
 **POST /api/{version}/check-in**
 - Upserts today's check-in: creates if none exists, updates if already submitted today
-- Request body: `{ moodScore, painLevel, activities, notes }`
+- Request body: `{ moodScore, painLevel, energyLevel?, activities, notes }`
 - Response (201): new check-in created — `{ message: string, data: CheckIn }`
 - Response (200): existing check-in updated — `{ message: string, data: CheckIn }`
 
 **PATCH /api/{version}/check-in**
 - Explicitly updates today's check-in (partial update, at least one field required)
 - Returns 404 if no check-in exists for today — use POST to create
-- Request body: `{ moodScore?, painLevel?, activities?, notes? }`
+- Request body: `{ moodScore?, painLevel?, energyLevel?, activities?, notes? }`
 - Response (200): `{ message: string, data: CheckIn }`
 
 **GET /api/{version}/check-in**
@@ -144,6 +145,7 @@ Check-In Overview → Mood/Pain Charts → Check-In History → Community Forum
   checkInDate: Date          // Date only, not time
   moodScore: number          // 1-10
   painLevel: number          // 1-10
+  energyLevel?: number | null // 1-10
   activities: string[]       // Array of activity names
   notes?: string
   createdAt: Date
@@ -310,7 +312,7 @@ theme, language, lastCheckInAt?
 **CheckIn**
 ```
 id, userId, checkInDate (DATE only, not datetime), moodScore (1-10),
-painLevel (1-10), activities (string[]), notes?, createdAt, updatedAt?
+painLevel (1-10), energyLevel? (1-10), activities (string[]), notes?, createdAt, updatedAt?
 ```
 Unique constraint: `userId + checkInDate` — one check-in per user per calendar day.
 
@@ -467,14 +469,14 @@ grow every time a new resource type is added server-side. Full code list and sha
 
 **POST /** — Upsert today's check-in
 ```
-Request: { moodScore: 1-10, painLevel: 1-10, activities: string[], notes?: string }
+Request: { moodScore: 1-10, painLevel: 1-10, energyLevel?: 1-10, activities: string[], notes?: string }
 Response 201: new check-in created
 Response 200: existing check-in updated (already submitted today)
 ```
 
 **PATCH /** — Partial update on today's check-in (at least one field required)
 ```
-Request: { moodScore?, painLevel?, activities?, notes? }
+Request: { moodScore?, painLevel?, energyLevel?, activities?, notes? }
 Response 200: updated CheckIn
 Response 404: no check-in for today (use POST to create)
 ```
@@ -487,7 +489,7 @@ Response 200: CheckIn[] with insights[]
 
 **GET /stats** — Aggregate stats
 ```
-Response 200: { totalCheckIns, averageMoodScore, averagePainLevel, topActivities, currentStreak, longestStreak }
+Response 200: { totalCheckIns, averageMoodScore, averagePainLevel, averageEnergyLevel (number | null), topActivities, currentStreak, longestStreak }
 ```
 
 **GET /progress-insights** — AI-phrased 7-day vs previous-7-day comparison
