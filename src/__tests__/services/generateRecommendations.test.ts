@@ -220,7 +220,8 @@ describe('the model risk flag for a low mood', () => {
         const servedPostIds = async (
             posts: PostType[],
             basedOnCheckInId: string,
-            mood: CheckInType = lowMoodCheckIn
+            mood: CheckInType = lowMoodCheckIn,
+            timedOut = false
         ) => {
             ;(checkInModel.getProfileIdForUser as jest.Mock).mockResolvedValue('profile-1')
             ;(checkInModel.getCheckIns as jest.Mock).mockResolvedValue([mood])
@@ -236,8 +237,8 @@ describe('the model risk flag for a low mood', () => {
                     basedOnCheckInId,
                     items: posts.map((post) => ({ postId: post.id }))
                 } as never,
-                generationPending: false,
-                pendingSince: null
+                generationPending: timedOut,
+                pendingSince: timedOut ? new Date(0) : null
             })
 
             const result = await getRecommendations(USER_ID)
@@ -252,6 +253,19 @@ describe('the model risk flag for a low mood', () => {
             jest.replaceProperty(appConfig, 'riskFlagEnabled', true)
 
             await expect(servedPostIds(all, basedOn)).resolves.toEqual(['post-cleared'])
+        })
+
+        it('filters the snapshot rebuilt after a pending timeout', async () => {
+            jest.replaceProperty(appConfig, 'riskFlagEnabled', true)
+            jest.spyOn(recommendationsModel, 'getLatestSnapshot').mockResolvedValue({
+                items: all.map((post) => ({ postId: post.id })),
+                generatedAt: new Date(),
+                basedOnCheckInId: CHECKIN_ID
+            } as never)
+
+            await expect(
+                servedPostIds(all, CHECKIN_ID, lowMoodCheckIn, true)
+            ).resolves.toEqual(['post-cleared'])
         })
 
         it('drops a post with risky words while the flag is off', async () => {
