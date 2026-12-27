@@ -80,6 +80,56 @@ describe('sweepPostRisk', () => {
         )
     })
 
+    it('splits long posts into calls of at most batchMaxChars', async () => {
+        const long = (id: string) => ({
+            ...post(id),
+            body: 'x'.repeat(riskFlagConfig.batchMaxChars * 0.4)
+        })
+        const huge = {
+            ...post('d'),
+            body: 'x'.repeat(riskFlagConfig.batchMaxChars * 2)
+        }
+        onePendingRound(long('a'), long('b'), long('c'), huge)
+        jest.mocked(classifyPosts).mockImplementation(
+            async (posts) => new Map(posts.map(({ id }) => [id, false]))
+        )
+
+        await expect(sweepPostRisk()).resolves.toBe(4)
+
+        expect(
+            jest.mocked(classifyPosts).mock.calls.map(
+                ([posts]) => posts.map(({ id }) => id)
+            )
+        ).toEqual([['a', 'b'], ['c'], ['d']])
+    })
+
+    it('keeps the verdicts of the other calls when one call fails', async () => {
+        const full = (id: string) => ({
+            ...post(id),
+            body: 'x'.repeat(riskFlagConfig.batchMaxChars)
+        })
+        onePendingRound(full('a'), full('b'))
+        jest.mocked(classifyPosts)
+            .mockRejectedValueOnce(new Error('timeout'))
+            .mockResolvedValueOnce(new Map([['b', false]]))
+
+        await expect(sweepPostRisk()).resolves.toBe(1)
+
+        expect(model.saveAssessment).toHaveBeenCalledWith(
+            expect.objectContaining({
+                postId: 'a',
+                flagged: null,
+                attempts: 1
+            })
+        )
+        expect(model.saveAssessment).toHaveBeenCalledWith(
+            expect.objectContaining({
+                postId: 'b',
+                flagged: false
+            })
+        )
+    })
+
     it('only moves checkedAt for a post whose text already has a verdict', async () => {
         onePendingRound(post('a'))
         jest.mocked(model.findAssessments).mockResolvedValue([stored('a', {})])

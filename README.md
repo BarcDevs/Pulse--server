@@ -639,7 +639,7 @@ Posts shown after a check-in. The server scores keyword candidates (activities, 
 | Sweeps | Run inside the server process. Two instances (a blue/green swap) may sweep the same post once each; writes are upserts, so the cost is a duplicate model call, never a wrong result |
 | Flag | `RAG_ENABLED`, default off |
 
-**Risk flag.** For a mood below 4 a post is recommended only when a model (`gemini-3.1-flash-lite`) cleared its current text as not showing a crisis. A sweep every 5 minutes classifies posts (batch 20, 10 s timeout, 5 tries per text, then an error log; a post that used its tries is tried again after 24 hours, and every pass logs an error with the number of posts still unclassified) and stores the verdict in `PostRiskAssessment`. Flagged, unclassified and edited-since posts are dropped, popular fallback posts included. A Hebrew and English phrase list stays as a backup. Flag `RISK_FLAG_ENABLED`, default off, independent of `RAG_ENABLED`. Before enabling: check Google's data terms and the privacy page text.
+**Risk flag.** For a mood below 4 a post is recommended only when a model (`gemini-3.1-flash-lite`) cleared its current text as not showing a crisis. A sweep every 5 minutes classifies posts (batch 20, 10 s timeout, 5 tries per text, then an error log; a post that used its tries is tried again after 24 hours, and every pass logs an error with the number of posts still unclassified) and stores the verdict in `PostRiskAssessment`. Flagged, unclassified and edited-since posts are dropped, popular fallback posts included. A Hebrew and English phrase list stays as a backup. Saved snapshots pass the same mood filter again when served. One model call holds at most 50,000 characters of title and body, since the model missed crisis posts in a batch of 20 long ones. Flag `RISK_FLAG_ENABLED`, default off, independent of `RAG_ENABLED`. Before enabling: check Google's data terms and the privacy page text.
 
 ---
 
@@ -711,7 +711,7 @@ REQUIRE_GUEST_HEADER (optional, default false: when true, POST /auth/guest needs
 GOOGLE_AI_API_KEY / OPENAI_API_KEY (ANTHROPIC_API_KEY only if the `anthropic` provider is used; the prod chain is OpenAI then Google, and the deploy script no longer reads an Anthropic secret). `GOOGLE_FREE_AI_API_KEY` is for local development only: production ignores it and the deploy script does not read it.
 ```
 
-Optional flags, both default off: `RAG_ENABLED` (post embeddings and search by meaning; needs the Bedrock permission for the embedding model) and `RISK_FLAG_ENABLED` (model risk flag for low-mood recommendations). Production sets `RAG_ENABLED=true` in `scripts/deploy/ec2-redeploy.sh`.
+Optional flags, both default off: `RAG_ENABLED` (post embeddings and search by meaning; needs the Bedrock permission for the embedding model) and `RISK_FLAG_ENABLED` (model risk flag for low-mood recommendations). Production sets `RAG_ENABLED=true` and `RISK_FLAG_ENABLED=true` in `scripts/deploy/ec2-redeploy.sh`.
 
 Required: `SERVER_API_VERSION` (no default). Optional chat: `CHAT_SERVICE_URL` (for example `http://chat:8080`), `CHAT_SERVICE_API_VERSION` (the chat service's own API version, same value as its `CHAT_API_VERSION`; both URL and version must be set for chat to be on) and `CHAT_INTERNAL_API_KEY` (same value as the chat service). Chat events also need `REDIS_HOST`.
 
