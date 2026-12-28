@@ -21,7 +21,10 @@ const setupUser = async () => {
         firstName: 'Viewer',
         lastName: 'Tester',
         email: `postview${userCounter}@test.com`,
-        password: 'Password123!'
+        password: 'Password123!',
+        acceptTerms: true,
+        termsVersion: 'test',
+        privacyVersion: 'test'
     }
     await supertest(App).post(SIGNUP_URL).send(user)
     const dbUser = await Prisma.user.findUnique({

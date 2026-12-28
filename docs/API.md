@@ -212,7 +212,7 @@ A guest row that vanished or was already converted during the round trip is igno
 ### `POST /accept-terms`
 > Auth required (real account, not a guest) + CSRF
 
-For accounts with `needsTermsAcceptance: true`: existing accounts and Google sign-ins from the login page. The client shows a blocking popup until this succeeds.
+For accounts with `needsTermsAcceptance: true`: every new account from the current client (signup collects no consent) and accounts made before consent was recorded. The client shows a blocking popup until this succeeds.
 
 | Field | Type | Required | Notes |
 |---|---|---|---|

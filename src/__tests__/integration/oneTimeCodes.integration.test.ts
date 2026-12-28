@@ -35,7 +35,10 @@ const setupUser = async (codes: Record<string, unknown>) => {
             firstName: 'Code',
             lastName: 'Tester',
             email,
-            password: 'Password123!'
+            password: 'Password123!',
+            acceptTerms: true,
+            termsVersion: 'test',
+            privacyVersion: 'test'
         })
 
     return Prisma.user.update({

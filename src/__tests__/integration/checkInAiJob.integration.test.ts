@@ -31,7 +31,10 @@ const testUser = {
     firstName: 'Job',
     lastName: 'Tester',
     email: 'job@test.com',
-    password: 'Password123!'
+    password: 'Password123!',
+    acceptTerms: true,
+    termsVersion: 'test',
+    privacyVersion: 'test'
 }
 
 const postCheckIn = async (moodScore = 7) => {

@@ -23,7 +23,10 @@ const setupUser = async () => {
             firstName: 'Goal',
             lastName: 'Tester',
             email,
-            password: 'Password123!'
+            password: 'Password123!',
+            acceptTerms: true,
+            termsVersion: 'test',
+            privacyVersion: 'test'
         })
     const { id } = await Prisma.user.findUniqueOrThrow({ where: { email } })
 
