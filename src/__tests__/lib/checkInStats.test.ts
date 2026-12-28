@@ -1,5 +1,6 @@
 import { prevDay, toDateStr } from '../../lib/checkInDateHelpers'
 import {
+    calculateAverageEnergy,
     calculateAverageMood,
     calculateAveragePain,
     calculateStreaks,
@@ -208,5 +209,20 @@ describe('calculateTopActivities', () => {
             makeCheckIn({ activities: ['running'] })
         ]
         expect(calculateTopActivities(checkIns)).toEqual(['running'])
+    })
+})
+
+describe('calculateAverageEnergy', () => {
+    it('returns null when no check-in has energy', () => {
+        expect(calculateAverageEnergy([])).toBeNull()
+        expect(calculateAverageEnergy([makeCheckIn({ energyLevel: null })])).toBeNull()
+    })
+
+    it('skips check-ins without energy', () => {
+        expect(calculateAverageEnergy([
+            makeCheckIn({ energyLevel: 4 }),
+            makeCheckIn({ energyLevel: null }),
+            makeCheckIn({ energyLevel: 8 })
+        ])).toBe(6)
     })
 })

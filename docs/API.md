@@ -1516,6 +1516,7 @@ Re-submitting today's check-in re-queues the job and returns `pending` again; in
 |--------------|----------|----------|--------------------------------|
 | `moodScore`  | number   | yes      | 1 – 10                         |
 | `painLevel`  | number   | yes      | 1 – 10                         |
+| `energyLevel`| number   | no       | 1 – 10                         |
 | `activities` | string[] | yes      | Min 1 item, each max 100 chars |
 | `notes`      | string   | no       | Max 500 chars                  |
 
@@ -1575,6 +1576,7 @@ Re-submitting today's check-in re-queues the job and returns `pending` again; in
 |--------------|----------|----------|--------------------------------|
 | `moodScore`  | number   | no       | 1 – 10                         |
 | `painLevel`  | number   | no       | 1 – 10                         |
+| `energyLevel`| number   | no       | 1 – 10                         |
 | `activities` | string[] | no       | Min 1 item, each max 100 chars |
 | `notes`      | string   | no       | Max 500 chars, nullable        |
 
@@ -1615,6 +1617,7 @@ Re-submitting today's check-in re-queues the job and returns `pending` again; in
     "totalCheckIns": 10,
     "averageMoodScore": 6.5,
     "averagePainLevel": 3.2,
+    "averageEnergyLevel": 6.1,
     "topActivities": ["walking", "stretching"],
     "currentStreak": 3,
     "longestStreak": 7

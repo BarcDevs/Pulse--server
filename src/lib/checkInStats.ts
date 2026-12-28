@@ -10,6 +10,7 @@ type CheckInStatsData = Pick<
     CheckInType,
     | 'moodScore'
     | 'painLevel'
+    | 'energyLevel'
     | 'activities'
     | 'checkInDate'
 >
@@ -83,6 +84,18 @@ export const calculateAveragePain = (
         (sum, c) => sum + c.painLevel, 0
     ) / checkIns.length
         : 0
+
+export const calculateAverageEnergy = (
+    checkIns: CheckInStatsData[]
+): number | null => {
+    const levels = checkIns.flatMap((c) =>
+        c.energyLevel == null ? [] : [c.energyLevel]
+    )
+
+    return levels.length > 0
+        ? levels.reduce((sum, level) => sum + level, 0) / levels.length
+        : null
+}
 
 export const calculateTopActivities = (
     checkIns: CheckInStatsData[]

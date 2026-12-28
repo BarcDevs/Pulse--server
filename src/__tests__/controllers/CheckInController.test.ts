@@ -235,6 +235,7 @@ describe('CheckInController', () => {
                 totalCheckIns: 10,
                 averageMoodScore: 7,
                 averagePainLevel: 3,
+                averageEnergyLevel: null,
                 topActivities: ['walking'],
                 currentStreak: 5,
                 longestStreak: 10
