@@ -23,6 +23,7 @@ export type CheckInType = {
     checkInDate: Date
     moodScore: number
     painLevel: number
+    energyLevel?: number | null
     activities: string[]
     notes?: string | null
     createdAt: Date
@@ -35,6 +36,7 @@ export type NewCheckInType = {
     userId: string
     moodScore: number
     painLevel: number
+    energyLevel?: number
     activities?: string[]
     notes?: string
 }
@@ -44,6 +46,7 @@ export type UpdateCheckInType = {
     userId: string
     moodScore?: number
     painLevel?: number
+    energyLevel?: number
     activities?: string[]
     notes?: string | null
 }
@@ -52,6 +55,7 @@ export type CheckInStatsType = {
     totalCheckIns: number
     averageMoodScore: number
     averagePainLevel: number
+    averageEnergyLevel: number | null
     topActivities: string[]
     currentStreak: number
     longestStreak: number

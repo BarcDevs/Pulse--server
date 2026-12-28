@@ -343,6 +343,28 @@ describe('Check-in Routes', () => {
         )
     })
 
+    describe('energyLevel validation', () => {
+        it.each([0, 11, 2.5])('rejects %s', async (energyLevel) => {
+            const mockUser = createMockUser()
+            const {
+                token,
+                csrfSecret,
+                csrfToken
+            } = createAuthenticatedRequest(mockUser)
+
+            const response = await supertest(App)
+                .post(`/api/${serverConfig.apiVersion}/check-in`)
+                .set('Cookie', [
+                    `accessToken=${token}`,
+                    `_csrf=${csrfSecret}`
+                ])
+                .set('x-csrf-token', csrfToken)
+                .send({ moodScore: 5, painLevel: 3, activities: [], energyLevel })
+
+            expect(response.status).toBe(HttpStatusCodes.BAD_REQUEST)
+        })
+    })
+
     // ==================== UPDATE CHECK-IN ====================
     describe(`PATCH /api/${serverConfig.apiVersion}/check-in`, () => {
         const endpoint = `/api/${serverConfig.apiVersion}/check-in`

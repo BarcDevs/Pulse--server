@@ -78,6 +78,10 @@ const router = Router()
  *                 type: integer
  *                 minimum: 1
  *                 maximum: 10
+ *               energyLevel:
+ *                 type: integer
+ *                 minimum: 1
+ *                 maximum: 10
  *               activities:
  *                 type: array
  *                 items:
@@ -135,6 +139,10 @@ const router = Router()
  *                 minimum: 1
  *                 maximum: 10
  *               painLevel:
+ *                 type: integer
+ *                 minimum: 1
+ *                 maximum: 10
+ *               energyLevel:
  *                 type: integer
  *                 minimum: 1
  *                 maximum: 10

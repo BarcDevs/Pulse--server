@@ -152,6 +152,12 @@ const options: swaggerJsdoc.Options = {
                             minimum: 1,
                             maximum: 10
                         },
+                        energyLevel: {
+                            type: 'integer',
+                            minimum: 1,
+                            maximum: 10,
+                            nullable: true
+                        },
                         activities: {
 
                             type: 'array',
@@ -183,6 +189,7 @@ const options: swaggerJsdoc.Options = {
                         totalCheckIns: { type: 'integer' },
                         averageMoodScore: { type: 'number' },
                         averagePainLevel: { type: 'number' },
+                        averageEnergyLevel: { type: 'number', nullable: true },
                         topActivities: {
                             type: 'array',
                             items: { type: 'string' }

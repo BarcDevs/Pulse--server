@@ -189,6 +189,7 @@ model DailyCheckIn {
   checkInDate     DateTime            @db.Date
   moodScore       Int
   painLevel       Int
+  energyLevel     Int?
   activities      String[]
   notes           String?
   createdAt       DateTime            @default(now())
