@@ -2,6 +2,7 @@ import { ErrorCodes } from '../../constants/errorCodes'
 import { HttpStatusCodes } from '../../constants/httpStatusCodes'
 import { ConflictError } from '../ConflictError'
 import { NotFoundError } from '../NotFoundError'
+import { PayloadTooLargeError } from '../PayloadTooLargeError'
 import { TooManyRequestsError } from '../TooManyRequestsError'
 import { UpstreamError } from '../UpstreamError'
 
@@ -20,6 +21,13 @@ export class GenericFactory {
         new ConflictError(
             message ?? 'Resource conflict',
             ErrorCodes.CONFLICT
+        )
+
+    static payloadTooLarge = (message: string, property?: string) =>
+        new PayloadTooLargeError(
+            message,
+            ErrorCodes.PAYLOAD_TOO_LARGE,
+            property
         )
 
     static tooManyRequests = (message: string) =>

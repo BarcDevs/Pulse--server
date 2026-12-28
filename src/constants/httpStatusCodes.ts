@@ -8,6 +8,7 @@ export const HttpStatusCodes = {
     NOT_FOUND: 404,
     FORBIDDEN: 403,
     CONFLICT: 409,
+    PAYLOAD_TOO_LARGE: 413,
     TOO_MANY_REQUESTS: 429,
     INTERNAL_SERVER_ERROR: 500,
     BAD_GATEWAY: 502,

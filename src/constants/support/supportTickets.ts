@@ -20,6 +20,11 @@ export const redactedNumberPlaceholder = '[number]'
 
 export const redactedLinkPlaceholder = '[link]'
 
+export const redactedTokenPlaceholder = '[token]'
+
+// a JWT, or 32 or more base64, base64url or hex characters: session tokens, API keys and reset codes
+export const tokenRedactionPattern = /[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}|[A-Za-z0-9+/_-]{32,}={0,2}/g
+
 // a link with any scheme, a www. link, or a bare domain or IPv4 (optional port) followed by a path, query or fragment;
 // not preceded by a letter, digit or @, so an email is left to the email rule; a backslash counts as a slash
 export const linkRedactionPattern = /(?:[a-z][a-z0-9+.-]*:[/\\]{2}|www\.|(?<![\p{L}\p{N}@])(?:(?:[\p{L}\p{N}-]+\.)+\p{L}{2,}|\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?(?=[/?#\\]))\S+/giu

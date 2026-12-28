@@ -5,8 +5,13 @@ import {
     getSupportTicketById,
     getSupportTickets,
     getTicketForReader,
-    getTicketsForReader
+    getTicketsForReader,
+    reportProblem
 } from '../controllers/supportController'
+import {
+    csrfMiddleware,
+    extractCsrfToken
+} from '../middlewares/csrf'
 import { isAdmin } from '../middlewares/isAdmin'
 import { isAuthenticated } from '../middlewares/isAuthenticated'
 import { optionalAuthentication } from '../middlewares/optionalAuthentication'
@@ -16,6 +21,7 @@ import {
     supportReaderRateLimiter
 } from '../middlewares/rateLimiting'
 import { supportReaderAuth } from '../middlewares/supportReaderAuth'
+import { supportReportUpload } from '../middlewares/supportReportUpload'
 
 const router = Router()
 
@@ -84,6 +90,109 @@ router.route('/contact').post(
     supportRateLimiter,
     optionalAuthentication,
     contactSupport
+)
+
+/**
+ * @swagger
+ * /support/report:
+ *   post:
+ *     summary: Report a problem with a screenshot and diagnostics
+ *     description: >
+ *       Signed-in users only, with a CSRF token. Multipart form data. The
+ *       message, the optional screenshot and the scrubbed diagnostics are
+ *       stored as a technical support ticket and emailed to support. The
+ *       screenshot is deleted after 90 days; the ticket stays until the
+ *       normal ticket retention. The `Idempotency-Key` header is required:
+ *       a repeat with the same key returns the first ticket and sends no
+ *       second email, and the same key with another file is a conflict.
+ *       The screenshot type is read from its bytes, not from the client.
+ *       Rate limited like `/support/contact`.
+ *     tags: [Support]
+ *     security:
+ *       - cookieAuth: []
+ *     parameters:
+ *       - in: header
+ *         name: Idempotency-Key
+ *         required: true
+ *         schema:
+ *           type: string
+ *           maxLength: 64
+ *           pattern: '^[A-Za-z0-9_-]+$'
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             required: [message]
+ *             properties:
+ *               message:
+ *                 type: string
+ *                 minLength: 1
+ *                 maxLength: 2000
+ *               pagePath:
+ *                 type: string
+ *                 maxLength: 200
+ *                 description: Starts with /
+ *               viewport:
+ *                 type: string
+ *                 maxLength: 20
+ *               locale:
+ *                 type: string
+ *                 maxLength: 20
+ *               diagnostics:
+ *                 type: string
+ *                 description: >
+ *                   A JSON object as text, at most 32 KB, 50 entries and
+ *                   300 characters per string. Emails, tokens and numbers
+ *                   of 9 or more digits are replaced before it is stored.
+ *               screenshot:
+ *                 type: string
+ *                 format: binary
+ *                 description: One JPEG, PNG or WebP image, at most 2 MB
+ *     responses:
+ *       200:
+ *         description: Report sent
+ *       400:
+ *         description: Validation error, a file that is not a JPEG, PNG or WebP image, or a missing Idempotency-Key
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       401:
+ *         description: Not signed in, or the CSRF token is missing or invalid
+ *       409:
+ *         description: The Idempotency-Key was used for a different request
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       413:
+ *         description: The screenshot is over 2 MB or the diagnostics over 32 KB
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       429:
+ *         description: Too many support messages from this IP
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       500:
+ *         description: Email delivery failed, the ticket is kept
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ */
+router.route('/report').post(
+    isAuthenticated,
+    extractCsrfToken,
+    csrfMiddleware,
+    supportRateLimiter,
+    supportReportUpload,
+    reportProblem
 )
 
 /**

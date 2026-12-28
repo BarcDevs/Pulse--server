@@ -1,10 +1,15 @@
+import { createHash } from 'crypto'
 import type { Request, Response } from 'express'
 
+import { CHAT_HEADERS } from '../constants/chat/chat'
 import { idempotentOperations } from '../constants/idempotency'
+import { errorFactory } from '../errors/factory/ErrorFactory'
 import { readClaim } from '../lib/idempotency'
 import { successResponse } from '../responses/success'
 import type { SupportContactType } from '../schemas/support/supportContactSchema'
 import { supportContactSchema } from '../schemas/support/supportContactSchema'
+import type { SupportReportType } from '../schemas/support/supportReportSchema'
+import { supportReportSchema } from '../schemas/support/supportReportSchema'
 import type { SupportTicketQueryType } from '../schemas/support/supportTicketQuerySchema'
 import { supportTicketQuerySchema } from '../schemas/support/supportTicketQuerySchema'
 import {
@@ -12,9 +17,13 @@ import {
     getSupportTicketForReader,
     listSupportTickets,
     listSupportTicketsForReader,
-    sendSupportMessage
+    sendSupportMessage,
+    sendSupportReport
 } from '../services/supportService'
-import { validateAndExtract } from '../utils/controllerHelpers'
+import {
+    extractUserId,
+    validateAndExtract
+} from '../utils/controllerHelpers'
 
 export const contactSupport = async (
     req: Request,
@@ -41,6 +50,55 @@ export const contactSupport = async (
         res,
         {},
         'Support message sent'
+    )
+}
+
+// The key is required here, unlike /support/contact, and the payload hash
+// covers the screenshot's SHA-256, so one key with another file is a conflict
+export const reportProblem = async (
+    req: Request,
+    res: Response
+) => {
+    const validatedData = validateAndExtract<SupportReportType>(
+        supportReportSchema,
+        req.body
+    )
+    const { file } = req
+    const screenshot = file && {
+        filename: file.originalname,
+        contentType: file.mimetype,
+        data: file.buffer
+    }
+    const claim = readClaim(
+        req,
+        idempotentOperations.reportProblem,
+        {
+            ...validatedData,
+            screenshotSha256: screenshot && createHash('sha256')
+                .update(screenshot.data)
+                .digest('hex')
+        }
+    )
+
+    if (!claim)
+        throw errorFactory.validation.generic(
+            `${CHAT_HEADERS.IDEMPOTENCY_KEY} header is required`,
+            CHAT_HEADERS.IDEMPOTENCY_KEY
+        )
+
+    await sendSupportReport(
+        {
+            ...validatedData,
+            userId: extractUserId(req),
+            screenshot
+        },
+        claim
+    )
+
+    successResponse(
+        res,
+        {},
+        'Support report sent'
     )
 }
 

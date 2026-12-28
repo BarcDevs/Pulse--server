@@ -10,7 +10,8 @@ export const idempotentOperations = {
     createReply: 'create-reply',
     createGoal: 'create-goal',
     createMilestone: 'create-milestone',
-    contactSupport: 'contact-support'
+    contactSupport: 'contact-support',
+    reportProblem: 'report-problem'
 } as const
 
 export type IdempotentOperation =

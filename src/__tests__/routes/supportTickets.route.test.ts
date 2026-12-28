@@ -101,8 +101,21 @@ describe(`GET ${listUrl}`, () => {
                 { createdAt: 'desc' },
                 { id: 'desc' }
             ],
-            take: 21
+            take: 21,
+            omit: { diagnostics: true }
         })
+    })
+
+    it('never selects the diagnostics or the attachment', async () => {
+        prismaMock.supportTicket.findMany
+            .mockResolvedValue([createTicket()] as never)
+
+        await asAdmin(supertest(App).get(listUrl))
+
+        const args = prismaMock.supportTicket.findMany.mock.calls[0][0]!
+        expect(args.omit).toEqual({ diagnostics: true })
+        expect(args).not.toHaveProperty('include')
+        expect(args).not.toHaveProperty('select')
     })
 
     it('filters by status and returns the next cursor when more rows exist', async () => {
@@ -206,6 +219,19 @@ describe(`GET ${listUrl}/:ticketId`, () => {
         expect(response.body.data.replies[0].body).toBe('We are on it')
     })
 
+    it('never selects the diagnostics or the attachment', async () => {
+        prismaMock.supportTicket.findUnique
+            .mockResolvedValue(createTicket() as never)
+
+        await asAdmin(supertest(App).get(`${listUrl}/ticket-1`))
+
+        const args = prismaMock.supportTicket.findUnique.mock.calls[0][0]!
+        expect(args.omit).toEqual({ diagnostics: true })
+        expect(args.include).toEqual({
+            replies: { orderBy: { sentAt: 'asc' } }
+        })
+    })
+
     it('returns 404 for an unknown ticket', async () => {
         prismaMock.supportTicket.findUnique.mockResolvedValue(null)
 
@@ -305,6 +331,26 @@ describe(`GET ${readerUrl}`, () => {
         expect(JSON.stringify(response.body)).not.toContain('user-1')
         expect(JSON.stringify(response.body)).not.toContain('visitor@test.com')
         expect(JSON.stringify(response.body)).not.toContain(longMessage)
+    })
+
+    it('returns neither the diagnostics nor the attachment of a report', async () => {
+        prismaMock.supportTicket.findMany.mockResolvedValue([
+            createTicket({
+                diagnostics: { browser: 'Safari 18' },
+                attachment: { filename: 'screenshot.png' }
+            })
+        ] as never)
+
+        const response = await supertest(App)
+            .get(readerUrl)
+            .set('Authorization', `Bearer ${secret}`)
+
+        expect(response.status).toBe(HttpStatusCodes.OK)
+        const body = JSON.stringify(response.body)
+        expect(body).not.toContain('diagnostics')
+        expect(body).not.toContain('Safari')
+        expect(body).not.toContain('attachment')
+        expect(body).not.toContain('screenshot')
     })
 
     it('keeps a short message whole in the excerpt', async () => {

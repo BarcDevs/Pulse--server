@@ -10,11 +10,19 @@ type TicketListParams = {
     cursor?: string
 }
 
+type NewAttachmentParams = {
+    filename: string
+    contentType: string
+    data: Buffer
+}
+
 type NewTicketParams = {
     topic: string
     message: string
     senderEmail: string
     userId?: string
+    diagnostics?: PrismaTypes.InputJsonObject
+    attachment?: NewAttachmentParams
 }
 
 type NewReplyParams = {
@@ -23,11 +31,17 @@ type NewReplyParams = {
     sentByUserId: string
 }
 
+// The diagnostics and the screenshot are for support's inbox only, so no
+// admin or reader query selects them
+const hiddenTicketFields = { diagnostics: true } as const
+
 export const createTicket = ({
     topic,
     message,
     senderEmail,
-    userId
+    userId,
+    diagnostics,
+    attachment
 }: NewTicketParams,
 client: PrismaTypes.TransactionClient = Prisma) =>
     client.supportTicket.create({
@@ -35,7 +49,17 @@ client: PrismaTypes.TransactionClient = Prisma) =>
             topic,
             message,
             senderEmail,
-            userId
+            userId,
+            ...(diagnostics && { diagnostics }),
+            ...(attachment && {
+                attachment: {
+                    create: {
+                        ...attachment,
+                        // Prisma types Bytes as a plain ArrayBuffer view, not a Buffer
+                        data: new Uint8Array(attachment.data)
+                    }
+                }
+            })
         }
     })
 
@@ -47,6 +71,7 @@ export const listTickets = ({
 }: TicketListParams) =>
     Prisma.supportTicket.findMany({
         where: { status },
+        omit: hiddenTicketFields,
         orderBy: [
             { createdAt: 'desc' },
             { id: 'desc' }
@@ -66,6 +91,7 @@ export const ticketIdExists = async (
 export const getTicketById = (id: string) =>
     Prisma.supportTicket.findUnique({
         where: { id },
+        omit: hiddenTicketFields,
         include: {
             replies: {
                 orderBy: { sentAt: 'asc' }
@@ -99,7 +125,8 @@ export const addReplyAndMarkAnswered = ({
 
         return tx.supportTicket.update({
             where: { id: ticketId },
-            data: { status: SupportTicketStatus.ANSWERED }
+            data: { status: SupportTicketStatus.ANSWERED },
+            omit: hiddenTicketFields
         })
     })
 
@@ -140,4 +167,9 @@ export const findTicketDelivery = (
             id: true,
             emailedAt: true
         }
+    })
+
+export const deleteAttachmentsCreatedBefore = (cutoff: Date) =>
+    Prisma.supportTicketAttachment.deleteMany({
+        where: { createdAt: { lt: cutoff } }
     })
