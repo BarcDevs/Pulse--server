@@ -83,6 +83,8 @@ Sets `accessToken` and `_csrf` cookies.
 
 All consent fields are optional so older clients keep working. None of the stored columns is returned in a user response; instead every user response carries `needsTermsAcceptance` (`true` for a non-guest account with no recorded `termsAcceptedAt`, which includes every account made before consent was recorded).
 
+**Terms gate:** an account with `needsTermsAcceptance` gets `403` `AUTH_TERMS_REQUIRED` on every authenticated route, and its chat WebSocket upgrade is refused. Open before accepting: `GET /auth/me`, `GET /auth/refresh`, `POST /auth/accept-terms`, `POST /users/me/delete-code`, `DELETE /users/me`, and the routes that need no session (logout, legal unsubscribe, public support). Guests are never asked.
+
 **Response `201`**
 ```json
 {

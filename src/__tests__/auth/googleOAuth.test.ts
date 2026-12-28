@@ -608,7 +608,8 @@ describe('Google OAuth', () => {
                     jest.mocked(getSessionState).mockResolvedValue({
                         active: true,
                         isGuest: true,
-                        passwordUpdatedAt: new Date(0)
+                        passwordUpdatedAt: new Date(0),
+                        termsAcceptedAt: null
                     })
                 })
 
@@ -744,7 +745,8 @@ describe('Google OAuth', () => {
                     jest.mocked(getSessionState).mockResolvedValue({
                         active: true,
                         isGuest: false,
-                        passwordUpdatedAt: new Date(0)
+                        passwordUpdatedAt: new Date(0),
+                        termsAcceptedAt: null
                     })
 
                     await callbackAs(

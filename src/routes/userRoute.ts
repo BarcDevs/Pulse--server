@@ -10,7 +10,10 @@ import {
     csrfMiddleware,
     extractCsrfToken
 } from '../middlewares/csrf'
-import { isAuthenticated } from '../middlewares/isAuthenticated'
+import {
+    isAuthenticated,
+    isAuthenticatedBeforeTerms
+} from '../middlewares/isAuthenticated'
 import {
     deleteAccountCodeRateLimiter,
     deleteAccountConfirmRateLimiter,
@@ -178,7 +181,7 @@ router
 router
     .route('/me/delete-code')
     .post(
-        isAuthenticated,
+        isAuthenticatedBeforeTerms,
         extractCsrfToken,
         csrfMiddleware,
         deleteAccountCodeRateLimiter,
@@ -223,7 +226,7 @@ router
 router
     .route('/me')
     .delete(
-        isAuthenticated,
+        isAuthenticatedBeforeTerms,
         extractCsrfToken,
         csrfMiddleware,
         deleteAccountConfirmRateLimiter,

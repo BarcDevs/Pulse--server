@@ -50,7 +50,8 @@ beforeEach(() => {
         .mockResolvedValue({
             active: true,
             isGuest: false,
-            passwordUpdatedAt: new Date(0)
+            passwordUpdatedAt: new Date(0),
+            termsAcceptedAt: new Date(0)
         })
 })
 

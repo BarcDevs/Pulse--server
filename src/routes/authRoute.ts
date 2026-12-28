@@ -25,7 +25,9 @@ import {
 } from '../middlewares/csrf'
 import {
     isAuthenticated,
-    isAuthenticatedOrGuest
+    isAuthenticatedBeforeTerms,
+    isAuthenticatedOrGuest,
+    isAuthenticatedOrGuestBeforeTerms
 } from '../middlewares/isAuthenticated'
 import {
     changeEmailRateLimiter,
@@ -277,7 +279,7 @@ router
  *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.route('/refresh').get(
-    isAuthenticatedOrGuest,
+    isAuthenticatedOrGuestBeforeTerms,
     getCsrfToken
 )
 
@@ -338,7 +340,7 @@ router.route('/logout').post(
  *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.route('/me').get(
-    isAuthenticatedOrGuest,
+    isAuthenticatedOrGuestBeforeTerms,
     me
 )
 
@@ -375,7 +377,7 @@ router.route('/me').get(
  *         description: Guest session
  */
 router.route('/accept-terms').post(
-    isAuthenticated,
+    isAuthenticatedBeforeTerms,
     extractCsrfToken,
     csrfMiddleware,
     acceptTerms

@@ -806,7 +806,8 @@ describe('Auth Service', () => {
             jest.mocked(getSessionState).mockResolvedValue({
                 active: true,
                 isGuest,
-                passwordUpdatedAt: new Date(0)
+                passwordUpdatedAt: new Date(0),
+                termsAcceptedAt: new Date(0)
             })
             prismaMock.user.findUnique.mockResolvedValue(user as never)
 

@@ -125,7 +125,8 @@ export const getSession = async (
     return passwordUpdatedAt <= iat
         ? {
             userId: id,
-            isGuest: !!session.isGuest
+            isGuest: !!session.isGuest,
+            hasAcceptedTerms: !!session.termsAcceptedAt
         }
         : null
 }

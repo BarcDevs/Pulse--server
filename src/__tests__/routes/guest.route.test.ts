@@ -26,7 +26,8 @@ const asGuestSession = (isGuest: boolean) =>
     jest.mocked(getSessionState).mockResolvedValue({
         active: true,
         isGuest,
-        passwordUpdatedAt: new Date(0)
+        passwordUpdatedAt: new Date(0),
+        termsAcceptedAt: null
     })
 
 const cookieNames = (response: supertest.Response) =>

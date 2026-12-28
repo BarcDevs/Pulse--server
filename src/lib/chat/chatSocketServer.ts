@@ -46,7 +46,8 @@ const rejectUpgrade = (socket: Duplex, status: number): void => {
 }
 
 // Same rules as the REST routes: a valid session cookie, a registered user
-// (not a guest) and an allowed origin. Returns the user id or null.
+// (not a guest) who accepted the terms, and an allowed origin. Returns the
+// user id or null.
 const authenticateUpgrade = async (
     request: IncomingMessage
 ): Promise<string | null> => {
@@ -56,7 +57,9 @@ const authenticateUpgrade = async (
         readCookie(request.headers.cookie, ACCESS_TOKEN_COOKIE_NAME)
     )
 
-    return session && !session.isGuest ? session.userId : null
+    return session && !session.isGuest && session.hasAcceptedTerms
+        ? session.userId
+        : null
 }
 
 const watchSocket = (userId: string, socket: AliveSocket): void => {
