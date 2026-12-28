@@ -19,6 +19,7 @@ Optional header on `POST /forum/posts`, `POST /forum/posts/:postId/replies`, `PO
 - The same key with different content answers `409`.
 - Keys are per user and per operation (anonymous support requests share one scope) and are kept for 24 hours.
 - Without the header every request creates, as before.
+- `POST /support/report` is the exception: the header is required there and the request answers `400` without it.
 
 ---
 

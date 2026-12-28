@@ -5,6 +5,7 @@ import {
     EMAIL_LOGO_CID,
     EMAIL_LOGO_PATH
 } from '../constants/emailLogo'
+import type { EmailAttachment } from '../types/emailAttachment'
 
 import logger from './logger'
 
@@ -23,21 +24,24 @@ export const sendEmail = async (
     subject: string,
     text: string,
     html?: string,
-    replyTo?: string
+    replyTo?: string,
+    attachments: EmailAttachment[] = []
 ): Promise<void> => {
+    const logoAttachments = html?.includes(`cid:${EMAIL_LOGO_CID}`)
+        ? [{
+            filename: 'pulse-logo.png',
+            path: EMAIL_LOGO_PATH,
+            cid: EMAIL_LOGO_CID
+        }]
+        : []
+    const allAttachments = [...logoAttachments, ...attachments]
     const mailOptions = {
         from: emailConfig.emailFrom,
         to: email,
         subject,
         text,
         ...(html && { html }),
-        ...(html?.includes(`cid:${EMAIL_LOGO_CID}`) && {
-            attachments: [{
-                filename: 'pulse-logo.png',
-                path: EMAIL_LOGO_PATH,
-                cid: EMAIL_LOGO_CID
-            }]
-        }),
+        ...(allAttachments.length > 0 && { attachments: allAttachments }),
         ...(replyTo && { replyTo })
     }
 
