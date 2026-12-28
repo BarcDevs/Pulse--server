@@ -2,76 +2,10 @@
   "schema": 1,
   "routine": "fixer",
   "profile": "server",
-  "runId": "20261224T140009-fixer-server",
-  "startedAt": "2026-12-24T14:00:09+02:00",
-  "finishedAt": "2026-12-24T14:06:00+02:00",
-  "outcome": "ok",
-  "parts": [
-    {
-      "repo": "server",
-      "state": "done"
-    }
-  ],
-  "ci": {
-    "server": "success"
-  },
-  "releaseQueue": [],
-  "needsOwner": [
-    {
-      "kind": "approve",
-      "ref": "S#186"
-    },
-    {
-      "kind": "approve",
-      "ref": "S#120"
-    },
-    {
-      "kind": "approve",
-      "ref": "S#117"
-    },
-    {
-      "kind": "approve",
-      "ref": "S#111"
-    },
-    {
-      "kind": "approve",
-      "ref": "S#101"
-    },
-    {
-      "kind": "approve",
-      "ref": "S#100"
-    },
-    {
-      "kind": "approve",
-      "ref": "S#99"
-    },
-    {
-      "kind": "approve",
-      "ref": "S#74"
-    },
-    {
-      "kind": "approve",
-      "ref": "S#73"
-    },
-    {
-      "kind": "answer",
-      "ref": "S#123"
-    },
-    {
-      "kind": "answer",
-      "ref": "S#110"
-    },
-    {
-      "kind": "answer",
-      "ref": "S#107"
-    },
-    {
-      "kind": "answer",
-      "ref": "S#106"
-    },
-    {
-      "kind": "answer",
-      "ref": "S#75"
-    }
-  ]
+  "runId": "20261228T110008-fixer-server",
+  "startedAt": "2026-12-28T11:00:08+02:00",
+  "finishedAt": "2026-12-28T09:12:06.766Z",
+  "outcome": "no-status",
+  "exitCode": 0,
+  "parts": []
 }
