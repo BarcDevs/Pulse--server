@@ -5,6 +5,7 @@ import { startCheckInAiWorker } from '../services/checkInAiWorkerService'
 import { scheduleIdempotencyKeyRetention } from '../services/idempotencyRetentionService'
 import { scheduleEmbeddingSweep } from '../services/postEmbeddingSweepService'
 import { scheduleRiskSweep } from '../services/postRiskSweepService'
+import { scheduleSupportAttachmentRetention } from '../services/supportAttachmentRetentionService'
 import { scheduleSupportTicketRetention } from '../services/supportTicketRetentionService'
 import logger from '../utils/logger'
 
@@ -21,6 +22,7 @@ export const startBackgroundWorkers = (): (() => Promise<void>) => {
 
     scheduleAccountPurge()
     scheduleSupportTicketRetention()
+    scheduleSupportAttachmentRetention()
     scheduleIdempotencyKeyRetention()
     scheduleEmbeddingSweep()
     scheduleRiskSweep()

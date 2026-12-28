@@ -36,7 +36,8 @@ describe('recordTicketReply', () => {
         })
         expect(prismaMock.supportTicket.update).toHaveBeenCalledWith({
             where: { id: ticketId },
-            data: { status: 'ANSWERED' }
+            data: { status: 'ANSWERED' },
+            omit: { diagnostics: true }
         })
     })
 

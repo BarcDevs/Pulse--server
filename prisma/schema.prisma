@@ -453,8 +453,11 @@ model SupportTicket {
   closedAt    DateTime?
   // When support was emailed: a repeated request sends it only while unset
   emailedAt   DateTime?
+  // Scrubbed technical details of a problem report; never returned by the admin or reader endpoints
+  diagnostics Json?
 
-  replies SupportTicketReply[]
+  replies    SupportTicketReply[]
+  attachment SupportTicketAttachment?
 
   @@index([status, createdAt])
   @@index([userId])
@@ -469,6 +472,20 @@ model SupportTicketReply {
   sentAt       DateTime      @default(now())
 
   @@index([ticketId])
+}
+
+// The screenshot of a problem report (POST /support/report). Deleted by the
+// attachment retention job after 90 days, or with its ticket.
+model SupportTicketAttachment {
+  id          String        @id @default(uuid())
+  ticketId    String        @unique
+  ticket      SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  filename    String
+  contentType String
+  data        Bytes
+  createdAt   DateTime      @default(now())
+
+  @@index([createdAt])
 }
 
 enum SupportTicketStatus {

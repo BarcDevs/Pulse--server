@@ -16,6 +16,7 @@ export const HELD_FIXTURES: Record<string, string[]> = {
         'src/utils/scheduleDailyJob.ts',
         'src/services/guestRetentionService.ts',
         'src/services/supportTicketRetentionService.ts',
+        'src/services/supportAttachmentRetentionService.ts',
         'src/services/accountDeletionService.ts',
         'src/constants/time.ts'
     ],

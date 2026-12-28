@@ -13,6 +13,8 @@ import {
     supportTicketExcerptMaxLength
 } from '../constants/support/supportTickets'
 
+type ReadableTicket = Omit<SupportTicket, 'diagnostics'>
+
 const maskedLocalSuffix = '***'
 
 // first character of the local part and the full domain: enough to tell
@@ -84,7 +86,7 @@ export const toReaderTicket = ({
     status,
     message,
     senderEmail
-}: SupportTicket) => ({
+}: ReadableTicket) => ({
     id,
     topic,
     createdAt,
@@ -102,7 +104,7 @@ export const toReaderTicketDetail = ({
     status,
     message,
     senderEmail
-}: SupportTicket) => ({
+}: ReadableTicket) => ({
     id,
     topic,
     createdAt,

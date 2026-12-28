@@ -3,12 +3,18 @@ import type { Prisma as PrismaTypes } from '../../prisma/generated/prisma/client
 import { SupportTicketStatus } from '../../prisma/generated/prisma/enums'
 import { ErrorCodes } from '../constants/errorCodes'
 import {
+    supportDiagnosticsContentType,
+    supportDiagnosticsFilename,
+    supportReportTopic
+} from '../constants/support/supportReport'
+import {
     supportReplyEmailSubjectPrefix,
     supportTicketListDefaultLimit
 } from '../constants/support/supportTickets'
 import { errorFactory } from '../errors/factory/ErrorFactory'
 import { ValidationError } from '../errors/ValidationError'
 import { createOnce } from '../lib/idempotency'
+import { scrubDiagnostics } from '../lib/scrubDiagnostics'
 import {
     toReaderTicket,
     toReaderTicketDetail
@@ -24,8 +30,10 @@ import {
     ticketIdExists
 } from '../models/supportTicketModel'
 import type { SupportContactType } from '../schemas/support/supportContactSchema'
+import type { SupportReportType } from '../schemas/support/supportReportSchema'
 import type { SupportTicketQueryType } from '../schemas/support/supportTicketQuerySchema'
 import type { IdempotencyClaim } from '../types/data/IdempotencyType'
+import type { EmailAttachment } from '../types/emailAttachment'
 import { sendEmail } from '../utils/emailSender'
 import logger from '../utils/logger'
 import Prisma from '../utils/prismaClient'
@@ -34,6 +42,17 @@ import { getUser } from './authService'
 
 type SendSupportMessageParams = SupportContactType & {
     userId?: string
+}
+
+type SupportScreenshot = {
+    filename: string
+    contentType: string
+    data: Buffer
+}
+
+type SendSupportReportParams = SupportReportType & {
+    userId: string
+    screenshot?: SupportScreenshot
 }
 
 type RecordTicketReplyParams = {
@@ -60,6 +79,19 @@ const createKeyedTicket = (
 
 // The ticket is stored before the email, so a failed email keeps the
 // message. Logs carry the ticket id only: never the email or the message
+const deliverToSupport = async (
+    ticketId: string,
+    send: () => Promise<void>
+): Promise<void> => {
+    try {
+        await send()
+        await markTicketEmailed(ticketId)
+    } catch (error) {
+        logger.error(`Support email failed, ticket ${ticketId} kept`)
+        throw error
+    }
+}
+
 export const sendSupportMessage = async ({
     topic,
     message,
@@ -97,19 +129,110 @@ claim?: IdempotencyClaim): Promise<void> => {
         message
     ].join('\n')
 
-    try {
-        await sendEmail(
+    await deliverToSupport(ticket.id, () =>
+        sendEmail(
             emailConfig.supportEmail,
             `[Pulse support] ${topic}`,
             text,
             undefined,
             senderEmail
-        )
-        await markTicketEmailed(ticket.id)
-    } catch (error) {
-        logger.error(`Support email failed, ticket ${ticket.id} kept`)
-        throw error
+        ))
+}
+
+// The page, viewport and locale travel with the diagnostics, scrubbed like
+// them. Undefined when the client sent none of it
+const toReportDetails = ({
+    pagePath,
+    viewport,
+    locale,
+    diagnostics
+}: Pick<
+    SupportReportType,
+    | 'pagePath'
+    | 'viewport'
+    | 'locale'
+    | 'diagnostics'
+>) => {
+    const details = {
+        ...(pagePath && { pagePath }),
+        ...(viewport && { viewport }),
+        ...(locale && { locale }),
+        ...(diagnostics && { diagnostics })
     }
+
+    return Object.keys(details).length > 0
+        ? scrubDiagnostics(details) as PrismaTypes.InputJsonObject
+        : undefined
+}
+
+// Same order as a contact message: the ticket (with its screenshot) is stored
+// before the email. A repeat with the same Idempotency-Key returns the first
+// ticket and emails only if the first email failed
+export const sendSupportReport = async ({
+    userId,
+    message,
+    screenshot,
+    ...context
+}: SendSupportReportParams,
+claim: IdempotencyClaim): Promise<void> => {
+    const user = await getUser('id', userId)
+
+    if (!user)
+        throw errorFactory.auth.unauthorized()
+
+    const details = toReportDetails(context)
+    const { resource: ticket, replayed } = await createKeyedTicket(
+        {
+            topic: supportReportTopic,
+            message,
+            senderEmail: user.email,
+            userId: user.id,
+            diagnostics: details,
+            attachment: screenshot
+        },
+        claim
+    )
+
+    if (
+        replayed
+        && ticket.emailedAt
+    )
+        return
+
+    const attachments: EmailAttachment[] = [
+        ...(screenshot
+            ? [{
+                filename: screenshot.filename,
+                content: screenshot.data,
+                contentType: screenshot.contentType
+            }]
+            : []),
+        ...(details
+            ? [{
+                filename: supportDiagnosticsFilename,
+                content: JSON.stringify(details, null, 2),
+                contentType: supportDiagnosticsContentType
+            }]
+            : [])
+    ]
+    const text = [
+        `Ticket: ${ticket.id}`,
+        `Topic: ${supportReportTopic}`,
+        `From: ${user.email}`,
+        `User id: ${user.id}`,
+        '',
+        message
+    ].join('\n')
+
+    await deliverToSupport(ticket.id, () =>
+        sendEmail(
+            emailConfig.supportEmail,
+            `[Pulse support] ${supportReportTopic}`,
+            text,
+            undefined,
+            user.email,
+            attachments
+        ))
 }
 
 // No route yet: the future admin app calls this. Emails the sender first, so

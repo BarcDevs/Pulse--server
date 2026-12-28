@@ -73,6 +73,42 @@ describe('emailSender', () => {
             expect(mockSendMail.mock.calls[0][0]).not.toHaveProperty('attachments')
         })
 
+        it('sends the given attachments after the inline logo', async () => {
+            mockSendMail.mockResolvedValue({ response: '250 OK' })
+            const attachment = {
+                filename: 'diagnostics.json',
+                content: '{}',
+                contentType: 'application/json'
+            }
+
+            await sendEmail(
+                'to@test.com',
+                'Subject',
+                'Text',
+                '<img src="cid:pulse-logo">',
+                undefined,
+                [attachment]
+            )
+
+            expect(mockSendMail.mock.calls[0][0].attachments).toEqual([
+                expect.objectContaining({ cid: 'pulse-logo' }),
+                attachment
+            ])
+        })
+
+        it('sends only the given attachments when there is no logo', async () => {
+            mockSendMail.mockResolvedValue({ response: '250 OK' })
+            const attachment = {
+                filename: 'screenshot.png',
+                content: Buffer.from('png'),
+                contentType: 'image/png'
+            }
+
+            await sendEmail('to@test.com', 'Subject', 'Text', undefined, undefined, [attachment])
+
+            expect(mockSendMail.mock.calls[0][0].attachments).toEqual([attachment])
+        })
+
         it('sends email with correct mail options', async () => {
             mockSendMail.mockResolvedValue({ response: '250 OK' })
 
