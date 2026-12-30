@@ -207,7 +207,7 @@ export const referralCaptureRateLimiter = rateLimit({
     )
 })
 
-// Per IP, two events per session at most, so the cap is loose
+// Per IP, a handful of events per visit, so the cap is loose
 export const referralEventRateLimiter = rateLimit({
     store: createRateLimitStore('referralEventRateLimiter'),
     windowMs: hourInMs,

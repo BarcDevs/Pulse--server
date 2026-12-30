@@ -1,4 +1,9 @@
-import { buildFunnel, type FunnelUserRow, isTestSource } from '../../lib/referralFunnel'
+import {
+    buildFunnel,
+    buildStartFunnel,
+    type FunnelUserRow,
+    isTestSource
+} from '../../lib/referralFunnel'
 
 const day = (n: number, hour = 10) => new Date(Date.UTC(2026, 11, n, hour))
 
@@ -80,5 +85,21 @@ describe('buildFunnel', () => {
     it('groups a missing source under a label', () => {
         const [none] = buildFunnel([user({ source: null })], [])
         expect(none.source).toBe('(none)')
+    })
+})
+
+describe('buildStartFunnel', () => {
+    it('totals each step across sources and leaves out test traffic', () => {
+        expect(buildStartFunnel([
+            { type: 'formShown', source: null, total: 4 },
+            { type: 'formShown', source: 'fb1', total: 3 },
+            { type: 'formShown', source: 'my-test', total: 9 },
+            { type: 'sliderMoved', source: 'fb1', total: 2 }
+        ])).toEqual({
+            formShown: 7,
+            sliderMoved: 2,
+            submitted: 0,
+            submitFailed: 0
+        })
     })
 })

@@ -1,5 +1,6 @@
 import {
     getReferralStats,
+    getStartFunnel,
     markRegistered,
     markStep,
     recordReferral,
@@ -36,6 +37,23 @@ describe('Referral rows — Integration', () => {
         expect(rows[0]).toMatchObject({
             utmSource: 'reddit',
             userId: null
+        })
+    })
+
+    it('counts /start steps of users with and without a referral', async () => {
+        const direct = await makeUser('start-direct', true)
+        const referred = await makeUser('start-referred', true)
+        await recordReferral(referred.id, { source: 'fb1' })
+
+        await markStep(direct.id, 'formShown')
+        await markStep(referred.id, 'formShown')
+        await markStep(referred.id, 'submitted')
+
+        expect(await getStartFunnel()).toEqual({
+            formShown: 2,
+            sliderMoved: 0,
+            submitted: 1,
+            submitFailed: 0
         })
     })
 
