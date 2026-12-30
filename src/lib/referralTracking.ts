@@ -6,6 +6,8 @@ import * as referralService from '../services/referralService'
 import { toLoggableError } from '../utils/loggableError'
 import logger from '../utils/logger'
 
+import { isExcludedFromFunnel } from './funnelExclusion'
+
 // The cookie is client-controlled, so it is parsed and validated again
 const readReferral = (cookie: unknown) => {
     if (typeof cookie !== 'string') return null
@@ -33,7 +35,7 @@ export const trackReferral = async (
     const referral = readReferral(req.cookies?.[referralCookieName])
 
     try {
-        if (referral) {
+        if (referral && !isExcludedFromFunnel(req)) {
             await referralService.recordReferral(userId, referral)
             res.clearCookie(referralCookieName)
         }

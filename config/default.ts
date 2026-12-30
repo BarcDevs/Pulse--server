@@ -116,6 +116,11 @@ export default {
         secret: '',
         issuedCodesUrl: 'https://launch.bardevs.com/api/funnel-codes'
     },
+    // Our own testing is left out of the funnel counts: comma-separated IP
+    // addresses or CIDR ranges. Addresses are compared, never stored
+    funnel: {
+        excludedIps: ''
+    },
     supportReader: {
         secret: ''
     }

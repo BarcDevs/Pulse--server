@@ -86,6 +86,9 @@ export default {
     launchFunnel: {
         secret: 'LAUNCH_FUNNEL_SECRET'
     },
+    funnel: {
+        excludedIps: 'FUNNEL_EXCLUDED_IPS'
+    },
     supportReader: {
         secret: 'SUPPORT_READER_SECRET'
     }

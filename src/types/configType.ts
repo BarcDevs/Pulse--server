@@ -98,6 +98,10 @@ type LaunchFunnelConfig = {
     issuedCodesUrl: string
 }
 
+type FunnelConfig = {
+    excludedIps: string
+}
+
 type SupportReaderConfig = {
     secret: string
 }
@@ -124,6 +128,7 @@ export type {
     DatabaseConfig,
     EmailConfig,
     EnvConfig,
+    FunnelConfig,
     GoogleOAuthConfig,
     JobsConfig,
     LaunchFunnelConfig,
