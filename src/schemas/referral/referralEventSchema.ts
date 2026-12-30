@@ -1,14 +1,15 @@
 import { z } from 'zod'
 
-import { referralFunnelEvents } from '../../constants/referral'
+import {
+    referralFunnelEvents,
+    startFunnelEvents
+} from '../../constants/referral'
 
 export const referralEventSchema = z.object({
-    type: z.enum(
-        Object.keys(referralFunnelEvents) as [
-            keyof typeof referralFunnelEvents,
-            ...(keyof typeof referralFunnelEvents)[]
-        ]
-    )
+    type: z.enum([
+        ...(Object.keys(referralFunnelEvents) as (keyof typeof referralFunnelEvents)[]),
+        ...startFunnelEvents
+    ])
 })
 
 export type ReferralEventType = z.infer<typeof referralEventSchema>

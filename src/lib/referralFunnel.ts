@@ -1,6 +1,8 @@
 // Pure funnel maths for the referral dashboard. No database, no PII: the rows
 // it reads carry timestamps and flags only, never an email or a name.
 
+import { startFunnelEvents,type StartFunnelEventType } from '../constants/referral'
+
 const dayMs = 24 * 60 * 60 * 1000
 
 // Sources whose name contains one of these are our own test traffic
@@ -56,6 +58,14 @@ export type FunnelSource = {
     medianHoursToSignup: number | null
     referrals: FunnelReferral[]
 }
+
+export type StartFunnelCountRow = {
+    type: string
+    source: string | null
+    total: number
+}
+
+export type StartFunnelCounts = Record<StartFunnelEventType, number>
 
 export const noSourceLabel = '(none)'
 
@@ -206,4 +216,20 @@ export const buildFunnel = (
             medianHoursToSignup: median(signupHours.get(entry.source) ?? [])
         }))
         .sort((a, b) => b.visits - a.visits || a.source.localeCompare(b.source))
+}
+
+// Totals per `/start` step, our own test traffic left out
+export const buildStartFunnel = (
+    rows: StartFunnelCountRow[]
+): StartFunnelCounts => {
+    const real = rows.filter(row => !isTestSource(row.source))
+
+    return Object.fromEntries(
+        startFunnelEvents.map(type => [
+            type,
+            real
+                .filter(row => row.type === type)
+                .reduce((sum, row) => sum + row.total, 0)
+        ])
+    ) as StartFunnelCounts
 }

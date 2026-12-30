@@ -1,3 +1,5 @@
+import type { StartFunnelEventType } from '../constants/referral'
+import type { StartFunnelCountRow } from '../lib/referralFunnel'
 import Prisma from '../utils/prismaClient'
 
 export type ReferralData = {
@@ -52,6 +54,40 @@ export const markStep = async (
         data: { [step]: new Date() }
     })
 }
+
+export const findSource = async (
+    userId: string
+): Promise<string | null> => {
+    const referral = await Prisma.userReferral.findUnique({
+        where: { userId },
+        select: { source: true }
+    })
+
+    return referral?.source ?? null
+}
+
+// No user id on purpose: the row cannot be tied back to a visitor
+export const createStartEvent = async (
+    type: StartFunnelEventType,
+    source: string | null
+): Promise<void> => {
+    await Prisma.startFunnelEvent.create({
+        data: {
+            type,
+            source
+        }
+    })
+}
+
+export const getStartEventCounts = (
+    from: Date,
+    to: Date
+) => Prisma.$queryRaw<StartFunnelCountRow[]>`
+    SELECT "type", "source", COUNT(*)::int AS "total"
+    FROM "StartFunnelEvent"
+    WHERE "createdAt" >= ${from} AND "createdAt" <= ${to}
+    GROUP BY "type", "source"
+`
 
 // A referral row is never deleted: when its user is purged the row stays with
 // userId null, so the LEFT JOIN keeps it and counts it as `deleted`

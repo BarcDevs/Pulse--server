@@ -4,6 +4,7 @@ import {
     captureReferral,
     getReferralFunnel,
     getReferralStats,
+    getStartFunnel,
     recordReferralEvent
 } from '../controllers/referralController'
 import { isAdmin } from '../middlewares/isAdmin'
@@ -96,7 +97,7 @@ router.route('/').post(
  * /referral/events:
  *   post:
  *     summary: Report a funnel step of the logged-in user
- *     description: Stores the first time the user reached `saveDialog` (guest save dialog shown) or `dashboard` (registered user opened the dashboard), on their `UserReferral` row. A user with no referral is ignored. Repeats do nothing.
+ *     description: Stores the first time the user reached `saveDialog` (guest save dialog shown) or `dashboard` (registered user opened the dashboard), on their `UserReferral` row. A user with no referral is ignored. Repeats do nothing. The `/start` steps (`formShown`, `sliderMoved`, `submitted`, `submitFailed`) are stored as anonymous rows with no user id, for every visitor, one row per call.
  *     tags: [Referral]
  *     requestBody:
  *       required: true
@@ -108,7 +109,7 @@ router.route('/').post(
  *             properties:
  *               type:
  *                 type: string
- *                 enum: [saveDialog, dashboard]
+ *                 enum: [saveDialog, dashboard, formShown, sliderMoved, submitted, submitFailed]
  *     responses:
  *       204:
  *         description: Recorded or ignored
@@ -121,6 +122,40 @@ router.route('/events').post(
     isAuthenticatedOrGuestBeforeTerms,
     referralEventRateLimiter,
     recordReferralEvent
+)
+
+/**
+ * @swagger
+ * /referral/start-funnel:
+ *   get:
+ *     summary: Anonymous `/start` page steps (admin)
+ *     description: Admin only (role ADMIN). Totals of `formShown`, `sliderMoved`, `submitted` and `submitFailed`. Events from sources containing "test" or "check" are left out.
+ *     tags: [Referral]
+ *     parameters:
+ *       - in: query
+ *         name: from
+ *         schema:
+ *           type: string
+ *           format: date-time
+ *       - in: query
+ *         name: to
+ *         schema:
+ *           type: string
+ *           format: date-time
+ *     responses:
+ *       200:
+ *         description: Totals per step
+ *       400:
+ *         description: Invalid date, or `from` after `to`
+ *       401:
+ *         description: Not authenticated
+ *       403:
+ *         description: Not an admin
+ */
+router.route('/start-funnel').get(
+    isAuthenticated,
+    isAdmin,
+    getStartFunnel
 )
 
 router.route('/stats').get(

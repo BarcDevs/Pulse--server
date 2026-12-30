@@ -438,6 +438,17 @@ model ReferralVisit {
   @@index([utmSource, utmCampaign])
 }
 
+// One row per step a visitor reached on the guest page `/start`. Anonymous on
+// purpose: no user id, no visitor id, only the step, the link label and time.
+model StartFunnelEvent {
+  id        String   @id @default(uuid())
+  type      String
+  source    String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
 // Support messages from POST /support/contact. Holds personal data (sender
 // email, free text). userId is nulled when the account is purged (SetNull),
 // the ticket and its email stay until the retention job removes it.

@@ -744,7 +744,7 @@ Records where a user came from. A shared link may carry `?ref=<source>`, `utm_so
 ### `POST /events`
 > Guest or registered user. Rate limited: 60 requests per hour per IP (prod). Returns 204.
 
-Body `{ "type": "saveDialog" | "dashboard" }`. Stores the first time the user reached that step on their `UserReferral` row (`saveDialogAt`, `dashboardAt`). A user with no referral, and a repeat, do nothing. `400` for another `type`.
+Body `{ "type": "saveDialog" | "dashboard" | "formShown" | "sliderMoved" | "submitted" | "submitFailed" }`. The last four are the steps of the guest page `/start`: each call stores one anonymous `StartFunnelEvent` row (step, link label, time, no user id), for every visitor. `GET /referral/start-funnel` (`ADMIN`, optional `from`/`to`) returns their totals, without test and check sources. For the other two: Stores the first time the user reached that step on their `UserReferral` row (`saveDialogAt`, `dashboardAt`). A user with no referral, and a repeat, do nothing. `400` for another `type`.
 
 ### `POST /`
 > Public. Rate limited: 30 requests per hour per IP (prod)
