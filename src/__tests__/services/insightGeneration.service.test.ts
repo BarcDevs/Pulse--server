@@ -23,7 +23,8 @@ jest.mock('../../locales', () => ({
     getMessages: jest.fn().mockReturnValue({
         insights: {
             titles: { BAD_DAY_SUPPORT: 'Support' },
-            hotline: { israel: 'ISRAEL NOTE', abroad: 'ABROAD NOTE' }
+            hotline: { israel: 'ISRAEL NOTE', abroad: 'ABROAD NOTE' },
+            emotionalLine: { israel: 'ISRAEL LINE', abroad: 'ABROAD LINE' }
         }
     } as never)
 }))
@@ -225,7 +226,25 @@ describe('InsightGenerationService', () => {
                 )
             })
 
+            it('offers only the emotional line for a very low mood below high severity', async () => {
+                jest.spyOn(checkInModel, 'getCheckIns')
+                    .mockResolvedValue([makeCheckIn({ moodScore: 2 })] as never)
+                jest.spyOn(interventionOrchestrator, 'generateInterventionInsight')
+                    .mockResolvedValue(supportMessage('medium') as never)
+
+                await generateInsightForCheckIn(USER_ID, CHECK_IN_ID)
+
+                expect(aiInsightModel.createInsight).toHaveBeenCalledWith(
+                    expect.objectContaining({
+                        content: 'That sounds really heavy.\n\nABROAD LINE'
+                    }),
+                    undefined
+                )
+            })
+
             it('adds no hotline note below high severity', async () => {
+                jest.spyOn(checkInModel, 'getCheckIns')
+                    .mockResolvedValue([makeCheckIn({ moodScore: 3 })] as never)
                 jest.spyOn(interventionOrchestrator, 'generateInterventionInsight')
                     .mockResolvedValue(supportMessage('medium') as never)
 
