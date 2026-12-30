@@ -83,7 +83,7 @@ Sets `accessToken` and `_csrf` cookies.
 
 All consent fields are optional so older clients keep working. None of the stored columns is returned in a user response; instead every user response carries `needsTermsAcceptance` (`true` for a non-guest account with no recorded `termsAcceptedAt`, which includes every account made before consent was recorded).
 
-**Terms gate:** an account with `needsTermsAcceptance` can read everything (`GET` routes and the chat WebSocket) but gets `403` `AUTH_TERMS_REQUIRED` on any authenticated write. Writes still open before accepting: `POST /auth/accept-terms`, `POST /users/me/delete-code`, `DELETE /users/me`, the ones the client sends on its own while the user looks around (`POST /forum/posts/:postId/view`, `POST /referral/events`, `POST /changelog/seen`), and the routes that need no session (logout, legal unsubscribe, public support). Guests are never asked.
+**Terms gate:** an account with `needsTermsAcceptance` can read everything (`GET` routes and the chat WebSocket) but gets `403` `AUTH_TERMS_REQUIRED` on any authenticated write. Writes still open before accepting: `POST /auth/accept-terms`, `POST /users/me/delete-code`, `DELETE /users/me`, the ones the client sends on its own while the user looks around (`POST /forum/posts/:postId/view`, `POST /referral/events`, `POST /changelog/seen`), and the routes that need no session (logout, legal unsubscribe, public support). Reads never send anything of theirs to an AI: the daily observation and the weekly progress summary use the plain template. Guests are never asked.
 
 **Response `201`**
 ```json

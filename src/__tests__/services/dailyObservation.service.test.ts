@@ -134,6 +134,20 @@ describe('DailyObservationService', () => {
             )
         })
 
+        it('skips the AI and the cache when asked to', async () => {
+            jest.spyOn(dailyObservationCache, 'get').mockReturnValue(undefined as never)
+            jest.spyOn(checkInModel, 'getCheckInsForStats').mockResolvedValue([mockCheckIn()])
+            jest.spyOn(observationDetectors, 'detectObservationType').mockReturnValue({
+                type: 'consistent_mood'
+            } as never)
+            jest.spyOn(observationTemplates, 'getObservationTemplate').mockReturnValue(aiPayload as never)
+
+            await getTodayObservation(USER_ID, { skipAi: true })
+
+            expect(observationAiGenerator.generateObservation).not.toHaveBeenCalled()
+            expect(dailyObservationCache.set).not.toHaveBeenCalled()
+        })
+
         it('picks top activity from check-in data', async () => {
             jest.spyOn(dailyObservationCache, 'get').mockReturnValue(undefined as never)
             jest.spyOn(checkInModel, 'getCheckInsForStats').mockResolvedValue([

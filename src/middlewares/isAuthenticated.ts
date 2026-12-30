@@ -48,6 +48,8 @@ const authenticate = ({ allowGuest, requireTerms }: AccessRules) => async (
 
     req.userId = session.userId
     req.isGuest = session.isGuest
+    // Reads stay open before accepting, but nothing of theirs goes to an AI
+    req.awaitsTerms = !session.isGuest && !session.hasAcceptedTerms
 
     next()
 }
