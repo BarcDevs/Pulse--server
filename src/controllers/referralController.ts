@@ -6,6 +6,7 @@ import {
     referralCookieMaxAgeMs,
     referralCookieName
 } from '../constants/referral'
+import { isExcludedFromFunnel } from '../lib/funnelExclusion'
 import { successResponse } from '../responses/success'
 import type { CaptureReferralType } from '../schemas/referral/captureReferralSchema'
 import { captureReferralSchema } from '../schemas/referral/captureReferralSchema'
@@ -37,12 +38,13 @@ export const captureReferral = (
 
     // A visit is counted even when no user ever follows. A failure here must
     // not stop the cookie, which is what attributes the later user
-    referralService.recordVisit(referral).catch((error: unknown) => {
-        logger.warn(
-            'Referral visit not recorded',
-            toLoggableError(error)
-        )
-    })
+    if (!isExcludedFromFunnel(req))
+        referralService.recordVisit(referral).catch((error: unknown) => {
+            logger.warn(
+                'Referral visit not recorded',
+                toLoggableError(error)
+            )
+        })
 
     res.status(HttpStatusCodes.NO_CONTENT).end()
 }
@@ -56,10 +58,11 @@ export const recordReferralEvent = async (
         req.body
     )
 
-    await referralService.markStep(
-        req.userId as string,
-        type
-    )
+    if (!isExcludedFromFunnel(req))
+        await referralService.markStep(
+            req.userId as string,
+            type
+        )
 
     res.status(HttpStatusCodes.NO_CONTENT).end()
 }

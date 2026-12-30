@@ -9,6 +9,7 @@ import type {
     DatabaseConfig,
     EmailConfig,
     EnvConfig,
+    FunnelConfig,
     GoogleOAuthConfig,
     JobsConfig,
     LaunchFunnelConfig,
@@ -175,6 +176,10 @@ const launchFunnelConfig: LaunchFunnelConfig = {
     issuedCodesUrl: config.get<string>('launchFunnel.issuedCodesUrl')
 }
 
+const funnelConfig: FunnelConfig = {
+    excludedIps: config.get<string>('funnel.excludedIps')
+}
+
 const supportReaderConfig: SupportReaderConfig = {
     secret: config.get<string>('supportReader.secret')
 }
@@ -189,6 +194,7 @@ export {
     databaseConfig,
     emailConfig,
     env,
+    funnelConfig,
     googleOAuthConfig,
     isDev,
     isProd,

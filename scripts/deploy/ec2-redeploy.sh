@@ -339,6 +339,8 @@ SUPPORT_READER_SECRET=$(aws secretsmanager get-secret-value --region "$REGION" -
 if [ -z "$SUPPORT_READER_SECRET" ]; then
     echo "WARNING: pulse/app/SUPPORT_READER_SECRET not readable - GET /support/claude/tickets will reject every request." >&2
 fi
+# Optional: addresses left out of the funnel counts (our own testing). Missing means count everyone
+FUNNEL_EXCLUDED_IPS=$(aws secretsmanager get-secret-value --region "$REGION" --secret-id pulse/app/FUNNEL_EXCLUDED_IPS --query SecretString --output text 2>/dev/null || true)
 # Optional: a missing secret leaves chat off instead of blocking the deploy
 CHAT_INTERNAL_API_KEY=$(aws secretsmanager get-secret-value --region "$REGION" --secret-id pulse/app/CHAT_INTERNAL_API_KEY --query SecretString --output text 2>/dev/null || true)
 if [ -z "$CHAT_INTERNAL_API_KEY" ]; then
@@ -409,6 +411,7 @@ RUN_ARGS=(
     -e EMAIL_PASSWORD="$RESEND_API_KEY"
     -e LAUNCH_FUNNEL_SECRET="$LAUNCH_FUNNEL_SECRET"
     -e SUPPORT_READER_SECRET="$SUPPORT_READER_SECRET"
+    -e FUNNEL_EXCLUDED_IPS="$FUNNEL_EXCLUDED_IPS"
     -e GOOGLE_REDIRECT_URI="https://pulserehab.app/api/$API_VERSION/auth/google/callback"
 )
 
