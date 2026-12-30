@@ -65,7 +65,7 @@ describe('terms of use gate', () => {
         })
     })
 
-    it('leaves only reading, accepting and deleting the account open', async () => {
+    it('lets only these writes through before accepting', async () => {
         const files = readdirSync(routesDir)
             .filter((file) => file.endsWith('Route.ts'))
 
@@ -77,9 +77,10 @@ describe('terms of use gate', () => {
         }
 
         expect([...open].sort()).toEqual([
-            'authRoute.ts get /me',
-            'authRoute.ts get /refresh',
             'authRoute.ts post /accept-terms',
+            'changelogRoute.ts post /seen',
+            'forumRoute.ts post /posts/:postId/view',
+            'referralRoute.ts post /events',
             'userRoute.ts delete /me',
             'userRoute.ts post /me/delete-code'
         ])
@@ -93,9 +94,27 @@ describe('terms of use gate', () => {
         '/profile',
         '/chat/conversations',
         '/recovery-goals'
-    ])('refuses %s with the terms error, not a sign-out', async (route) => {
+    ])('lets the user read %s', async (route) => {
         const response = await supertest(App)
             .get(`${apiPath}${route}`)
+            .set('Cookie', signedIn())
+
+        expect(JSON.stringify(response.body))
+            .not.toContain(ErrorCodes.AUTH_TERMS_REQUIRED)
+    })
+
+    it.each([
+        ['post', '/forum/posts'],
+        ['post', '/check-in'],
+        ['post', '/chat/messages'],
+        ['post', '/recovery-goals'],
+        ['patch', '/users/me'],
+        ['delete', '/chat/conversations/abc']
+    ] as const)('refuses %s %s with the terms error, not a sign-out', async (
+        method,
+        route
+    ) => {
+        const response = await supertest(App)[method](`${apiPath}${route}`)
             .set('Cookie', signedIn())
 
         expect(response.status).toBe(HttpStatusCodes.FORBIDDEN)
@@ -105,20 +124,7 @@ describe('terms of use gate', () => {
             .not.toContain('accessToken=;')
     })
 
-    it.each([
-        ['refuses', null, HttpStatusCodes.UNAUTHORIZED],
-        ['accepts', new Date(0), HttpStatusCodes.SWITCHING_PROTOCOLS]
-    ])('%s the chat socket by acceptance', async (
-        _,
-        termsAcceptedAt,
-        expected
-    ) => {
-        jest.mocked(getSessionState).mockResolvedValue({
-            active: true,
-            isGuest: false,
-            passwordUpdatedAt: new Date(0),
-            termsAcceptedAt
-        })
+    it('opens the chat socket before accepting, to show replies', async () => {
         const server = createServer()
         const stop = attachChatSocket(server)
         await new Promise<void>((resolve) => server.listen(0, resolve))
@@ -147,6 +153,6 @@ describe('terms of use gate', () => {
         }
         await stop()
         server.close()
-        expect(status).toBe(expected)
+        expect(status).toBe(HttpStatusCodes.SWITCHING_PROTOCOLS)
     })
 })

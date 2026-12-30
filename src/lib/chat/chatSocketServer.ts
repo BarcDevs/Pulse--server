@@ -45,8 +45,9 @@ const rejectUpgrade = (socket: Duplex, status: number): void => {
     socket.destroy()
 }
 
-// Same rules as the REST routes: a valid session cookie, a registered user
-// (not a guest) who accepted the terms, and an allowed origin. Returns the
+// Same rules as reading over REST: a valid session cookie, a registered user
+// (not a guest) and an allowed origin. The socket only pushes to the client;
+// sending a message goes over REST, where the terms are checked. Returns the
 // user id or null.
 const authenticateUpgrade = async (
     request: IncomingMessage
@@ -57,7 +58,7 @@ const authenticateUpgrade = async (
         readCookie(request.headers.cookie, ACCESS_TOKEN_COOKIE_NAME)
     )
 
-    return session && !session.isGuest && session.hasAcceptedTerms
+    return session && !session.isGuest
         ? session.userId
         : null
 }

@@ -27,7 +27,10 @@ import {
     extractCsrfToken
 } from '../middlewares/csrf'
 import { isAdmin } from '../middlewares/isAdmin'
-import { isAuthenticated } from '../middlewares/isAuthenticated'
+import {
+    isAuthenticated,
+    isAuthenticatedBeforeTerms
+} from '../middlewares/isAuthenticated'
 import {
     sharePostRateLimiter,
     viewPostRateLimiter
@@ -556,7 +559,7 @@ router
  *         description: Already recorded for this post within the last hour
  */
 router.route('/posts/:postId/view').post(
-    isAuthenticated,
+    isAuthenticatedBeforeTerms,
     extractCsrfToken,
     csrfMiddleware,
     viewPostRateLimiter,

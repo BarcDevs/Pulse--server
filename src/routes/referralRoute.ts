@@ -9,7 +9,7 @@ import {
 import { isAdmin } from '../middlewares/isAdmin'
 import {
     isAuthenticated,
-    isAuthenticatedOrGuest
+    isAuthenticatedOrGuestBeforeTerms
 } from '../middlewares/isAuthenticated'
 import {
     referralCaptureRateLimiter,
@@ -118,7 +118,7 @@ router.route('/').post(
  *         description: Not authenticated
  */
 router.route('/events').post(
-    isAuthenticatedOrGuest,
+    isAuthenticatedOrGuestBeforeTerms,
     referralEventRateLimiter,
     recordReferralEvent
 )
