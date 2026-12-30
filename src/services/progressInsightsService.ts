@@ -37,11 +37,11 @@ const getLastCheckInTimestamp = async (
 }
 
 type ProgressInsightOptions = {
-    isGuest?: boolean
+    skipAi?: boolean
 }
 
-// A guest gets the plain insight: the weekly summary is an AI call, and
-// guests cost nothing to create
+// The weekly summary is an AI call. Guests (free to create) and accounts that
+// have not accepted the terms get the plain insight
 export const generateProgressInsight = async (
     userId: string,
     options: ProgressInsightOptions = {}
@@ -86,7 +86,7 @@ export const generateProgressInsight = async (
         )
 
     if (
-        options.isGuest
+        options.skipAi
         || currentPeriodCheckIns.length < 2
     ) {
         const fallback = buildFallbackInsight(

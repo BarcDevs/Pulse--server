@@ -125,7 +125,7 @@ export const getProgressInsights = async (
     const data = await progressInsightsService
         .generateProgressInsight(
             userId,
-            { isGuest: req.isGuest }
+            { skipAi: req.isGuest || req.awaitsTerms }
         )
 
     return successResponse<ProgressInsight>(

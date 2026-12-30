@@ -6,15 +6,6 @@ import type { ChangelogFileEntry } from '../schemas/changelog/changelogEntrySche
 // bumped package.json, using that version. Newest first.
 export const changelogEntries: ChangelogFileEntry[] = [
     {
-        version: '1.56.0',
-        items: [
-            {
-                he: 'ההרשמה קצרה יותר: את תנאי השימוש ומדיניות הפרטיות מאשרים בתוך האפליקציה, בחלון אחד.',
-                en: 'Signup is shorter: you accept the terms and privacy policy inside the app, in one popup.'
-            }
-        ]
-    },
-    {
         version: '1.48.2',
         items: [
             {

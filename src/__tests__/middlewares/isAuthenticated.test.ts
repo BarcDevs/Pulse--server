@@ -197,6 +197,36 @@ describe('isAuthenticated Middleware', () => {
     )
 })
 
+describe('terms gate by method', () => {
+    beforeEach(() => {
+        mockSession({
+            active: true,
+            passwordUpdatedAt: new Date(0),
+            termsAcceptedAt: null
+        })
+    })
+
+    const runMethod = async (method: string) => {
+        const req = createMockRequest({
+            method,
+            cookies: { accessToken: createAuthToken(createMockUser()) }
+        }) as Request
+        const next = createMockNext()
+
+        await isAuthenticated(
+            req,
+            createMockResponse() as unknown as Response,
+            next
+        )
+
+        return next
+    }
+
+    it.each(['GET', 'HEAD', 'OPTIONS'])('lets %s through', async (method) => {
+        expect(await runMethod(method)).toHaveBeenCalled()
+    })
+})
+
 describe('optionalAuthentication Middleware', () => {
     const runOptional = async (accessToken?: string) => {
         const req = createMockRequest({

@@ -26,8 +26,7 @@ import {
 import {
     isAuthenticated,
     isAuthenticatedBeforeTerms,
-    isAuthenticatedOrGuest,
-    isAuthenticatedOrGuestBeforeTerms
+    isAuthenticatedOrGuest
 } from '../middlewares/isAuthenticated'
 import {
     changeEmailRateLimiter,
@@ -279,7 +278,7 @@ router
  *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.route('/refresh').get(
-    isAuthenticatedOrGuestBeforeTerms,
+    isAuthenticatedOrGuest,
     getCsrfToken
 )
 
@@ -340,7 +339,7 @@ router.route('/logout').post(
  *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.route('/me').get(
-    isAuthenticatedOrGuestBeforeTerms,
+    isAuthenticatedOrGuest,
     me
 )
 

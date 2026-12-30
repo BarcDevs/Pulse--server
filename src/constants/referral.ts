@@ -14,3 +14,14 @@ export const referralFunnelEvents = {
     saveDialog: 'saveDialogAt',
     dashboard: 'dashboardAt'
 } as const
+
+// Anonymous steps of the guest page `/start`, counted for every visit whether
+// or not the visitor came through a referral link
+export const startFunnelEvents = [
+    'formShown',
+    'sliderMoved',
+    'submitted',
+    'submitFailed'
+] as const
+
+export type StartFunnelEventType = (typeof startFunnelEvents)[number]

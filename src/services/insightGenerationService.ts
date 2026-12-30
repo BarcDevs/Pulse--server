@@ -198,16 +198,15 @@ const generateInterventionInsightInternal = async (
     const interventionTitle = getMessages(userLanguage)
         .insights.titles.BAD_DAY_SUPPORT
 
-    // A high-severity message ends with fixed hotline numbers for the
-    // user's region and language; the model never writes them.
+    // A serious message ends with fixed hotline numbers for the user's
+    // region and language; the model never writes them.
     // SILENT mode has empty message but still tracks intervention
-    const content = supportMessage.metadata.severity === 'high'
-        ? appendHotlineNote(
-            supportMessage.message,
-            userLanguage,
-            userTimezone
-        )
-        : supportMessage.message
+    const content = appendHotlineNote(supportMessage.message, {
+        severity: supportMessage.metadata.severity,
+        moodScore: current.moodScore,
+        userLanguage,
+        timezone: userTimezone
+    })
 
     const stored = await canWrite(async (db) => {
         await aiInsightModel.createInsight({

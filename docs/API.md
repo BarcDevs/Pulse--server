@@ -83,7 +83,7 @@ Sets `accessToken` and `_csrf` cookies.
 
 All consent fields are optional so older clients keep working. None of the stored columns is returned in a user response; instead every user response carries `needsTermsAcceptance` (`true` for a non-guest account with no recorded `termsAcceptedAt`, which includes every account made before consent was recorded).
 
-**Terms gate:** an account with `needsTermsAcceptance` gets `403` `AUTH_TERMS_REQUIRED` on every authenticated route, and its chat WebSocket upgrade is refused. Open before accepting: `GET /auth/me`, `GET /auth/refresh`, `POST /auth/accept-terms`, `POST /users/me/delete-code`, `DELETE /users/me`, and the routes that need no session (logout, legal unsubscribe, public support). Guests are never asked.
+**Terms gate:** an account with `needsTermsAcceptance` can read everything (`GET` routes and the chat WebSocket) but gets `403` `AUTH_TERMS_REQUIRED` on any authenticated write. Writes still open before accepting: `POST /auth/accept-terms`, `POST /users/me/delete-code`, `DELETE /users/me`, the ones the client sends on its own while the user looks around (`POST /forum/posts/:postId/view`, `POST /referral/events`, `POST /changelog/seen`), and the routes that need no session (logout, legal unsubscribe, public support). Reads never send anything of theirs to an AI: the daily observation and the weekly progress summary use the plain template. Guests are never asked.
 
 **Response `201`**
 ```json
@@ -212,7 +212,7 @@ A guest row that vanished or was already converted during the round trip is igno
 ### `POST /accept-terms`
 > Auth required (real account, not a guest) + CSRF
 
-For accounts with `needsTermsAcceptance: true`: every new account from the current client (signup collects no consent) and accounts made before consent was recorded. The client shows a blocking popup until this succeeds.
+For accounts with `needsTermsAcceptance: true`: every new account from the current client (signup collects no consent) and accounts made before consent was recorded. The client shows the popup from the link in the refusal message.
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
@@ -744,7 +744,7 @@ Records where a user came from. A shared link may carry `?ref=<source>`, `utm_so
 ### `POST /events`
 > Guest or registered user. Rate limited: 60 requests per hour per IP (prod). Returns 204.
 
-Body `{ "type": "saveDialog" | "dashboard" }`. Stores the first time the user reached that step on their `UserReferral` row (`saveDialogAt`, `dashboardAt`). A user with no referral, and a repeat, do nothing. `400` for another `type`.
+Body `{ "type": "saveDialog" | "dashboard" | "formShown" | "sliderMoved" | "submitted" | "submitFailed" }`. The last four are the steps of the guest page `/start`: each call stores one anonymous `StartFunnelEvent` row (step, link label, time, no user id), for every visitor. `GET /referral/start-funnel` (`ADMIN`, optional `from`/`to`) returns their totals, without test and check sources. For the other two: Stores the first time the user reached that step on their `UserReferral` row (`saveDialogAt`, `dashboardAt`). A user with no referral, and a repeat, do nothing. `400` for another `type`.
 
 ### `POST /`
 > Public. Rate limited: 30 requests per hour per IP (prod)

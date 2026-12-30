@@ -45,7 +45,7 @@ describe('InsightsController', () => {
 
             await insightsController.getObservation(req, res)
 
-            expect(dailyObservationService.getTodayObservation).toHaveBeenCalledWith(USER_ID)
+            expect(dailyObservationService.getTodayObservation).toHaveBeenCalledWith(USER_ID, { skipAi: undefined })
             expect(res.json).toHaveBeenCalledWith(
                 expect.objectContaining({ data: observation })
             )

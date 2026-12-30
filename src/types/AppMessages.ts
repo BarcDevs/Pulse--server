@@ -74,6 +74,10 @@ export type AppMessages = {
             israel: string
             abroad: string
         }
+        emotionalLine: {
+            israel: string
+            abroad: string
+        }
     }
     observation: {
         title: string

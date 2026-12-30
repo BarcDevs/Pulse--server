@@ -216,7 +216,7 @@ graph TD
 | createdAt | DateTime | |
 | active | Boolean | Account status |
 | isGuest | Boolean | `true` for an anonymous guest session (placeholder name/email/username); `false` after `POST /auth/guest/upgrade` or for any normal signup. Guests older than the guest token lifetime plus one day (8 days in production) are deleted |
-| termsAcceptedAt, termsVersion, privacyVersion | DateTime, String, String | When and on which dated versions of the terms and the privacy policy the user accepted. Null for accounts made before this was recorded; those users must accept again (`needsTermsAcceptance` in user responses) and get `403` `AUTH_TERMS_REQUIRED` on every authenticated route until they do. Never returned in an API response |
+| termsAcceptedAt, termsVersion, privacyVersion | DateTime, String, String | When and on which dated versions of the terms and the privacy policy the user accepted. Null for accounts made before this was recorded; those users must accept again (`needsTermsAcceptance` in user responses) and get `403` `AUTH_TERMS_REQUIRED` on writes until they do (reading stays open). Never returned in an API response |
 | reminderEmailsConsentAt, reminderEmailsUnsubAt, reminderUnsubToken | DateTime, DateTime, String (unique) | Separate opt-in for reminder emails and the unsubscribe link secret. No reminder is sent without consent or after an unsubscribe |
 | deleted_at | DateTime | Set on account deletion (confirmed with a code emailed to the account); hard-deleted 30 days later unless the user logs back in |
 
@@ -517,7 +517,7 @@ Before storing a code (on `/open`, and again from the cookie at guest creation a
 | `GET` | `/api/{version}/changelog/unseen` | Cookie (guest or user) | - | What's new entries the user has not closed, up to `clientVersion`, newest first, at most 5; items in `he` and `en` |
 | `POST` | `/api/{version}/changelog/seen` | Cookie (guest or user) | - | `{ version }`, the newest entry the popup showed; moves the user's last seen entry forward only |
 | `POST` | `/api/{version}/referral` | None (no CSRF) | 30/hour | Set the `referral_source` cookie from a shared link's `ref`, `utm_source` and `utm_campaign` (each optional, at least one); the first user created afterwards (guest, signup, Google) is stored with them in `UserReferral`; each call also stores one `ReferralVisit` row (source only, no visitor id) |
-| `POST` | `/api/{version}/referral/events` | Cookie (guest or user) | 60/hour | Report a funnel step, `saveDialog` or `dashboard`; stores the first time on the user's `UserReferral` row, ignored when the user has no referral |
+| `POST` | `/api/{version}/referral/events` | Cookie (guest or user) | 60/hour | Report a funnel step. `saveDialog`, `dashboard`: first time on the user's `UserReferral` row. `formShown`, `sliderMoved`, `submitted`, `submitFailed`: anonymous `/start` steps (no user id), totals at `GET /referral/start-funnel` (admin), ignored when the user has no referral |
 | `GET` | `/api/{version}/referral/stats` | Cookie, `ADMIN` | - | Users per `source`/`utmSource`/`utmCampaign` with `guests`, `registered`, `verified`, `deleted` counts; optional `from`/`to` |
 | `GET` | `/api/{version}/referral/funnel` | Cookie, `ADMIN` | - | Funnel per `source`: link visits, guest sessions, first check-in, save dialog, signed up, dashboard, plus D1/D7 return, signup split, email verified, median hours to signup and one row per referral (shortened id, no email); test sources (`test`/`check` in the name) left out; optional `from`/`to` |
 

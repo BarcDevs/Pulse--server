@@ -11,7 +11,9 @@ export const getObservation = async (
 ) => {
     const userId = extractUserId(req)
 
-    const data = await getTodayObservation(userId)
+    const data = await getTodayObservation(userId, {
+        skipAi: req.awaitsTerms
+    })
 
     return successResponse<TodayObservationResponse | null>(
         res,

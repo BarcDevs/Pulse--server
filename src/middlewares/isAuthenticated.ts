@@ -8,6 +8,9 @@ import { GUEST_FORBIDDEN_MESSAGE } from '../constants/auth/authRules'
 import { errorFactory } from '../errors/factory/ErrorFactory'
 import { getSession } from '../services/authService'
 
+// Looking around is open to everyone; anything else changes something
+const READ_METHODS = ['GET', 'HEAD', 'OPTIONS']
+
 type AccessRules = {
     allowGuest: boolean
     requireTerms: boolean
@@ -33,16 +36,20 @@ const authenticate = ({ allowGuest, requireTerms }: AccessRules) => async (
             GUEST_FORBIDDEN_MESSAGE
         )
 
-    // Guests are never asked to accept; accounts can do nothing until they do
+    // Guests are never asked to accept; accounts can look but not act until
+    // they do
     if (
         requireTerms
         && !session.isGuest
         && !session.hasAcceptedTerms
+        && !READ_METHODS.includes(req.method)
     )
         throw errorFactory.auth.termsRequired()
 
     req.userId = session.userId
     req.isGuest = session.isGuest
+    // Reads stay open before accepting, but nothing of theirs goes to an AI
+    req.awaitsTerms = !session.isGuest && !session.hasAcceptedTerms
 
     next()
 }
@@ -58,8 +65,8 @@ export const isAuthenticatedOrGuest = authenticate({
     requireTerms: true
 })
 
-// Only for what an account needs before accepting: reading itself, accepting
-// and deleting itself
+// Only for writes that must work before accepting: accepting, deleting the
+// account, and what the app sends on its own while the user just looks around
 export const isAuthenticatedBeforeTerms = authenticate({
     allowGuest: false,
     requireTerms: false
