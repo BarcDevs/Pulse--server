@@ -95,7 +95,7 @@ describe('Insight Routes', () => {
                 .get(endpoint)
                 .set('Cookie', [`accessToken=${token}`])
 
-            expect(mockGetTodayObservation).toHaveBeenCalledWith(mockUser.id)
+            expect(mockGetTodayObservation).toHaveBeenCalledWith(mockUser.id, { skipAi: false })
         })
 
         it('returns observation with all required fields', async () => {
