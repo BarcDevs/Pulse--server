@@ -25,6 +25,8 @@ const patternHint = (
                 : 'Pattern: activities have appeared regularly in recent check-ins.'
         case 'pain_improvement':
             return 'Pattern: pain levels have been lower in recent check-ins compared to earlier ones.'
+        case 'energy_improvement':
+            return 'Pattern: energy levels have been higher in recent check-ins compared to earlier ones.'
         case 'better_days_pattern':
             return 'Pattern: days with higher mood and lower pain have been appearing more often recently.'
         case 'mood_stability':
@@ -124,6 +126,7 @@ icon must match the observation type:
 - streak_consistency    → Flame
 - mood_stability        → Heart
 - pain_improvement      → TrendingDown
+- energy_improvement    → BatteryCharging
 - better_days_pattern   → Zap
 
 Do NOT include any text outside the JSON object.`

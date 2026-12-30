@@ -83,7 +83,7 @@ Home (CTA: "Check In Today") → /check-in/new → Form → Submit → Dashboard
 ### Flow 3: Check-In Form Fields
 - Mood score (1-10 slider)
 - Pain level (1-10 slider)
-- Energy level (1-10 slider, optional; stored and shown only, no AI or intervention use)
+- Energy level (1-10 slider, optional; used in AI insights, progress summaries, the daily observation, recommendation trend and the chat summary; a missing value means not reported; no intervention (support message) rule uses it)
 - Activities (multi-select with recent suggestions)
 - Notes (optional text area)
 
@@ -203,6 +203,7 @@ Two distinct AI insight surfaces:
 **Daily Observation** — cached AI-phrased observation, refreshed once per day:
 - `activity_consistency`: ≥ 3 of last 5 check-ins include at least one activity
 - `pain_improvement`: Average pain last 5 check-ins < average pain previous 5 check-ins
+- `energy_improvement`: Average energy of the last 5 check-ins that reported it > average of the 5 before them
 - `better_days_pattern`: ≥ 3 of last 5 check-ins have mood ≥ 7 AND pain ≤ 4
 - `mood_stability`: Mood range ≤ 2 across last 5 check-ins
 - `streak_consistency`: Current streak ≥ 5 consecutive days
@@ -324,7 +325,7 @@ content, generatedAt
 
 **DailyObservation** (cached daily AI observation — separate from per-check-in insights)
 ```
-id, userId, type (activity_consistency | pain_improvement | better_days_pattern |
+id, userId, type (activity_consistency | pain_improvement | energy_improvement | better_days_pattern |
 mood_stability | streak_consistency | checkin_consistency),
 observation, supportiveDescription, icon, generatedAt, expiresAt
 ```
@@ -638,7 +639,7 @@ Response 200: { message, data: ActivityPreference[] }
 ```
 Response 200: { title, type, observation, supportiveDescription, icon } or null
 Cached until midnight in user's timezone. Fallback to static template if Gemini fails.
-Detection types (priority order): activity_consistency, pain_improvement,
+Detection types (priority order): activity_consistency, pain_improvement, energy_improvement,
   better_days_pattern, mood_stability, streak_consistency, checkin_consistency
 ```
 

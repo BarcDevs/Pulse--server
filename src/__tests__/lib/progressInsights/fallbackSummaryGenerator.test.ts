@@ -9,6 +9,7 @@ describe('Fallback Summary Generator', () => {
     ): PeriodMetrics => ({
         averageMood: mood,
         averagePain: pain,
+        averageEnergy: null,
         activityConsistency: activity
     })
 

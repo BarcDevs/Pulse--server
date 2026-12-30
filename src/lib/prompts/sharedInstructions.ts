@@ -18,7 +18,7 @@ export const languageInstruction = (
     return base + terminology
 }
 
-export const NO_SCORES_RULE = '- Never quote mood or pain scores, averages or any number from the 1 to 10 scales (not "your mood is 8", not "your pain stays around 3"). The numbers in the context are only for you to understand the pattern: describe it in words instead (steadier, lighter, heavier, improving). Streak and day counts may be mentioned'
+export const NO_SCORES_RULE = '- Never quote mood or pain scores, energy levels, averages or any number from the 1 to 10 scales (not "your mood is 8", not "your pain stays around 3"). The numbers in the context are only for you to understand the pattern: describe it in words instead (steadier, lighter, heavier, improving). Streak and day counts may be mentioned'
 
 export const PLAIN_TONE_RULE = `- Plain tone: write the way a kind friend would say it, in everyday words, for someone with little energy to read. No statistics wording (not "lower than before", not "נמוך יותר מבעבר", not "compared to the previous period"). Make one concrete point, not a list of findings`
 

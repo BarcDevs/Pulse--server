@@ -175,6 +175,7 @@ const SITUATIONS: Situation[] = [
 const OBSERVATION_TYPES = [
     'activity_consistency',
     'pain_improvement',
+    'energy_improvement',
     'better_days_pattern',
     'mood_stability',
     'streak_consistency',
@@ -217,12 +218,14 @@ const average = (values: number[]): number =>
 type Metrics = {
     averageMood: number
     averagePain: number
+    averageEnergy: number | null
     activityConsistency: number
 }
 
 const metricsFor = (rows: Row[]): Metrics => ({
     averageMood: average(rows.map(r => r.mood)),
     averagePain: average(rows.map(r => r.pain)),
+    averageEnergy: null,
     activityConsistency: rows.filter(r => r.he.acts.length > 0).length / rows.length
 })
 

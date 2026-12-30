@@ -8,7 +8,7 @@ import { computePeriodMetrics } from '../progressInsights/metricAggregator'
 
 type SummaryCheckIn = Pick<
     CheckInType,
-    'checkInDate' | 'moodScore' | 'painLevel' | 'activities' | 'notes'
+    'checkInDate' | 'moodScore' | 'painLevel' | 'energyLevel' | 'activities' | 'notes'
 >
 
 const formatDay = (date: Date): string => date.toISOString().slice(0, 10)
@@ -46,7 +46,11 @@ export const buildCheckinSummary = (
 ): string | null => {
     if (checkIns.length === 0) return null
 
-    const { averageMood, averagePain } = computePeriodMetrics(checkIns)
+    const {
+        averageMood,
+        averagePain,
+        averageEnergy
+    } = computePeriodMetrics(checkIns)
     const [latest] = checkIns
     const activities = topActivities(checkIns)
     const notes = shareNotesWithAI ? recentNotes(checkIns) : []
@@ -55,8 +59,12 @@ export const buildCheckinSummary = (
         `Check-ins in the last 7 days: ${checkIns.length}.`,
         `Average mood ${averageMood.toFixed(1)}/10, `
         + `average pain ${averagePain.toFixed(1)}/10.`,
+        ...(averageEnergy == null
+            ? []
+            : [`Average energy ${averageEnergy.toFixed(1)}/10 (higher is more energy).`]),
         `Latest (${formatDay(latest.checkInDate)}): `
-        + `mood ${latest.moodScore}/10, pain ${latest.painLevel}/10.`,
+        + `mood ${latest.moodScore}/10, pain ${latest.painLevel}/10`
+        + `${latest.energyLevel == null ? '' : `, energy ${latest.energyLevel}/10`}.`,
         ...(activities.length
             ? [`Most common activities: ${activities.join(', ')}.`]
             : []),

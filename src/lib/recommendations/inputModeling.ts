@@ -49,7 +49,11 @@ export const buildCheckInState = (
     if (previous) {
         const moodDelta = current.moodScore - previous.moodScore
         const painDelta = previous.painLevel - current.painLevel
-        const weightedDelta = (moodDelta + painDelta) / 2
+        const deltas = [moodDelta, painDelta]
+        // Energy counts only when both check-ins reported it
+        if (current.energyLevel != null && previous.energyLevel != null)
+            deltas.push(current.energyLevel - previous.energyLevel)
+        const weightedDelta = deltas.reduce((sum, delta) => sum + delta, 0) / deltas.length
 
         if (weightedDelta > 0) trend = 'improving'
         else if (weightedDelta < 0) trend = 'declining'

@@ -288,7 +288,7 @@ An account past the grace period is deleted first; its id is kept in `PendingCha
 | checkInDate | Date | User's local calendar date (UTC midnight) |
 | moodScore | Int | 1–10 |
 | painLevel | Int | 1–10 |
-| energyLevel | Int? | 1–10, optional; `null` on older check-ins. Not used by AI or intervention rules |
+| energyLevel | Int? | 1–10, optional; `null` on older check-ins. Used by AI insights, progress, daily observation, recommendation trend and chat summary when reported; no intervention rule uses it |
 | activities | String[] | |
 | notes | String | Optional |
 | createdAt | DateTime | |

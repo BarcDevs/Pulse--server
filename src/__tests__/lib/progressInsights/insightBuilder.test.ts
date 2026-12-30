@@ -6,6 +6,7 @@ import {
 const makeMetrics = (mood: number, pain: number, activity: number) => ({
     averageMood: mood,
     averagePain: pain,
+    averageEnergy: null,
     activityConsistency: activity
 })
 

@@ -3,6 +3,7 @@ import { ProgressInsightPromptBuilder } from '../ProgressInsightPromptBuilder'
 const makeMetrics = (mood: number, pain: number, activity: number) => ({
     averageMood: mood,
     averagePain: pain,
+    averageEnergy: null,
     activityConsistency: activity
 })
 
@@ -66,7 +67,7 @@ describe('ProgressInsightPromptBuilder', () => {
 })
 
 describe('ProgressInsightPromptBuilder language', () => {
-    const metrics = { averageMood: 7, averagePain: 3, activityConsistency: 0.8 }
+    const metrics = { averageMood: 7, averagePain: 3, averageEnergy: null, activityConsistency: 0.8 }
     const highlights = { improvements: [], regressions: [] }
 
     it('asks for the user language and the shared punctuation rules', () => {

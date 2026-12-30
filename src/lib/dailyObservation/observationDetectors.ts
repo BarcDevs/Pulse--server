@@ -4,6 +4,7 @@ import { calculateCurrentStreak } from '../aiInsight/decision/streakCalculator'
 type CheckInStats = {
     moodScore: number
     painLevel: number
+    energyLevel?: number | null
     activities: string[]
     checkInDate: Date
 }
@@ -51,6 +52,24 @@ export const detectAllObservationTypes = (
                 metadata: {
                     recentAveragePain: parseFloat(recentAvg.toFixed(2)),
                     previousAveragePain: parseFloat(prevAvg.toFixed(2))
+                }
+            })
+        }
+    }
+
+    // energy_improvement: compares only check-ins that reported energy, a missing value is not a low one
+    const energy = checkIns.flatMap(c => c.energyLevel == null ? [] : [c.energyLevel])
+    const recentEnergy = energy.slice(0, 5)
+    const previousEnergy = energy.slice(5, 10)
+    if (recentEnergy.length === 5 && previousEnergy.length === 5) {
+        const recentAvg = average(recentEnergy)
+        const prevAvg = average(previousEnergy)
+        if (recentAvg > prevAvg) {
+            results.push({
+                type: 'energy_improvement',
+                metadata: {
+                    recentAverageEnergy: parseFloat(recentAvg.toFixed(2)),
+                    previousAverageEnergy: parseFloat(prevAvg.toFixed(2))
                 }
             })
         }

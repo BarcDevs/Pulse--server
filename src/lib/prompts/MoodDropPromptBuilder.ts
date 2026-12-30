@@ -3,6 +3,7 @@ import type { CheckInType } from '../../types/data/CheckInType'
 import {
     extractRecentActivities,
     extractRecentNotes,
+    formatEnergyLine,
     formatMoodTrend
 } from '../aiInsight/prompts/insightsPromptHelpers'
 
@@ -41,7 +42,7 @@ Your role is to help users reflect on recovery patterns in a calm, supportive, n
 - Recent mood trend: ${recentMoods}
 - Recent activities mentioned: ${activities || 'not available'}
 - Recent notes from the user: ${notes || 'not available'}
-
+${formatEnergyLine(checkIns)}
 Write a short insight for the user.
 
 Requirements:

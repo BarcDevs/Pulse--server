@@ -42,6 +42,7 @@ const router = Router()
  *                         - streak_consistency
  *                         - mood_stability
  *                         - pain_improvement
+ *                         - energy_improvement
  *                         - better_days_pattern
  *                     observation:
  *                       type: string

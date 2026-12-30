@@ -1,6 +1,7 @@
 import { GeneratedTextKind } from '../../constants/aiInsight/textLimits'
 import type { CheckInType } from '../../types/data/CheckInType'
 import {
+    formatEnergyLine,
     formatStreakLine,
     getLatestMood
 } from '../aiInsight/prompts/insightsPromptHelpers'
@@ -35,7 +36,7 @@ Your role is to encourage consistency without sounding cheesy or exaggerated.`
         return `Context:
 - ${streakLine}
 - Latest mood score: ${latestMood}
-
+${formatEnergyLine(checkIns)}
 Write a short motivational insight for the user.
 
 Requirements:

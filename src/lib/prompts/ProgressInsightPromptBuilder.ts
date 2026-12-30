@@ -43,6 +43,12 @@ Do not invent data. Tone should be neutral and supportive.`
                 ? `Regressions: ${highlights.regressions.join(', ')}.`
                 : ''
 
+        // Energy is optional, so it appears only when the current week reported it
+        const energyText = current.averageEnergy == null
+            ? ''
+            : `
+    Energy (higher means more energy): current week ${current.averageEnergy.toFixed(1)}${previous.averageEnergy == null ? '' : `, previous week ${previous.averageEnergy.toFixed(1)}`}.`
+
         const metricsText = `Current week metrics:
     mood ${current.averageMood.toFixed(1)},
     pain ${current.averagePain.toFixed(1)},
@@ -53,7 +59,7 @@ Do not invent data. Tone should be neutral and supportive.`
     Changes:
     mood ${moodDelta >= 0 ? '+' : ''}${moodDelta.toFixed(1)},
     pain ${painDelta >= 0 ? '+' : ''}${painDelta.toFixed(1)},
-    activity ${activityDelta >= 0 ? '+' : ''}${(activityDelta * 100).toFixed(0)}%.`
+    activity ${activityDelta >= 0 ? '+' : ''}${(activityDelta * 100).toFixed(0)}%.${energyText}`
 
         return `${metricsText}
 

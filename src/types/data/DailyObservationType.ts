@@ -4,6 +4,7 @@ export type ObservationType =
     | 'streak_consistency'
     | 'mood_stability'
     | 'pain_improvement'
+    | 'energy_improvement'
     | 'better_days_pattern'
 
 export type TodayObservationResponse = {
