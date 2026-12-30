@@ -25,7 +25,8 @@ const getTopActivity = (
 }
 
 export const getTodayObservation = async (
-    userId: string
+    userId: string,
+    { skipAi = false }: { skipAi?: boolean } = {}
 ): Promise<TodayObservationResponse | null> => {
     const [{ id: profileId, timezone }, language] = await Promise.all([
         checkInModel.getProfileContext(userId),
@@ -67,11 +68,13 @@ export const getTodayObservation = async (
     }
 
     try {
-        payload = await generateObservation({
-            type,
-            topActivity,
-            language
-        })
+        payload = skipAi
+            ? getObservationTemplate(type)
+            : await generateObservation({
+                type,
+                topActivity,
+                language
+            })
     } catch (error) {
         logger.warn('Observation AI generation failed, using template fallback', {
             userId,
@@ -88,10 +91,13 @@ export const getTodayObservation = async (
         createdAt: toLocalDateTimeStr(new Date(), timezone)
     }
 
-    dailyObservationCache.set(
-        userId,
-        timezone,
-        result
-    )
+    // The template is not kept for the day: accepting brings the AI wording
+    if (!skipAi) {
+        dailyObservationCache.set(
+            userId,
+            timezone,
+            result
+        )
+    }
     return result
 }

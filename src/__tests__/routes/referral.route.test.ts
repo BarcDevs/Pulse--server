@@ -219,3 +219,91 @@ describe(`GET ${funnelUrl}`, () => {
         expect(prismaMock.$queryRaw).not.toHaveBeenCalled()
     })
 })
+
+describe(`POST ${baseUrl}/events, /start steps`, () => {
+    const send = (type: string) => withBearerAuth(
+        supertest(App).post(`${baseUrl}/events`).send({ type }),
+        createAuthToken(createMockUser())
+    )
+
+    it.each([
+        'formShown',
+        'sliderMoved',
+        'submitted',
+        'submitFailed'
+    ])('stores %s without the user id', async (type) => {
+        prismaMock.userReferral.findUnique.mockResolvedValue(null)
+        prismaMock.startFunnelEvent.create.mockResolvedValue({} as never)
+
+        const response = await send(type)
+
+        expect(response.status).toBe(HttpStatusCodes.NO_CONTENT)
+        expect(prismaMock.startFunnelEvent.create).toHaveBeenCalledWith({
+            data: {
+                type,
+                source: null
+            }
+        })
+        expect(prismaMock.userReferral.updateMany).not.toHaveBeenCalled()
+    })
+
+    it('keeps the link label of a referred visitor', async () => {
+        prismaMock.userReferral.findUnique
+            .mockResolvedValue({ source: 'fb1' } as never)
+        prismaMock.startFunnelEvent.create.mockResolvedValue({} as never)
+
+        await send('formShown')
+
+        expect(prismaMock.startFunnelEvent.create).toHaveBeenCalledWith({
+            data: {
+                type: 'formShown',
+                source: 'fb1'
+            }
+        })
+    })
+
+    it('returns 401 without a session', async () => {
+        const response = await supertest(App)
+            .post(`${baseUrl}/events`)
+            .send({ type: 'formShown' })
+
+        expect(response.status).toBe(HttpStatusCodes.UNAUTHORIZED)
+        expect(prismaMock.startFunnelEvent.create).not.toHaveBeenCalled()
+    })
+})
+
+describe(`GET ${baseUrl}/start-funnel`, () => {
+    it('returns 403 for a signed-in non-admin', async () => {
+        prismaMock.user.findUnique
+            .mockResolvedValue({ role: 'USER' } as never)
+
+        const response = await withBearerAuth(
+            supertest(App).get(`${baseUrl}/start-funnel`),
+            createAuthToken(createMockUser())
+        )
+
+        expect(response.status).toBe(HttpStatusCodes.FORBIDDEN)
+        expect(prismaMock.$queryRaw).not.toHaveBeenCalled()
+    })
+
+    it('returns the totals for an admin', async () => {
+        prismaMock.user.findUnique
+            .mockResolvedValue({ role: 'ADMIN' } as never)
+        prismaMock.$queryRaw.mockResolvedValue([
+            { type: 'formShown', source: null, total: 5 }
+        ] as never)
+
+        const response = await withBearerAuth(
+            supertest(App).get(`${baseUrl}/start-funnel`),
+            createAuthToken(createMockUser({ role: 'ADMIN' }))
+        )
+
+        expect(response.status).toBe(HttpStatusCodes.OK)
+        expect(response.body.data).toEqual({
+            formShown: 5,
+            sliderMoved: 0,
+            submitted: 0,
+            submitFailed: 0
+        })
+    })
+})

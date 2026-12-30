@@ -100,7 +100,7 @@ describe('Progress Insights Service', () => {
                     .mockResolvedValue(currentCheckIns)
 
                 const result = await progressInsightsService
-                    .generateProgressInsight(mockUserId, { isGuest: true })
+                    .generateProgressInsight(mockUserId, { skipAi: true })
 
                 expect(result.summary).toContain('Not enough data yet')
                 expect(result.trend).toBe('stable')

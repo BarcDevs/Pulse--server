@@ -16,7 +16,10 @@ const testUser = {
     firstName: 'Integration',
     lastName: 'Tester',
     email: 'integration@test.com',
-    password: 'Password123!'
+    password: 'Password123!',
+    acceptTerms: true,
+    termsVersion: 'test',
+    privacyVersion: 'test'
 }
 
 const signup = () =>

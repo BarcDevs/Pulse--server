@@ -21,7 +21,7 @@ import type { WriteGuard } from '../types/writeGuard'
 import { alwaysWrite } from '../types/writeGuard'
 import logger from '../utils/logger'
 
-import { isFirstCheckIn } from './feedback/helpers'
+import { appendHotlineNote } from './feedback/hotlineNote'
 import { generateInterventionInsight } from './feedback/interventionOrchestrator'
 import { generateInsight } from './aiInsightGeneratorService'
 
@@ -198,14 +198,23 @@ const generateInterventionInsightInternal = async (
     const interventionTitle = getMessages(userLanguage)
         .insights.titles.BAD_DAY_SUPPORT
 
+    // A serious message ends with fixed hotline numbers for the user's
+    // region and language; the model never writes them.
     // SILENT mode has empty message but still tracks intervention
+    const content = appendHotlineNote(supportMessage.message, {
+        severity: supportMessage.metadata.severity,
+        moodScore: current.moodScore,
+        userLanguage,
+        timezone: userTimezone
+    })
+
     const stored = await canWrite(async (db) => {
         await aiInsightModel.createInsight({
             userId,
             checkInId,
             insightType: 'BAD_DAY_SUPPORT',
             title: interventionTitle,
-            content: supportMessage.message,
+            content,
             classification: 'intervention',
             priority: supportMessage.priority,
             metadata: supportMessage.metadata
@@ -291,19 +300,19 @@ export const generateInsightForCheckIn = async (
         producedTypes.push('MOTIVATIONAL')
     }
 
-    if (!isFirstCheckIn(recentCheckIns.slice(1))) {
-        const hasIntervention = await generateInterventionInsightInternal(
-            userId,
-            checkInId,
-            checkInsForAI,
-            userTimezone,
-            userLanguage,
-            canWrite
-        )
+    // No history needed: the rules read the current check-in, so a guest's
+    // only check-in gets the same support message as a signed-in user
+    const hasIntervention = await generateInterventionInsightInternal(
+        userId,
+        checkInId,
+        checkInsForAI,
+        userTimezone,
+        userLanguage,
+        canWrite
+    )
 
-        if (hasIntervention) {
-            producedTypes.push('BAD_DAY_SUPPORT')
-        }
+    if (hasIntervention) {
+        producedTypes.push('BAD_DAY_SUPPORT')
     }
 
     // Regenerating after an edit must not leave insights from the previous

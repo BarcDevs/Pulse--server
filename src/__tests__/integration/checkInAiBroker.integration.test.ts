@@ -50,7 +50,10 @@ const createCheckIn = async () => {
         firstName: 'Job',
         lastName: 'Tester',
         email: 'broker@test.com',
-        password: 'Password123!'
+        password: 'Password123!',
+        acceptTerms: true,
+        termsVersion: 'test',
+        privacyVersion: 'test'
     })
     const user = await Prisma.user.findUnique({ where: { email: 'broker@test.com' } })
     const secret = csrfLib.secretSync()

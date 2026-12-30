@@ -99,7 +99,11 @@ export function setup() {
                 firstName: 'Load',
                 lastName: `User${index}`,
                 email: emailOf(index),
-                password: PASSWORD
+                password: PASSWORD,
+                // Without acceptance every route after login answers 403
+                acceptTerms: true,
+                termsVersion: 'load-test',
+                privacyVersion: 'load-test'
             }),
             {
                 ...jsonHeaders({ 'X-Forwarded-For': addressOf(index) }),

@@ -39,6 +39,16 @@ export class AuthFactory {
             HttpStatusCodes.FORBIDDEN
         )
 
+    // 403, not 401: the session is valid, so the client must not sign out
+    static termsRequired = () =>
+        new AuthError(
+            'You have not accepted the terms of use and privacy policy',
+            ErrorCodes.AUTH_TERMS_REQUIRED,
+            undefined,
+            'Terms Required',
+            HttpStatusCodes.FORBIDDEN
+        )
+
     static resetPassword = (message?: string) =>
         new AuthError(
             `Could not reset password! ${message ?? 'please try again!'}`,

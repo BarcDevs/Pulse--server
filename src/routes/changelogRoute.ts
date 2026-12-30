@@ -4,7 +4,10 @@ import {
     getUnseenChangelog,
     markChangelogSeen
 } from '../controllers/changelogController'
-import { isAuthenticatedOrGuest } from '../middlewares/isAuthenticated'
+import {
+    isAuthenticatedOrGuest,
+    isAuthenticatedOrGuestBeforeTerms
+} from '../middlewares/isAuthenticated'
 
 const router = Router()
 
@@ -63,7 +66,7 @@ router.route('/unseen').get(
  *         description: Not authenticated
  */
 router.route('/seen').post(
-    isAuthenticatedOrGuest,
+    isAuthenticatedOrGuestBeforeTerms,
     markChangelogSeen
 )
 

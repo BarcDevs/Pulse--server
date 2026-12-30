@@ -40,11 +40,20 @@ jest.mock('../../errors/factory/ErrorFactory', () => ({
 }))
 
 const mockSession = (
-    session: { active: boolean, isGuest?: boolean, passwordUpdatedAt: Date } | null
+    session: {
+        active: boolean
+        isGuest?: boolean
+        passwordUpdatedAt: Date
+        termsAcceptedAt?: Date | null
+    } | null
 ) =>
     jest.mocked(getSessionState)
         .mockResolvedValue(
-            session && { isGuest: false, ...session }
+            session && {
+                isGuest: false,
+                termsAcceptedAt: new Date(0),
+                ...session
+            }
         )
 
 const runWithToken = (accessToken?: string) => {
@@ -186,6 +195,36 @@ describe('isAuthenticated Middleware', () => {
             expect(res.clearCookie).not.toHaveBeenCalled()
         }
     )
+})
+
+describe('terms gate by method', () => {
+    beforeEach(() => {
+        mockSession({
+            active: true,
+            passwordUpdatedAt: new Date(0),
+            termsAcceptedAt: null
+        })
+    })
+
+    const runMethod = async (method: string) => {
+        const req = createMockRequest({
+            method,
+            cookies: { accessToken: createAuthToken(createMockUser()) }
+        }) as Request
+        const next = createMockNext()
+
+        await isAuthenticated(
+            req,
+            createMockResponse() as unknown as Response,
+            next
+        )
+
+        return next
+    }
+
+    it.each(['GET', 'HEAD', 'OPTIONS'])('lets %s through', async (method) => {
+        expect(await runMethod(method)).toHaveBeenCalled()
+    })
 })
 
 describe('optionalAuthentication Middleware', () => {

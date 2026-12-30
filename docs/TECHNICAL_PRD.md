@@ -83,7 +83,7 @@ Home (CTA: "Check In Today") → /check-in/new → Form → Submit → Dashboard
 ### Flow 3: Check-In Form Fields
 - Mood score (1-10 slider)
 - Pain level (1-10 slider)
-- Energy level (1-10 slider, optional; stored and shown only, no AI or intervention use)
+- Energy level (1-10 slider, optional; used in AI insights, progress summaries, the daily observation, recommendation trend and the chat summary; a missing value means not reported; no intervention (support message) rule uses it)
 - Activities (multi-select with recent suggestions)
 - Notes (optional text area)
 
@@ -203,6 +203,7 @@ Two distinct AI insight surfaces:
 **Daily Observation** — cached AI-phrased observation, refreshed once per day:
 - `activity_consistency`: ≥ 3 of last 5 check-ins include at least one activity
 - `pain_improvement`: Average pain last 5 check-ins < average pain previous 5 check-ins
+- `energy_improvement`: Average energy of the last 5 check-ins that reported it > average of the 5 before them
 - `better_days_pattern`: ≥ 3 of last 5 check-ins have mood ≥ 7 AND pain ≤ 4
 - `mood_stability`: Mood range ≤ 2 across last 5 check-ins
 - `streak_consistency`: Current streak ≥ 5 consecutive days
@@ -324,7 +325,7 @@ content, generatedAt
 
 **DailyObservation** (cached daily AI observation — separate from per-check-in insights)
 ```
-id, userId, type (activity_consistency | pain_improvement | better_days_pattern |
+id, userId, type (activity_consistency | pain_improvement | energy_improvement | better_days_pattern |
 mood_stability | streak_consistency | checkin_consistency),
 observation, supportiveDescription, icon, generatedAt, expiresAt
 ```
@@ -546,7 +547,7 @@ Source attribution for shared links: `?ref=<source>`, `utm_source`, `utm_campaig
 
 **Funnel steps.** `UserReferral` also holds `registeredAt`, `saveDialogAt`, `dashboardAt` (first time wins, null until reached). `registeredAt` is set server-side by signup, the guest upgrade and a Google registration, even when the cookie was already consumed at guest creation. `ReferralVisit` (`id`, `source`, `utmSource`, `utmCampaign`, `createdAt`, no user link, no visitor id) gets one row per `POST /`, so visits that never create a user are counted.
 
-**POST /events** — Auth (guest or registered), 60 req/hour/IP — `{ type: 'saveDialog' | 'dashboard' }` → 204. Sets that step's time on the caller's `UserReferral` row if still null; a user with no referral is ignored.
+**POST /events** — Auth (guest or registered), 60 req/hour/IP — `{ type: 'saveDialog' | 'dashboard' | 'formShown' | 'sliderMoved' | 'submitted' | 'submitFailed' }` → 204. The last four are anonymous `/start` steps, stored one row per call in `StartFunnelEvent` (`type`, `source`, `createdAt`, no user id) for every visitor; `GET /start-funnel` (Auth, `ADMIN`, optional `from`/`to`) returns their totals. For the other two: Sets that step's time on the caller's `UserReferral` row if still null; a user with no referral is ignored.
 
 **GET /funnel** — Auth, `ADMIN` — optional `from`/`to`. Per `source`: visits (`ReferralVisit`), guests, first check-in, save dialog, signed up, dashboard (a user counts at every step up to the furthest reached), plus `noCheckIn`, D1/D7 return (a check-in on the UTC day 1 or 7 after entry), Google vs email signup, verified email, median hours to signup, and `referrals[]` (shortened id, no email). Sources containing `test` or `check` are filtered out. Read-only, derived from existing tables, no schema change. Logic in `src/lib/referralFunnel.ts` (pure, tested).
 
@@ -638,7 +639,7 @@ Response 200: { message, data: ActivityPreference[] }
 ```
 Response 200: { title, type, observation, supportiveDescription, icon } or null
 Cached until midnight in user's timezone. Fallback to static template if Gemini fails.
-Detection types (priority order): activity_consistency, pain_improvement,
+Detection types (priority order): activity_consistency, pain_improvement, energy_improvement,
   better_days_pattern, mood_stability, streak_consistency, checkin_consistency
 ```
 
@@ -860,7 +861,7 @@ Fallback to deterministic template if AI fails
 
 2. **Data Privacy**: Health data requires strict security and compliance
    - Mitigation: Encryption at rest/transit, clear privacy policy, HIPAA-readiness roadmap
-   - Consent record (spam law amendment 40, privacy amendment 13): `User.termsAcceptedAt`, `termsVersion`, `privacyVersion` are set at email signup, guest upgrade and Google sign-up; accounts without them get `needsTermsAcceptance` in every user response and a blocking popup that posts to `POST /auth/accept-terms`. Reminder emails need their own opt-in (`reminderEmailsConsentAt`) and an unsubscribe token (`reminderUnsubToken`, public `POST /auth/reminders/unsubscribe`); no reminder goes to a user without consent or after unsubscribing
+   - Consent record (spam law amendment 40, privacy amendment 13): `User.termsAcceptedAt`, `termsVersion`, `privacyVersion` are set at email signup, guest upgrade and Google sign-up; accounts without them get `needsTermsAcceptance` in every user response and an error on any action, with a link to the popup that posts to `POST /auth/accept-terms`. The server enforces it: reading stays open, authenticated writes refuse them with `403` `AUTH_TERMS_REQUIRED`, except accepting, deleting the account and the background writes of a user who is only looking around. Guests are not asked. Reminder emails need their own opt-in (`reminderEmailsConsentAt`) and an unsubscribe token (`reminderUnsubToken`, public `POST /auth/reminders/unsubscribe`); no reminder goes to a user without consent or after unsubscribing
    - Client-side: the privacy policy and terms are static client pages with pre-generated downloadable PDFs (`public/legal/` in the client repo); no server endpoint is involved; the same holds for the accessibility statement (`/accessibility`) and the on-device accessibility menu (client-only, one localStorage key)
 
 3. **AI Accuracy**: Insights must be meaningful and non-harmful

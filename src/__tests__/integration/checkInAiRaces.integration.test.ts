@@ -36,7 +36,10 @@ const testUser = {
     firstName: 'Race',
     lastName: 'Tester',
     email: 'race@test.com',
-    password: 'Password123!'
+    password: 'Password123!',
+    acceptTerms: true,
+    termsVersion: 'test',
+    privacyVersion: 'test'
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => {

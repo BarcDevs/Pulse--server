@@ -33,7 +33,10 @@ const makeUser = (name: string) => ({
     firstName: 'Deletion',
     lastName: 'Tester',
     email: `${name}@test.com`,
-    password: 'Password123!'
+    password: 'Password123!',
+    acceptTerms: true,
+    termsVersion: 'test',
+    privacyVersion: 'test'
 })
 
 const setupUser = async (name: string) => {

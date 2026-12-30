@@ -66,7 +66,14 @@ const makeCheckIn = (
     insights: []
 })
 
-const decliningWeek: CheckInType[] = [
+// Some check-ins leave energy out on purpose: it is optional.
+const withEnergy = (
+    checkIns: CheckInType[],
+    levels: (number | undefined)[]
+): CheckInType[] =>
+    checkIns.map((checkIn, i) => ({ ...checkIn, energyLevel: levels[i] }))
+
+const decliningWeek: CheckInType[] = withEnergy([
     makeCheckIn(
         0,
         4,
@@ -102,9 +109,9 @@ const decliningWeek: CheckInType[] = [
         ['יוגה'],
         ''
     )
-]
+], [3, undefined, 6, 7, 6])
 
-const steadyWeek: CheckInType[] = [
+const steadyWeek: CheckInType[] = withEnergy([
     makeCheckIn(
         0,
         7,
@@ -154,7 +161,7 @@ const steadyWeek: CheckInType[] = [
         ['יוגה'],
         ''
     )
-]
+], [7, 8, undefined, 7, 6, 5, 6])
 
 export const buildScenarios = async (srcRoot: string): Promise<Scenario[]> => {
     const {
@@ -226,11 +233,13 @@ export const buildScenarios = async (srcRoot: string): Promise<Scenario[]> => {
                     current: {
                         averageMood: 6.9,
                         averagePain: 3.0,
+                        averageEnergy: 6.5,
                         activityConsistency: 0.71
                     },
                     previous: {
                         averageMood: 6.1,
                         averagePain: 3.6,
+                        averageEnergy: 5.4,
                         activityConsistency: 0.43
                     },
                     highlights: {

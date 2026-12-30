@@ -98,6 +98,21 @@ export const calculateAveragePain = (
     return (sum / checkIns.length).toFixed(1)
 }
 
+// Energy is optional on a check-in. Only reported values reach the prompt, and nothing is said when none exist.
+export const formatEnergyLine = (
+    checkIns: CheckInType[],
+    limit: number = 7
+): string => {
+    const levels = oldestFirst(checkIns)
+        .flatMap(checkIn => checkIn.energyLevel == null ? [] : [checkIn.energyLevel])
+        .slice(-limit)
+
+    return levels.length
+        ? `- Energy, 1-10 where higher means more energy (only check-ins that reported it, oldest to newest): ${levels.join(' → ')}
+`
+        : ''
+}
+
 export const formatWeeklyStatsLines = (
     checkIns: CheckInType[],
     stats: InsightStats

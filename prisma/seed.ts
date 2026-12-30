@@ -106,6 +106,13 @@ async function main() {
     const themes = ['light', 'dark']
     const languages = ['en-US', 'he-IL']
 
+    // Without recorded acceptance the server refuses everything they do
+    const seedConsent = {
+        termsAcceptedAt: new Date(),
+        termsVersion: 'seed',
+        privacyVersion: 'seed'
+    }
+
     console.info('Seeding test users...')
     for (let i = 0; i < testUsers.length; i++) {
         const userData = testUsers[i]!
@@ -114,8 +121,9 @@ async function main() {
 
         const user = await prisma.user.upsert({
             where: { email: userData.email },
-            update: {},
+            update: { ...seedConsent },
             create: {
+                ...seedConsent,
                 firstName: userData.firstName,
                 lastName: userData.lastName,
                 username: userData.username,

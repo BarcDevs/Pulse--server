@@ -16,7 +16,10 @@ const testUser = {
     firstName: 'Checkin',
     lastName: 'Tester',
     email: 'checkin@test.com',
-    password: 'Password123!'
+    password: 'Password123!',
+    acceptTerms: true,
+    termsVersion: 'test',
+    privacyVersion: 'test'
 }
 
 const validCheckIn = {

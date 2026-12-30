@@ -274,7 +274,7 @@ describe('CheckInController', () => {
             await checkInController.getProgressInsights(req, res)
 
             expect(progressInsightsService.generateProgressInsight)
-                .toHaveBeenCalledWith(USER_ID, { isGuest: true })
+                .toHaveBeenCalledWith(USER_ID, { skipAi: true })
         })
 
         it('returns progress insights', async () => {
@@ -298,7 +298,7 @@ describe('CheckInController', () => {
             await checkInController.getProgressInsights(req, res)
 
             expect(progressInsightsService.generateProgressInsight)
-                .toHaveBeenCalledWith(USER_ID, { isGuest: undefined })
+                .toHaveBeenCalledWith(USER_ID, { skipAi: undefined })
             expect(res.json).toHaveBeenCalledWith(
                 expect.objectContaining({ data: insight })
             )

@@ -17,14 +17,20 @@ const testUser = {
     firstName: 'Forum',
     lastName: 'Tester',
     email: 'forum-test@test.com',
-    password: 'Password123!'
+    password: 'Password123!',
+    acceptTerms: true,
+    termsVersion: 'test',
+    privacyVersion: 'test'
 }
 
 const otherUser = {
     firstName: 'Other',
     lastName: 'Tester',
     email: 'forum-other@test.com',
-    password: 'Password123!'
+    password: 'Password123!',
+    acceptTerms: true,
+    termsVersion: 'test',
+    privacyVersion: 'test'
 }
 
 const validPost = {

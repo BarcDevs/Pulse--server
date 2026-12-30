@@ -3,6 +3,8 @@ import type { CheckInType } from '../../types/data/CheckInType'
 export type PeriodMetrics = {
     averageMood: number
     averagePain: number
+    // null when no check-in in the period reported energy
+    averageEnergy: number | null
     activityConsistency: number
 }
 
@@ -11,6 +13,7 @@ export const computePeriodMetrics = (
         CheckInType,
         | 'moodScore'
         | 'painLevel'
+        | 'energyLevel'
         | 'activities'
         | 'checkInDate'
     >[]
@@ -19,6 +22,7 @@ export const computePeriodMetrics = (
         return {
             averageMood: 0,
             averagePain: 0,
+            averageEnergy: null,
             activityConsistency: 0
         }
     }
@@ -36,6 +40,13 @@ export const computePeriodMetrics = (
     )
     const averagePain = checkIns.length > 0
         ? totalPain / checkIns.length : 0
+
+    const energyLevels = checkIns.flatMap(
+        checkIn => checkIn.energyLevel == null ? [] : [checkIn.energyLevel]
+    )
+    const averageEnergy = energyLevels.length > 0
+        ? energyLevels.reduce((sum, level) => sum + level, 0) / energyLevels.length
+        : null
 
     const uniqueDays = new Set(
         checkIns.map(c =>
@@ -57,6 +68,7 @@ export const computePeriodMetrics = (
     return {
         averageMood,
         averagePain,
+        averageEnergy,
         activityConsistency
     }
 }

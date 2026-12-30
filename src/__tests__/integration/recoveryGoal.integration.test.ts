@@ -16,14 +16,20 @@ const testUser = {
     firstName: 'RecoveryGoal',
     lastName: 'Tester',
     email: 'recoverygoal-test@test.com',
-    password: 'Password123!'
+    password: 'Password123!',
+    acceptTerms: true,
+    termsVersion: 'test',
+    privacyVersion: 'test'
 }
 
 const otherUser = {
     firstName: 'Other',
     lastName: 'Tester',
     email: 'recoverygoal-other@test.com',
-    password: 'Password123!'
+    password: 'Password123!',
+    acceptTerms: true,
+    termsVersion: 'test',
+    privacyVersion: 'test'
 }
 
 const validGoal = {

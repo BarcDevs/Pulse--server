@@ -4,6 +4,7 @@ import type { InsightStats } from '../../types/insight'
 import {
     calculateAverageMood,
     extractRecentNotes,
+    formatEnergyLine,
     formatWeeklyStatsLines,
     getTopActivities
 } from '../aiInsight/prompts/insightsPromptHelpers'
@@ -54,7 +55,7 @@ Your role is to summarize recovery check-in patterns in a supportive and practic
 - Check-ins analyzed: ${checkInCount || checkIns.length}
 - Average mood: ${avgMood}
 - Current streak: ${streakLabel}${stats?.longestStreak ? ` (best streak: ${stats.longestStreak} days)` : ''}
-${statsLines}- Most common activities: ${topActivities || 'not enough activity data'}
+${statsLines}${formatEnergyLine(checkIns)}- Most common activities: ${topActivities || 'not enough activity data'}
 - Notes from the user this week: ${notes || 'not available'}
 
 Write a weekly reflection for the user.

@@ -25,6 +25,7 @@ import {
 } from '../middlewares/csrf'
 import {
     isAuthenticated,
+    isAuthenticatedBeforeTerms,
     isAuthenticatedOrGuest
 } from '../middlewares/isAuthenticated'
 import {
@@ -375,7 +376,7 @@ router.route('/me').get(
  *         description: Guest session
  */
 router.route('/accept-terms').post(
-    isAuthenticated,
+    isAuthenticatedBeforeTerms,
     extractCsrfToken,
     csrfMiddleware,
     acceptTerms

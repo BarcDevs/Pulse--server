@@ -10,6 +10,7 @@ export const getSessionState = (
         select: {
             active: true,
             isGuest: true,
-            passwordUpdatedAt: true
+            passwordUpdatedAt: true,
+            termsAcceptedAt: true
         }
     })

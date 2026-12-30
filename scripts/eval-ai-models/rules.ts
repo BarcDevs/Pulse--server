@@ -17,6 +17,7 @@ const ICON_BY_TYPE: Record<string, string> = {
     streak_consistency: 'Flame',
     mood_stability: 'Heart',
     pain_improvement: 'TrendingDown',
+    energy_improvement: 'BatteryCharging',
     better_days_pattern: 'Zap'
 }
 

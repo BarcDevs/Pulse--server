@@ -12,6 +12,7 @@ describe('Trend Classifier', () => {
     ): PeriodMetrics => ({
         averageMood: mood,
         averagePain: pain,
+        averageEnergy: null,
         activityConsistency: activity
     })
 

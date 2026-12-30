@@ -21,6 +21,11 @@ const baseTemplates: Record<ObservationType, ObservationTemplate> = {
         supportiveDescription: 'Small changes can become meaningful trends over time.',
         icon: 'TrendingDown'
     },
+    energy_improvement: {
+        observation: 'Recent check-ins suggest higher energy levels than before.',
+        supportiveDescription: 'Noticing what goes with more energy can help over time.',
+        icon: 'BatteryCharging'
+    },
     better_days_pattern: {
         observation: 'Days with higher mood and lower pain have appeared more frequently.',
         supportiveDescription: 'Better days can become the norm when patterns are noticed early.',
