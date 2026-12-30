@@ -114,6 +114,13 @@ MVC layers: controller → service → model → Prisma (never skip layers)
 ## Testing
 Integration tests (`npm run test:integration`) need Postgres on `localhost:5433` — not running by default. Start it with `docker-compose -f docker-compose.test.yml up -d` before running them locally. CI provisions its own Postgres service, so this is local-only.
 
+## Test-Driven Development (Bar, 30/12/2026)
+**New features and behaviour changes are built test-first**, with the `tdd` skill (`/tdd`): write one failing test, see it fail for the right reason, write the code that makes it pass, then refactor, one behaviour at a time. A bug fix starts with its regression test.
+- Exempt: pure refactors (existing tests stay green; if the code is uncovered, add its test first), docs, copy, styling that carries no requirement, config with no behaviour.
+- If something cannot be tested in this repo, say so in the commit body.
+- In unattended runs and subagents, skip the skill's plan approval step and pick the behaviours yourself.
+- Coverage: `npm run coverage` (unit tests; integration tests are not counted). Run it from time to time to find untested areas.
+
 ## GitHub Actions
 **Never use the `pull_request_target` trigger** (GitHub blocks it globally as a supply-chain risk: it runs with secrets on untrusted PR code). Workflows here use `pull_request`, `push`, `workflow_run` or `workflow_dispatch` only. Do not add it to any workflow, routine or script, and do not suggest it as a fix; enforcement of release rules happens in the deploy workflow instead.
 
