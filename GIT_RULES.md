@@ -34,6 +34,10 @@
 ## PRD stays current
 Whatever changes what the product does also updates `docs/TECHNICAL_PRD.md` in the same piece of work: a recorded decision, a design change, user or owner feedback, a GitHub issue, a bug fix that changes behaviour. Not only new features. A design change also updates the design files it contradicts.
 
+Enforced by the `commit-msg` hook and the `PRD gate` check on PRs to `main` (`scripts/prdGate.mjs`): a `feat`, `fix` or `!` commit, or one that touches `decisions/`, needs `docs/TECHNICAL_PRD.md` staged, or a message line `PRD: <section or server commit>` or `PRD: none (<reason>)`.
+The design lives in the Design artifact, which git does not see: whoever changes it updates the PRD in the same task, or writes why not.
+User feedback and GitHub issues do not pass through git: whoever handles one adds it to the PRD, or writes why not.
+
 ## Before a release
 - Release through the `pulse-deploy` skill: invoke it, do not improvise the steps.
 - Run `/review-agents release`. No PR to `main` is merged and no deploy is dispatched while it blocks.

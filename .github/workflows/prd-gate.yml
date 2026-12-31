@@ -1,0 +1,27 @@
+name: PRD gate
+
+# Catches commits that skipped the commit-msg hook (--no-verify, a clone without hooks)
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  prd-gate:
+    name: PRD gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Gate tests
+        run: node --test scripts/prdGate.test.mjs
+
+      - name: Check the commits of this pull request
+        run: node scripts/prdGate.mjs --range "origin/$BASE_REF..HEAD"
+        env:
+          BASE_REF: ${{ github.base_ref }}
