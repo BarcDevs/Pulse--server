@@ -5,8 +5,8 @@
 
 # Pulse — Technical Product Requirements
 
-**Version**: 0.9 POC
-**Last Updated**: 2026-05-30
+**Version**: 0.10 POC
+**Last Updated**: 2026-12-31
 **Owner**: @BarcDevs
 **Repository**: Full-stack — server (`Pulse--server`) + client (`Pulse--client`)
 **Notion**: [Technical PRD — Pulse](https://www.notion.so/Pulse-technical-PRD-3599e15469d280aa940cd64b53b46d38)
@@ -15,7 +15,7 @@
 
 ## Executive Summary
 
-Pulse is a recovery support platform for patients transitioning from hospital or clinical care back home. The core value proposition is providing structure, visibility, and emotional support during recovery through daily check-ins, trend analytics, and community connection.
+Pulse is a recovery support platform for patients transitioning from hospital or clinical care back home. The core value proposition is providing structure, visibility, and emotional support during recovery through daily check-ins, trend analytics, and community connection. The product is Hebrew first, right to left (`Profile.language` defaults to `he-IL`); English is the second language.
 
 The platform centers on a single daily check-in ritual designed to encourage consistency and generate meaningful trend data for supportive insights.
 
@@ -77,8 +77,9 @@ A guest is a server-side anonymous user (`isGuest`). It can only check in and se
 
 ### Flow 2: Check-In (Logged In)
 ```
-Home (CTA: "Check In Today") → /check-in/new → Form → Submit → Dashboard/Overview
+Home (CTA: "Check In Today") → /check-in/new → Form → Submit → /progress
 ```
+`/check-in/new` is the only check-in page; `/check-in` and `/daily-checkin` redirect to it.
 
 ### Flow 3: Check-In Form Fields
 - Mood score (1-10 slider)
@@ -92,7 +93,7 @@ Home (CTA: "Check In Today") → /check-in/new → Form → Submit → Dashboard
 1. User submits form
 2. Client sends POST /api/{version}/check-in
 3. Server upserts: creates new check-in (201) or updates today's existing one (200)
-4. On success: Redirect to check-in dashboard
+4. On success: Redirect to /progress
 ```
 
 No 409 conflict handling needed — the API handles same-day updates transparently.
@@ -126,9 +127,9 @@ Check-In Overview → Mood/Pain Charts → Check-In History → Community Forum
 - Response (200): `{ message: string, data: CheckIn }`
 
 **GET /api/{version}/check-in**
-- Fetches check-ins (optionally filtered by date range)
+- Fetches the latest check-ins
 - Returns array of check-ins with insights included
-- Query params: `?from=DATE&to=DATE`
+- Query params: `?limit=N` (1-100). A `from`/`to` date range is future work, added when a screen needs it
 - Response (200): `{ message: string, data: CheckIn[] }`
 
 **GET /api/{version}/check-in/stats**
@@ -161,25 +162,13 @@ Check-In Overview → Mood/Pain Charts → Check-In History → Community Forum
 ### 1. Daily Check-In Form
 - Mood scale: 1-10 slider
 - Pain level: 1-10 slider
-- Activities: Multi-select with quick-action suggestions (derived client-side from recent history)
-- Notes: Optional text field (up to 1000 characters)
+- Activities: Multi-select with quick-action suggestions (the server's most frequent activities)
+- Notes: Optional text field (up to 500 characters)
 - Smart save: POST upserts (creates or updates same-day entry); use PATCH for explicit partial update
 - Form validation with error feedback
 
-### 2. Activity Suggestions (Client-Side)
-Activities are suggested based on recent history:
-
-**Algorithm**:
-```
-1. Fetch user's last 14 days of check-ins via GET /api/{version}/check-in
-2. Aggregate all activities across those check-ins
-3. Count frequency for each activity
-4. Rank by frequency (most common first)
-5. Display top 5-7 as quick-action chips
-6. Allow custom activity entry
-```
-
-**Implementation**: Derived on the client from GET /api/{version}/check-in response, not from a dedicated suggestions endpoint.
+### 2. Activity Suggestions
+The quick-action chips come from `topActivities` in `GET /api/{version}/check-in/stats`, so the server ranks them. Custom activity entry is allowed.
 
 ### 3. Dashboard & Charts
 - Check-in stats summary (streak, averages, total check-ins)
@@ -197,10 +186,13 @@ Two distinct AI insight surfaces:
 - `mood_drop_alert`: Latest 3 mood scores strictly decreasing — early disengagement signal
 - `motivational`: Streak < 2 days — encouragement for new or inconsistent users
 - `weekly_summary`: ≥ 5 check-ins AND streak ≥ 2 — progress summary for established habit
+- `bad_day_support`: rule-based support message for a bad day (not AI-generated)
+
+A good check-in (mood ≥ 7 and pain ≤ 4) gets two insights: the baseline one and a `motivational` one. Other check-ins get one baseline insight.
 
 **Text length** — AI texts are short and plain on purpose (users in rehabilitation have little energy to read). Each kind has a per-language word, character and sentence limit in one table (`TEXT_LIMITS`), used both to write the prompt and to validate the reply (2 words / 15 chars of tolerance; one regeneration, then the static fallback). Two sentences for insights and the progress summary; the daily observation title is at most 5 words (Hebrew) and its description 15 words.
 
-**Daily Observation** — cached AI-phrased observation, refreshed once per day:
+**Daily Observation** — cached AI-phrased observation, refreshed once per day, shown on the dashboard. When several patterns apply they take turns by day, with no priority between them; `checkin_consistency` is used only when nothing else applies. Future (not built): rank the patterns in code and show up to 3 on the card.
 - `activity_consistency`: ≥ 3 of last 5 check-ins include at least one activity
 - `pain_improvement`: Average pain last 5 check-ins < average pain previous 5 check-ins
 - `energy_improvement`: Average energy of the last 5 check-ins that reported it > average of the 5 before them
@@ -212,7 +204,7 @@ Two distinct AI insight surfaces:
 **Constraints**:
 - Insights are explicitly labeled as AI-assisted and supportive, not medical advice
 - Generated from aggregate patterns, not individual data points
-- AI generation falls back to static templates if Gemini API fails
+- AI generation falls back to static templates if every model in the provider chain fails
 - Per-check-in insight prompts and the chat assistant include the user's recent check-in notes only after the user agrees (`shareNotesWithAI` on the profile, default `false`; changed from opt-out on 24/11/2026). The client asks on the check-in and chat screens until the user says yes or "no, don't remind me again" (`aiNotesPromptDismissed`); a plain "no" asks again next time. Without consent the notes are left out of the prompt, while local pattern analysis still uses them
 - Clearly distinguished from clinical guidance
 
@@ -220,7 +212,7 @@ Two distinct AI insight surfaces:
 Timeline view of past check-ins:
 - Date, mood, pain, activities summary
 - Expandable to view full entry
-- Filterable by date range
+- Filtering by date range is future work
 
 ### 6. User Profiles
 Profiles include:
@@ -228,14 +220,10 @@ Profiles include:
 - Location (broad region, no coordinates)
 - Timezone (IANA format; defaults to `Asia/Jerusalem` if unset; used for check-in date resolution and daily observation cache expiry)
 - Image (avatar URL)
-- Health interests (many-to-many junction; backend-supported; emerging personalization)
-- Activity preferences (many-to-many junction; backend-supported; emerging personalization)
+- Health interests and activity preferences (lists of slugs stored on the profile, saved with `PATCH /profile`)
+- `dateOfBirth`, `recoveryType`, `careProvider` (optional)
 
 Profile is a separate entity from User — auto-created on signup. Identity fields (name, role) stay on User; presentation fields (bio, image, timezone) live on Profile.
-
-**Planned fields (not yet API-supported)**: `dateOfBirth`, `recoveryType`, `careProvider` — client UI has placeholders pending server additions.
-
-**Note**: Health interest and activity preference personalization is backend-supported but not yet fully surfaced in current client UX.
 
 ### 7. Community Forum
 - Post creation (title, body, optional tags)
@@ -245,12 +233,22 @@ Profile is a separate entity from User — auto-created on signup. Identity fiel
 - Tag-based filtering
 - Post/reply editing and deletion (by author or admin)
 - Signed-in users only: every forum endpoint, reads included, requires a session
+- Posts and replies can be anonymous (`isAnonymous`, on by default); body up to 10,000 characters
+- Sharing a post (`POST /posts/:postId/share` counts it)
 
 ### 8. Installable App (PWA)
 - Client-only: no new endpoints, data or server behavior
 - Web app manifest with name, theme color and 192/512/maskable icons; standalone display
 - Minimal service worker that caches nothing (no signed-in page or API response is stored); production only
 - Install dialog for signed-in phone users: Install button on Android/Chrome, Add to Home Screen steps on iOS; hidden once installed, snoozed 14 days after dismissal (one localStorage key, disclosed on the Privacy page)
+
+### 9. Other Screens
+- Progress page with the energy chart
+- "What's new" popup (changelog)
+- Accessibility menu and statement
+- `/start` and the landing page
+- Bug report with an optional screenshot
+- Admin launch funnel view
 
 ---
 
@@ -268,12 +266,12 @@ Express Backend (/api/{version} routes)
     ↓
 PostgreSQL (via Prisma ORM)
     ↓
-Google AI API (for insight generation)
+AI provider APIs: OpenAI, with a Google fallback (insights and chat)
 ```
 
 ### Chat (AI assistant)
 
-A separate Python service (`pulse--chat`) owns chat logic, LLM calls and chat history (its own database). The Node server stays the only public door: it authenticates the user, forwards REST calls to the chat service over the private network (M2M key + user id), and pushes reply events to the browser over a WebSocket (`/api/{version}/chat/ws`) fed by Redis Pub/Sub channel `chat:user:{userId}`. Registered users only. Details: README "Chat" and `pulse--chat/docs/chat-contract.md`.
+A separate Python service (`pulse--chat`) owns chat logic, LLM calls and chat history (its own database). The Node server stays the only public door: it authenticates the user, forwards REST calls to the chat service over the private network (M2M key + user id), and pushes reply events to the browser over a WebSocket (`/api/{version}/chat/ws`) fed by Redis Pub/Sub channel `chat:user:{userId}`. Registered users only; the chat is live, with conversation history, rename and delete. Details: README "Chat" and `pulse--chat/docs/chat-contract.md`.
 
 ### Frontend Architecture
 - **Framework**: Next.js 16 with App Router (file-based routing with layout groups)
@@ -307,7 +305,8 @@ role, createdAt, active, isGuest, deleted_at
 **Profile** (presentation + personalization — 1-to-1 with User, auto-created on signup)
 ```
 id, userId, image?, bio?, location?, timezone (IANA, defaults to Asia/Jerusalem),
-theme, language, lastCheckInAt?
+theme, language, lastCheckInAt?, dateOfBirth?, recoveryType?, careProvider?,
+healthInterests (string[]), activityPreferences (string[]), shareNotesWithAI
 ```
 
 **CheckIn**
@@ -319,7 +318,7 @@ Unique constraint: `userId + checkInDate` — one check-in per user per calendar
 
 **Insight** (per-check-in AI insight)
 ```
-id, userId, checkInId, type (mood_drop_alert | motivational | weekly_summary),
+id, userId, checkInId, type (mood_drop_alert | motivational | weekly_summary | bad_day_support),
 content, generatedAt
 ```
 
@@ -368,25 +367,15 @@ profileId, postId, lastViewedAt   -- PK (profileId, postId)
 id, slug, label (en, he?), description?
 ```
 
-**HealthInterest** (master list)
-```
-id, slug, name, category, sortOrder, isActive, createdAt, updatedAt
-```
-
-**ProfileHealthInterest** (junction table)
-```
-profileId, healthInterestId
-```
-
-**ActivityPreference** (master list)
-```
-id, slug, name, category, sortOrder, isActive, createdAt, updatedAt
-```
-
-**ProfileActivityPreference** (junction table)
-```
-profileId, activityPreferenceId
-```
+**Other entities**
+- `CheckInAiJob`: background AI job of a check-in
+- `PostRecommendation`: posts suggested after a check-in
+- `PostEmbedding`: vectors of post chunks, for retrieval
+- `PostRiskAssessment`: risk flag of a post
+- `SupportTicket`: support and bug reports
+- `ChangelogEntry`: "what's new" items
+- `IdempotencyKey`: protects repeated creates
+- `PendingChatErasure`: chat history still to be erased for a deleted account
 
 ---
 
@@ -452,7 +441,11 @@ grow every time a new resource type is added server-side. Full code list and sha
 
 **GET /me** — Current user + profile (includes `isGuest`) → 200 User
 
-**GET /logout** — Clear cookies → 200
+**POST /logout** — CSRF — Clear cookies → 200
+
+**POST /accept-terms** — Auth + CSRF — records acceptance of the terms and privacy policy
+
+**POST /reminders/unsubscribe** — Public, by token — stops reminder emails
 
 **GET /forgot-password/:email** — Send OTP to email → 200 (always, to prevent enumeration)
 
@@ -498,6 +491,18 @@ Response 200: { totalCheckIns, averageMoodScore, averagePainLevel, averageEnergy
 Response 200: { summary, trend (improving|declining|stable|mixed), highlights, period, metadata }
 Cached 10 minutes per time window. Falls back to static template if AI fails.
 ```
+
+### Chat Endpoints — /api/{version}/chat
+
+Registered users only; the server forwards each call to the chat service.
+
+- **POST /messages** — send a message
+- **GET /conversations** — list conversations
+- **GET /conversations/:conversationId/messages** — conversation history
+- **POST /conversations/:conversationId/continue** — continue a reply
+- **PATCH /conversations/:conversationId** — rename
+- **DELETE /conversations/:conversationId** — delete
+- **WS /ws** — reply events
 
 ### Support Endpoints — /api/{version}/support
 
@@ -599,31 +604,12 @@ Response 200: { message, data: Profile }
 
 **PATCH /**
 ```
-Request: { bio?, location?, timezone?, image? }
+Request: { bio?, location?, timezone?, image?, language?, theme?, dailyReminder?, communityAlerts?,
+  profileVisibility?, shareNotesWithAI?, aiNotesPromptDismissed?, dateOfBirth?, recoveryType?,
+  careProvider?, healthInterests?: string[], activityPreferences?: string[] }
 Response 200: { message, data: Profile }
 ```
-
-**POST /health-interests**
-```
-Request: { healthInterestSlugs: string[] }
-Response 200: { message, data: Profile }
-```
-
-**DELETE /health-interests/:slug**
-```
-Response 200: { message }
-```
-
-**POST /activities**
-```
-Request: { activityPreferenceSlugs: string[] }
-Response 200: { message, data: Profile }
-```
-
-**DELETE /activities/:slug**
-```
-Response 200: { message }
-```
+Health interests and activity preferences are replaced as whole lists here; there are no add or remove endpoints.
 
 **GET /list/health-interests**
 ```
@@ -640,9 +626,9 @@ Response 200: { message, data: ActivityPreference[] }
 **GET /observation** — Daily AI observation (auth required, no CSRF)
 ```
 Response 200: { title, type, observation, supportiveDescription, icon } or null
-Cached until midnight in user's timezone. Fallback to static template if Gemini fails.
-Detection types (priority order): activity_consistency, pain_improvement, energy_improvement,
-  better_days_pattern, mood_stability, streak_consistency, checkin_consistency
+Cached until midnight in user's timezone. Fallback to static template if AI fails.
+Detection types (rotate by day): activity_consistency, pain_improvement, energy_improvement,
+  better_days_pattern, mood_stability, streak_consistency; checkin_consistency as last resort
 ```
 
 ### Recovery Goal Endpoints — /api/{version}/recovery-goals
@@ -721,18 +707,18 @@ Detection types (priority order): activity_consistency, pain_improvement, energy
 ```
 1. User submits check-in → POST /api/{version}/check-in
 2. After upsert committed, fetch last N check-ins for user
-3. decideInsightType() evaluates mood trend, streak, check-in count
-4. Determine type: mood_drop_alert | motivational | weekly_summary
-5. Generate AI-phrased content via Gemini, store in Insight table
-6. Return insight with check-in response
+3. Return the check-in; a background job does the rest
+4. decideInsightType() evaluates mood trend, streak, check-in count
+5. Generate AI-phrased content, store in the insight table (plus a support message on a bad day)
+6. The client polls until insightsStatus says the job is done
 ```
 
 **Daily Observation Pipeline**
 ```
 1. GET /api/{version}/insight/observation (on-demand, first call each day)
 2. Fetch last 30 days of check-ins
-3. Run detection rules in priority order (6 types)
-4. If pattern detected: generate AI observation via Gemini
+3. Run all detection rules (7 types) and pick one of those that apply, rotating by day
+4. If pattern detected: generate AI observation
 5. Cache result until midnight in user's timezone
 6. Return typed observation or null if no pattern detected
 ```
@@ -741,15 +727,16 @@ Detection types (priority order): activity_consistency, pain_improvement, energy
 ```
 GET /api/{version}/check-in/progress-insights
 Compare last 7 days vs previous 7 days across mood, pain, activity
-Generate AI narrative via Gemini; cached 10 minutes per time window
+Generate AI narrative; cached 10 minutes per time window
 Fallback to deterministic template if AI fails
 ```
 
 ### Constraints
-- All AI generation via Google Gemini API (not OpenAI)
+- The model is chosen by the production model audit (`docs/AI-MODEL-AUDIT.md`), not fixed in this document. Current: OpenAI `gpt-6.2-sol` for both check-in AI and chat (chat at low reasoning effort); fallback Google `gemini-3.1-flash-lite` for check-in AI and `gemini-4-hydrogen` for chat. Last audits: check-in 09/12/2026 (run `sol62`; full audit 10/10/2026), chat 24/12/2026 (`pulse--chat/docs/CHAT-MODEL-AUDIT.md`)
+- A new audit runs from time to time to decide whether to keep the current model or move to another
 - Insights are labeled "AI-assisted" and supportive, not medical diagnosis
 - No individual identifiable data sent externally — aggregated patterns only
-- All pipelines have static fallback templates when Gemini is unavailable
+- All pipelines have static fallback templates when the AI is unavailable
 - Insights are explicitly not a substitute for clinical guidance
 
 ---
@@ -786,19 +773,23 @@ Fallback to deterministic template if AI fails
 - Medication tracking
 - Integration with wearables or health devices
 - Third-party data imports
-- Therapist or physician dashboards (future product expansion)
 
 **Explicitly deferred AI behaviors** (require data maturity + medical/legal review before building):
-- Recommendation engines and predictive suggestions
+- Predictive suggestions
 - Adaptive wellness coaching
-- Intervention and proactive guidance systems
+- Proactive guidance beyond the rule-based bad-day message
 - Emotional diagnosis
 - Personalized recovery plans
-- Conversational coaching loops
+
+Post recommendations and the AI chat were on this list and are built.
 
 **Deferred (not current phase):**
 - Real-time direct messaging (Socket.io — Phase 2)
-- AI Chat (client stub exists; backend and full client implementation deferred to scaling)
+
+**Approved for the future, not built:**
+- Therapist view of a patient: a concept design only, after partnerships with physiotherapists exist
+- AI-proposed steps for a goal, which the user edits and approves: design approved, waits for physiotherapist partners; its guardrails (what counts as professional advice) are set with them
+- Chat memory with the user's consent: planned, plan not yet approved
 
 ---
 
@@ -811,13 +802,17 @@ Fallback to deterministic template if AI fails
 - Progress insights — 7-day comparison endpoint on server
 - Forum: likes, saves, categories, search, unknown tag reporting, recommendations
 - Email change flow (OTP-based)
-- Profile settings: bio, location, timezone, health interests, activity preferences
+- Profile settings: bio, location, timezone, health interests, activity preferences, date of birth, recovery type, care provider
+- AI chat with history, rename and delete
+- Post recommendations after a check-in
+- Daily observation card on the dashboard
+- Anonymous posts and replies, post sharing
+- Progress page with energy chart, "what's new", accessibility menu, bug report, launch funnel
+- Hebrew (right to left) and English
 - Installable PWA (client-only) — manifest, icons, minimal service worker and a mobile install dialog; no server changes
 
 ### In Progress / Feature-Flagged
-- **Daily Reflection card** — dashboard card powered by `GET /insight/observation`; already live on dashboard
-- **AI Insights page** (`insights: false` on client) — separate full insights page; real data fetching deferred to scaling
-- **AI Chat** (`chat: false` on client) — page stub exists; real API implementation deferred to scaling
+- **AI Insights page** (`insights: false` on client) — hides only the separate Insights page; the dashboard observation card is live
 - **Notifications** (`notifications: false` on client) — UI shell exists (header bell, settings page with push/AI insights/milestone toggles); no backend implementation yet; scaling-deferred
 
 ### Phase 2: Enhanced Community (Planned)
@@ -825,17 +820,19 @@ Fallback to deterministic template if AI fails
 - Care circles (group recovery support with permission-based access)
 - Moderation and safety controls
 
-### Phase 3: Notifications & Reminders (In-flight → production)
-- Push notifications for check-in reminders
+### Phase 3: Notifications & Reminders (next)
+Nothing is sent yet: there is no sender and the `notifications` flag is off. Consent and unsubscribe already exist.
+- Next: check-in reminder by email
+- Later: push notifications
 - Weekly progress summaries via email
 - Alerts on mood/pain threshold changes
 
 ### Phase 4: Scaling Features (Client-Deferred)
-- **Profile completeness**: `dateOfBirth`, `recoveryType`, `careProvider` fields (server API not yet supporting)
 - **Profile level system**: gamification/progress level badge on profile card (server changes needed)
 - **Profile image upload**: camera button present on client, hidden behind flag; needs upload API
 - **Mentors**: sidebar mentor card is mocked; needs mentor matching API
 - **Share Progress**: share check-in/goal progress externally
+- **Open feedback, not commitments**: personal metrics (sitting or standing time, range of motion) and a 10-second check-in for a hard day
 - **Backfill check-ins**: allow users to log up to 3 past check-ins on onboarding
 - **Post translation**: translate forum posts/comments to user's language
 - **Reply-to-reply notifications**: notify user when their reply gets a reply
@@ -904,7 +901,7 @@ Fallback to deterministic template if AI fails
 
 ### Current Deployment (production)
 - **Frontend**: AWS EC2 + Docker, separate instance from the server — sole public front door at `pulserehab.app`, proxies `/api/:path*` to the server over the private VPC
-- **Backend**: AWS EC2 + Docker (`eu-central-1`) — blue/green container swap via SSM, no downtime
+- **Backend**: AWS EC2 + Docker (`eu-central-1`), one `t3.small` instance (`pulse-server`) — blue/green container swap via SSM, no downtime
 - **Database**: AWS RDS PostgreSQL (`pulse-db`, encrypted, deletion-protected, not publicly accessible)
 - **Registry**: AWS ECR (`pulse-server-app`), image scanning on push
 - Automatic builds + deploy on every CI-green push to `main` (see `docs/DEPLOYMENT.md`)
