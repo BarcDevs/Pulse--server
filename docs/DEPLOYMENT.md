@@ -83,7 +83,7 @@ plaintext connection, not a permissions problem.
    only, no long-lived AWS keys stored in GitHub.
 3. Triggers `scripts/deploy/ec2-redeploy.sh` on the EC2 box via **SSM Run Command**
    (no SSH port exposure, no key material in CI). The script refuses to run any
-   migration containing a `DROP`/`RENAME` (destructive changes ship manually under
+   migration that drops, renames, changes a type, tightens a column or rewrites data (full list: `is_destructive_sql` in the script; such changes ship manually under
    a maintenance window — expand/contract only for auto-deploy), then runs
    migrations from the `migrate` image, starts the new `runner` image as a
    candidate (workers off) on the `pulse_edge` network at 172.30.0.11, gates it
