@@ -520,6 +520,10 @@ After opening or commenting on the release PR, and again whenever new commits re
 3. **Label and comment.** `hold` true: `gh pr edit <n> --add-label needs-review`; false: remove it if present. Post `comment` on the PR every time (held or auto), so a wrong auto result is visible.
 4. **Never clear it yourself, and never merge it while it is held.** Only the owner removing `needs-review` or adding `ship-ok` counts, and the deploy checks the actor. A release PR carrying `needs-review` stays open until the owner clears it: it is not merged, by this routine or by anyone acting for the owner without their say-so, so it stays on the owner's open PR list. Send one push naming the PR (`S#<n>` style link) when it is held. Once the owner has cleared it, merge it as usual. The deploy-time check is a backstop for a PR merged some other way, not the plan.
 
+### Review gate at the release PR
+
+Before merging, and again whenever new commits reach the PR, run `/review-agents release` (review-agents skill, "Release mode") on `origin/main...origin/development`. Write the findings and each outcome into the PR body under "Review", following `.github/PULL_REQUEST_TEMPLATE.md` (the PR is public: no exploit detail or log data). While it blocks: add `needs-review`, post what blocks it, do not merge. Fixes go through phase 1 like any other change. The "never clear it yourself" rule above covers this label too.
+
 ### Release PR: merge it, do not leave it open
 
 A shipped fix is not shipped until it is on `main`, so this routine merges the release PR itself (the

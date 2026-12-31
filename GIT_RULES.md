@@ -30,3 +30,13 @@
 - Claude's plans must never be committed
 - Use /commit skill only when user explicitly invokes it — never on plain "commit"
 - **"open pr" = "open the PR and merge it if CI is green"** (user alias, 09/10/2026). Opens `development` → `main`, waits for all checks, merges if every one passes; if any fails or is pending, stop and report. **Before merging any PR to `main`, run the PR phase of the ship rules on it** (`scripts/deploy/classify-release/pr-cli.ts`, with `LAST_DEPLOYED_SHA` = the newest `aws-production` deployment whose newest status is `success`, `HEAD_SHA` = the PR head, `PR_TEXT_FILE` = the PR body and comments). If it says `hold`, label the PR `needs-review`, post its comment, and stop: tell the owner it needs `ship-ok` and wait. Never merge it first and clear it afterwards: the deploy's classify has already run by then, the label does not trigger it, and it needs a manual Deploy re-run. **A release PR labelled `needs-review` is never merged** (not by Claude, not by the routine) until the owner clears it with `ship-ok` or by removing the label; it stays open on the owner's PR list. Merging only queues the Deploy workflow: the ship rules (`docs/DEPLOYMENT.md`) decide whether it deploys by itself or is held with `needs-review` until the owner clears it. If the merge is blocked (e.g. the stacked-PR asynchronous-merge error, or a permission denial), report it; do not work around it.
+
+## PRD stays current
+Whatever changes what the product does also updates `docs/TECHNICAL_PRD.md` in the same piece of work: a recorded decision, a design change, user or owner feedback, a GitHub issue, a bug fix that changes behaviour. Not only new features. A design change also updates the design files it contradicts.
+
+## Before a release
+- Release through the `pulse-deploy` skill: invoke it, do not improvise the steps.
+- Run `/review-agents release`. No PR to `main` is merged and no deploy is dispatched while it blocks.
+- The PR body follows `.github/PULL_REQUEST_TEMPLATE.md`: how it was tested, how to revert, review outcomes, PRD.
+- A reviewer rejecting the same thing twice: fix the source (lint rule, test, `CLAUDE.md`, `REVIEW.md`), not only the code.
+- A bug that reached production gets a case in `docs/review-evals.md`.
