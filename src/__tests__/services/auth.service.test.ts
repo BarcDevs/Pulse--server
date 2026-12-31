@@ -632,6 +632,28 @@ describe('Auth Service', () => {
                 .toThrow('Username already taken!')
         })
 
+        it('answers a conflict when a parallel sign-up took the email first', async () => {
+            prismaMock.user.findFirst
+                .mockResolvedValueOnce(null as never)
+                .mockResolvedValue(createMockUser() as never)
+            prismaMock.user.findUnique
+                .mockResolvedValue(null as never)
+            prismaMock.user.create.mockRejectedValue(
+                new Prisma.PrismaClientKnownRequestError('boom', {
+                    code: 'P2002',
+                    clientVersion: 'test'
+                })
+            )
+
+            await expect(signup({
+                firstName: 'John',
+                lastName: 'Doe',
+                username: 'johndoe',
+                email: 'test@test.com',
+                password: 'Password123!'
+            })).rejects.toThrow('User already exists!')
+        })
+
         it('propagates DB error from createUser', async () => {
             prismaMock.user.findUnique
                 .mockResolvedValueOnce(null as never)

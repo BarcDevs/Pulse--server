@@ -234,6 +234,32 @@ const assertEmailAndUsernameFree = async (
         )
 }
 
+// Two requests racing the same sign-up, upgrade or email end at the unique
+// index or at the isGuest filter, and both are client errors, not 500s
+// The violated column is read back from the data, not from the error: the
+// pg adapter does not report it under meta.target
+const toUniqueConflict = async (
+    error: unknown,
+    email: string
+) => {
+    if (!(error instanceof Prisma.PrismaClientKnownRequestError))
+        return error
+
+    if (error.code === PRISMA_UNIQUE_VIOLATION)
+        return errorFactory.auth.conflict(
+            await isEmailTaken(email)
+                ? EMAIL_TAKEN_MESSAGE
+                : USERNAME_TAKEN_MESSAGE
+        )
+
+    if (error.code === PRISMA_RECORD_NOT_FOUND)
+        return errorFactory.auth.forbidden(
+            GUEST_ONLY_UPGRADE_MESSAGE
+        )
+
+    return error
+}
+
 export const signup = async (
     newUser: NewUserType
 ): Promise<ServerUserType> => {
@@ -250,9 +276,16 @@ export const signup = async (
         password: passwordHash
     }
 
-    return authModel.createUser(
-        userWithHashedPassword
-    )
+    try {
+        return await authModel.createUser(
+            userWithHashedPassword
+        )
+    } catch (error: unknown) {
+        throw await toUniqueConflict(
+            error,
+            newUser.email
+        )
+    }
 }
 
 // Placeholders satisfy the unique/non-null columns; the .invalid email and the
@@ -316,32 +349,6 @@ export const resolveGuest = async (
     }
 }
 
-// Two requests racing the same upgrade or the same email end at the unique
-// index or at the isGuest filter, and both are client errors, not 500s
-// The violated column is read back from the data, not from the error: the
-// pg adapter does not report it under meta.target
-const toUpgradeConflict = async (
-    error: unknown,
-    email: string
-) => {
-    if (!(error instanceof Prisma.PrismaClientKnownRequestError))
-        return error
-
-    if (error.code === PRISMA_UNIQUE_VIOLATION)
-        return errorFactory.auth.conflict(
-            await isEmailTaken(email)
-                ? EMAIL_TAKEN_MESSAGE
-                : USERNAME_TAKEN_MESSAGE
-        )
-
-    if (error.code === PRISMA_RECORD_NOT_FOUND)
-        return errorFactory.auth.forbidden(
-            GUEST_ONLY_UPGRADE_MESSAGE
-        )
-
-    return error
-}
-
 export const upgradeGuest = async (
     userId: string,
     upgrade: UpgradeAccountType
@@ -361,7 +368,7 @@ export const upgradeGuest = async (
             }
         )
     } catch (error: unknown) {
-        throw await toUpgradeConflict(
+        throw await toUniqueConflict(
             error,
             upgrade.email
         )
