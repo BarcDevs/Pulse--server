@@ -174,6 +174,7 @@ them instead of recreating (rebase onto `development`, re-run the checks, redo s
    then `cd` into it for everything below (tests, review and commit act on the current
    directory). **Tests first:** before touching production code, write the regression test (or the tests for new behaviour) from step 4, run it and see it fail with the logged error. Only then make the change per the plan (the planned scope, including the docs sync and AI-eval sync rules in `CLAUDE.md`). Run the profile's checks; if any fails, go to the
    failure path. Commit per `GIT_RULES.md`.
+   **PRD:** the `commit-msg` hook refuses a `fix`/`feat` commit that does not account for it. If the fix changes what the product does, or the issue carries user feedback, update `docs/TECHNICAL_PRD.md` and put `PRD: <section or server commit>` in the message; otherwise `PRD: none (<reason>)`.
 4. **Verify the fix fixes it** (after the fix commit, before the review). Passing the checks and
    existing tests only shows nothing else broke.
    0. An issue that adds behaviour instead of fixing an error has nothing to reproduce.
