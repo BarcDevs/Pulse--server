@@ -10,6 +10,7 @@ const GATE_PATH = 'scripts/prdGate.mjs'
 const EXEMPT_SUBJECT = /^(Merge |Revert "|fixup! |squash! )/
 const BEHAVIOUR_SUBJECT = /^((feat|fix)(\([^)]*\))?!?|\w+(\([^)]*\))?!):/
 const PRD_LINE = /^PRD: (none \(.*[^\s)].*\)|(?!none\b)\S.*)$/m
+const README_LINE = /^README: (none \(.*[^\s)].*\)|(?!none\b)\S.*)$/m
 
 const git = (...args) => execFileSync(
     'git',
@@ -19,17 +20,30 @@ const git = (...args) => execFileSync(
 
 const lines = (text) => text.split('\n').filter(Boolean)
 
-const isMissingPrd = (message, files) => {
+// The documents this commit leaves unaccounted for
+const unaccounted = (message, files, repoHasReadme) => {
     const text = message.replace(/\r/g, '').replace(/^#.*$/gm, '').trim()
     const subject = text.split('\n')[0]
-    if (EXEMPT_SUBJECT.test(subject)) return false
+    if (EXEMPT_SUBJECT.test(subject)) return []
     const changesBehaviour = BEHAVIOUR_SUBJECT.test(subject)
         || /^BREAKING CHANGE:/m.test(text)
-        || files.some((file) => file.startsWith('decisions/'))
-    return changesBehaviour && !files.includes(PRD_PATH) && !PRD_LINE.test(text)
+    const recordsDecision = files.some((file) => file.startsWith('decisions/'))
+    const missing = []
+    if ((changesBehaviour || recordsDecision) && !files.includes(PRD_PATH) && !PRD_LINE.test(text))
+        missing.push('PRD')
+    if (changesBehaviour
+        && repoHasReadme
+        && !files.includes('README.md')
+        && !README_LINE.test(text))
+        missing.push('README')
+    return missing
 }
 
 const hadGate = (sha) => spawnSync('git', ['cat-file', '-e', `${sha}^:${GATE_PATH}`]).status === 0
+
+const describe = (subject, missing) => missing.length
+    ? [`${subject} (${missing.join(' and ')})`]
+    : []
 
 const missingInRange = (range) => lines(git(
     'rev-list',
@@ -37,27 +51,30 @@ const missingInRange = (range) => lines(git(
     range
 ))
     .filter(hadGate)
-    .filter((sha) => isMissingPrd(
+    .flatMap((sha) => describe(
         git(
             'log',
             '-1',
-            '--format=%B',
+            '--format=%h %s',
             sha
         ),
-        lines(git(
-            'diff-tree',
-            '--no-commit-id',
-            '--name-only',
-            '-r',
-            '--root',
-            sha
-        ))
-    ))
-    .map((sha) => git(
-        'log',
-        '-1',
-        '--format=%h %s',
-        sha
+        unaccounted(
+            git(
+                'log',
+                '-1',
+                '--format=%B',
+                sha
+            ),
+            lines(git(
+                'diff-tree',
+                '--no-commit-id',
+                '--name-only',
+                '-r',
+                '--root',
+                sha
+            )),
+            spawnSync('git', ['cat-file', '-e', `${sha}:README.md`]).status === 0
+        )
     ))
 
 const missingInCommit = (messageFile) => {
@@ -69,7 +86,14 @@ const missingInCommit = (messageFile) => {
         '--cached',
         '--name-only'
     ))
-    return isMissingPrd(message, files) ? [message.split('\n')[0]] : []
+    return describe(
+        message.split('\n')[0],
+        unaccounted(
+            message,
+            files,
+            Boolean(git('ls-files', 'README.md'))
+        )
+    )
 }
 
 const [first, second] = process.argv.slice(2)
@@ -77,11 +101,14 @@ const missing = first === '--range' ? missingInRange(second) : missingInCommit(f
 
 if (missing.length) {
     process.stderr.write([
-        'PRD gate: behaviour changed and the PRD is not accounted for:',
+        'PRD gate: behaviour changed and the documents are not accounted for:',
         ...missing.map((subject) => `  ${subject}`),
         `Stage ${PRD_PATH}, or add one of these lines to the commit message:`,
         '  PRD: <section, or the pulse--server commit that updated it>',
         '  PRD: none (<reason>)',
+        'README.md, where the repo has one: stage it, or add one of these:',
+        '  README: <section, or the commit that updated it>',
+        '  README: none (<reason>)',
         ''
     ].join('\n'))
     process.exit(1)

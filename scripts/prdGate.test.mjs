@@ -110,3 +110,22 @@ test('range mode checks only commits made after the gate was added', withRepo((r
     assert.match(result.stderr, /after the gate/)
     assert.doesNotMatch(result.stderr, /before the gate/)
 }))
+
+test('asks for the README in a repo that has one', withRepo((repo) => {
+    repo.write('README.md')
+    repo.commit('chore: readme')
+    repo.write('src/a.ts')
+    assert.equal(repo.check('feat: a\n\nPRD: Chat'), 1)
+    assert.equal(repo.check('feat: a\n\nPRD: Chat\nREADME: none'), 1)
+    assert.equal(repo.check('feat: a\n\nPRD: Chat\nREADME: none (internal)'), 0)
+    assert.equal(repo.check('feat: a\n\nPRD: Chat\nREADME: API'), 0)
+    repo.write('README.md', 'changed')
+    assert.equal(repo.check('feat: a\n\nPRD: Chat'), 0)
+}))
+
+test('a decision record alone does not ask for the README', withRepo((repo) => {
+    repo.write('README.md')
+    repo.commit('chore: readme')
+    repo.write('decisions/index.md')
+    assert.equal(repo.check('docs: a\n\nPRD: none (record)'), 0)
+}))
