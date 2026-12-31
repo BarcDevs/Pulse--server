@@ -575,12 +575,14 @@ For each candidate, in this order:
    HTML added to the built page outside `const PLAN` (the one exception to the skill's no-HTML rule),
    so what the fixer reads does not change; it only pictures the plan and never adds a step or value
    the plan does not state. Pure logic, data or refactor drafts get no preview.
-2b. **Design drafts get a UX check for the owner** (Bar, 2026-12-31). Before publishing a draft that
-   2a covers, load the `ux-design` skill with the Skill tool and run its checklist on the planned
-   screens. Do not change the plan or the preview because of it: the owner decides. List each finding
-   on the page, outside `const PLAN` and next to the preview, as a `UX check` table (rule, what was
-   found, suggested fix). If the skill cannot be loaded, publish the draft anyway and add
-   `UX check not run: skill unavailable` to the draft comment and the push.
+2b. **Design drafts get a UX check, applied to the draft** (Bar, 2026-12-31). Before publishing a draft
+   that 2a covers, load the `ux-design` skill with the Skill tool and run its checklist on the planned
+   screens. Apply every finding to the draft: work each fix into the plan's steps, values and tests,
+   and into the preview, so the draft shows only the final state (no before/after). Add one short
+   `What the UX check added` list to the plan, one line per fix. Apply only what the checklist finds;
+   add no other design ideas. The owner then approves the draft or comments on it. If the skill cannot
+   be loaded, publish the draft anyway and add `UX check not run: skill unavailable` to the draft
+   comment and the push.
 3. Publish it as a private artifact. Then comment on the issue as `$BOT`:
 
    ```
@@ -590,7 +592,7 @@ For each candidate, in this order:
    ```
 
    A draft with a preview (2a) adds one line under the link: `Includes a visual preview (mobile and desktop).`
-   A draft checked under 2b adds one more line: `UX check: <n> findings for the owner to decide.`
+   A draft checked under 2b adds one more line: `UX check: <n> fixes applied.`
 4. Leave the label `needs-plan` as it is. Duet replaces it with `plan-ready` when the owner's
    `**Plan for #<n>**` comment goes in.
 
