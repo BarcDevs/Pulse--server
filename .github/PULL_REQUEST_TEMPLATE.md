@@ -9,5 +9,5 @@
 ## Review
 <!-- Findings from /review-agents release and each outcome: fixed, or closed with a reason. -->
 
-## PRD
-<!-- Section updated, or why nothing in it changed. -->
+## PRD and README
+<!-- Sections updated, or why nothing in them changed. -->

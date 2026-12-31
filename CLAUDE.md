@@ -75,9 +75,7 @@ Two build-time gotchas specific to this stack, worth knowing before touching
   appended, or connections fail with a misleading "denied access" error from Prisma.
 
 ### A migration the deploy gate blocks (Bar, 2026-12-02)
-`ec2-redeploy.sh` refuses to auto-deploy a pending migration whose SQL contains `DROP` or `RENAME`
-("Destructive migration ... detected"). It is a plain text match, so a harmless `DROP CONSTRAINT`
-trips it too. The gate working is the expected result, not a bug to bypass.
+`ec2-redeploy.sh` refuses to auto-deploy a pending migration that can lose data or break the previous container: any `DROP` (except index, default, not null, identity), `RENAME`, a column type change, `SET NOT NULL`, a `NOT NULL` column with no default, `TRUNCATE`, `DELETE FROM` or `UPDATE ... SET` (`is_destructive_sql` in the script is the source) ("Destructive migration ... detected"). It is a text match, so a harmless statement can trip it too. The gate working is the expected result, not a bug to bypass.
 Claude Code's own permission layer also denies me running that migration on production by hand
 (`aws ssm send-command`, "Undermining Oversight"), even with Bar's word in chat. So when the gate
 blocks a migration, **do not try to run it myself. Write a ready-to-run script for Bar and hand it over:**
