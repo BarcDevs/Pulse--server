@@ -2,10 +2,55 @@
   "schema": 1,
   "routine": "fixer",
   "profile": "client",
-  "runId": "20261231T140006-fixer-client",
-  "startedAt": "2026-12-31T14:00:06+02:00",
-  "finishedAt": "2026-12-31T12:12:08.647Z",
-  "outcome": "no-status",
-  "exitCode": 0,
-  "parts": []
+  "runId": "20261231T170007-fixer-client",
+  "startedAt": "2026-12-31T17:00:07+02:00",
+  "finishedAt": "2026-12-31T17:36:32+02:00",
+  "outcome": "partial",
+  "parts": [
+    {
+      "repo": "client",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "client": "success"
+  },
+  "issuesOpened": [],
+  "plansPublished": [],
+  "fixesMerged": [
+    "C#150"
+  ],
+  "fixesFailed": [],
+  "releaseQueue": [
+    {
+      "pr": "C#174",
+      "state": "waiting"
+    }
+  ],
+  "needsOwner": [
+    {
+      "kind": "ship-ok",
+      "ref": "C#174"
+    },
+    {
+      "kind": "approve",
+      "ref": "C#150"
+    },
+    {
+      "kind": "approve",
+      "ref": "C#57"
+    },
+    {
+      "kind": "approve",
+      "ref": "C#62"
+    },
+    {
+      "kind": "approve",
+      "ref": "C#73"
+    },
+    {
+      "kind": "needs-human",
+      "ref": "C#97"
+    }
+  ]
 }
